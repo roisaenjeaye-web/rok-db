@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\BotSetting;
 use App\Models\Character;
+use App\Models\Kingdom;
 use App\Models\User;
 use App\Services\AuditExportService;
 use App\Services\OperatorRecapService;
@@ -93,9 +94,13 @@ class AdminController extends Controller
 
         $request->validate([
             'daily_recap_hour' => 'required|integer|min:0|max:23',
-            'daily_target_macul' => 'required|integer|min:1|max:500',
-            'weekly_target_macul' => 'required|integer|min:1|max:3000',
-            'monthly_target_macul' => 'required|integer|min:1|max:15000',
+            'daily_target_macul' => 'required|integer|min:0|max:500',
+            'weekly_target_macul' => 'required|integer|min:0|max:3000',
+            'monthly_target_macul' => 'required|integer|min:0|max:15000',
+            'kd_targets' => 'nullable|array',
+            'kd_targets.*.daily' => 'nullable|integer|min:0|max:500',
+            'kd_targets.*.weekly' => 'nullable|integer|min:0|max:3000',
+            'kd_targets.*.monthly' => 'nullable|integer|min:0|max:15000',
         ]);
 
         $enabled = $request->boolean('daily_recap_enabled');
@@ -114,21 +119,49 @@ class AdminController extends Controller
         BotSetting::set('recap_include_weekly', $includeWeekly ? '1' : '0');
         BotSetting::set('recap_include_monthly', $includeMonthly ? '1' : '0');
 
+        $kdTargetsInput = $request->input('kd_targets', []);
+        $savedKdTargets = [];
+        if (is_array($kdTargetsInput)) {
+            foreach ($kdTargetsInput as $kdNum => $vals) {
+                $kdInt = (int) $kdNum;
+                if ($kdInt <= 0 || !is_array($vals)) {
+                    continue;
+                }
+                $dVal = (isset($vals['daily']) && $vals['daily'] !== '' && $vals['daily'] !== null) ? (int) $vals['daily'] : null;
+                $wVal = (isset($vals['weekly']) && $vals['weekly'] !== '' && $vals['weekly'] !== null) ? (int) $vals['weekly'] : null;
+                $mVal = (isset($vals['monthly']) && $vals['monthly'] !== '' && $vals['monthly'] !== null) ? (int) $vals['monthly'] : null;
+
+                $kingdom = Kingdom::firstOrCreate(
+                    ['kd_number' => $kdInt],
+                    ['food' => 0, 'wood' => 0, 'stone' => 0, 'gold' => 0, 'cooldown_hours' => 4.0]
+                );
+                $kingdom->daily_target = $dVal;
+                $kingdom->weekly_target = $wVal;
+                $kingdom->monthly_target = $mVal;
+                $kingdom->save();
+
+                if ($dVal !== null || $wVal !== null || $mVal !== null) {
+                    $savedKdTargets[$kdInt] = ['daily' => $dVal, 'weekly' => $wVal, 'monthly' => $mVal];
+                }
+            }
+        }
+
         ActivityLog::record([
             'category' => 'Bot WA',
             'action' => 'update_setting_recap',
-            'target' => 'Target & Rekap Malam',
-            'summary' => "Update Target & Rekap Malam: Harian {$dailyTarget}x, Mingguan {$weeklyTarget}x, Bulanan {$monthlyTarget}x, Jam " . sprintf('%02d:00', $hour) . ' WIB (' . ($enabled ? 'AKTIF' : 'MATI') . ')',
+            'target' => 'Target per KD & Rekap Malam',
+            'summary' => "Update Target per KD & Rekap Malam: Default {$dailyTarget}x/hr, Jam " . sprintf('%02d:00', $hour) . ' WIB (' . ($enabled ? 'AKTIF' : 'MATI') . '), Custom KD: ' . count($savedKdTargets) . ' KD',
             'details' => [
                 'enabled' => $enabled,
                 'hour' => $hour,
-                'daily_target' => $dailyTarget,
-                'weekly_target' => $weeklyTarget,
-                'monthly_target' => $monthlyTarget,
+                'default_daily' => $dailyTarget,
+                'default_weekly' => $weeklyTarget,
+                'default_monthly' => $monthlyTarget,
+                'custom_kd_targets' => $savedKdTargets,
             ],
         ]);
 
-        return back()->with('success', '✅ Pengaturan Target Macul & Rekap Jam 12 Malam berhasil disimpan!');
+        return back()->with('success', '✅ Pengaturan Target per KD & Rekap Jam 12 Malam berhasil disimpan!');
     }
 
     /**

@@ -12,6 +12,9 @@ class Kingdom extends Model
     protected $fillable = [
         'kd_number',
         'cooldown_hours',
+        'daily_target',
+        'weekly_target',
+        'monthly_target',
         'last_notified_at',
         'replied_at',
         'replied_by',
@@ -27,6 +30,9 @@ class Kingdom extends Model
 
     protected $casts = [
         'cooldown_hours' => 'float',
+        'daily_target' => 'integer',
+        'weekly_target' => 'integer',
+        'monthly_target' => 'integer',
         'last_notified_at' => 'datetime',
         'replied_at' => 'datetime',
         'ready_since' => 'datetime',

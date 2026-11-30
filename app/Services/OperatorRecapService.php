@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Models\ActivityLog;
 use App\Models\BotSetting;
+use App\Models\Character;
 use App\Models\KdFarmerStat;
+use App\Models\Kingdom;
 use App\Models\User;
 use Carbon\Carbon;
 
@@ -13,16 +15,16 @@ class OperatorRecapService
     public const TZ = 'Asia/Jakarta';
 
     /**
-     * Ambil pengaturan target & jadwal rekap malam dari BotSetting.
+     * Ambil pengaturan target global default & jadwal rekap malam dari BotSetting.
      */
     public function getSettings(): array
     {
         return [
             'daily_recap_enabled' => BotSetting::getBoolean('daily_recap_enabled', true),
             'daily_recap_hour' => max(0, min(23, (int) BotSetting::get('daily_recap_hour', 0))),
-            'daily_target_macul' => max(1, (int) BotSetting::get('daily_target_macul', 10)),
-            'weekly_target_macul' => max(1, (int) BotSetting::get('weekly_target_macul', 70)),
-            'monthly_target_macul' => max(1, (int) BotSetting::get('monthly_target_macul', 300)),
+            'daily_target_macul' => max(0, (int) BotSetting::get('daily_target_macul', 6)),
+            'weekly_target_macul' => max(0, (int) BotSetting::get('weekly_target_macul', 42)),
+            'monthly_target_macul' => max(0, (int) BotSetting::get('monthly_target_macul', 180)),
             'recap_include_weekly' => BotSetting::getBoolean('recap_include_weekly', true),
             'recap_include_monthly' => BotSetting::getBoolean('recap_include_monthly', true),
             'daily_recap_last_sent_date' => (string) BotSetting::get('daily_recap_last_sent_date', ''),
@@ -31,8 +33,7 @@ class OperatorRecapService
     }
 
     /**
-     * Hitung statistik pengerjaan operator (1 Hari, Minggu Berjalan, Bulan Berjalan, & Total DB) + target.
-     * Parameter $reportDateWib (YYYY-MM-DD) menambatkan periode harian/mingguan/bulanan ke tanggal laporan.
+     * Hitung statistik pengerjaan PER KD & PER OPERATOR (1 Hari, Minggu Berjalan, Bulan Berjalan, Total DB) + target beda per KD.
      */
     public function buildRecapData(?string $reportDateWib = null): array
     {
@@ -63,15 +64,29 @@ class OperatorRecapService
         $adminNames = User::where('is_admin', true)->pluck('name')->toArray();
         $operatorUsers = User::where('is_admin', false)->orderBy('name')->pluck('name')->toArray();
 
+        $kingdoms = Kingdom::orderBy('kd_number')->get()->keyBy('kd_number');
         $allKdStats = KdFarmerStat::whereNotIn('worker_name', $adminNames ?: ['__none__'])->get();
+        $charKds = Character::distinct()->pluck('kd_number')->filter()->toArray();
 
-        // Ambil seluruh log panen + adjust_kd_log dari awal rentang (1 query efisien)
+        // Ambil seluruh log panen + adjust_kd_log pada periode terkait
         $relevantLogs = ActivityLog::query()
             ->whereBetween('created_at', [$earliestUtc, $latestUtc])
             ->whereIn('action', ['panen_char', 'panen_bulk_akun', 'panen_serentak_kd', 'adjust_kd_log'])
             ->orderBy('created_at')
             ->get();
 
+        // Daftar semua KD terurut
+        $allKdNumbers = collect($kingdoms->keys())
+            ->merge($charKds)
+            ->merge($allKdStats->pluck('kd_number'))
+            ->merge($relevantLogs->pluck('kd_number')->filter())
+            ->map(fn($k) => (int) $k)
+            ->filter(fn($k) => $k > 0)
+            ->unique()
+            ->sort()
+            ->values();
+
+        // Daftar semua operator terurut
         $workers = collect($operatorUsers)
             ->merge($allKdStats->pluck('worker_name'))
             ->merge($relevantLogs->pluck('credited_worker')->filter())
@@ -79,10 +94,13 @@ class OperatorRecapService
             ->unique()
             ->values();
 
-        // Kumpulkan hitungan per operator per periode
-        $dayBuckets = [];
-        $weekBuckets = [];
-        $monthBuckets = [];
+        // Akumulasi per operator & per KD
+        $opDay = [];
+        $opWeek = [];
+        $opMonth = [];
+        $kdDay = [];
+        $kdWeek = [];
+        $kdMonth = [];
 
         foreach ($relevantLogs as $log) {
             $worker = $log->credited_worker;
@@ -109,83 +127,164 @@ class OperatorRecapService
             $created = $log->created_at;
 
             if ($created->gte($monthStartUtc)) {
-                $this->accumulateBucket($monthBuckets, $worker, $kd, $delta, $charsDelta);
+                $this->accumulateOperator($opMonth, $worker, $kd, $delta, $charsDelta);
+                if ($kd > 0) {
+                    $this->accumulateKd($kdMonth, $kd, $worker, $delta, $charsDelta);
+                }
             }
             if ($created->gte($weekStartUtc)) {
-                $this->accumulateBucket($weekBuckets, $worker, $kd, $delta, $charsDelta);
+                $this->accumulateOperator($opWeek, $worker, $kd, $delta, $charsDelta);
+                if ($kd > 0) {
+                    $this->accumulateKd($kdWeek, $kd, $worker, $delta, $charsDelta);
+                }
             }
             if ($created->gte($dayStartUtc)) {
-                $this->accumulateBucket($dayBuckets, $worker, $kd, $delta, $charsDelta);
+                $this->accumulateOperator($opDay, $worker, $kd, $delta, $charsDelta);
+                if ($kd > 0) {
+                    $this->accumulateKd($kdDay, $kd, $worker, $delta, $charsDelta);
+                }
             }
         }
 
-        $dailyTarget = $settings['daily_target_macul'];
-        $weeklyTarget = $settings['weekly_target_macul'];
-        $monthlyTarget = $settings['monthly_target_macul'];
-
-        $operators = [];
+        // Bangun Rekap Per KD (masing-masing KD bisa beda target!)
+        $kdRecaps = [];
         $totals = [
             'daily_macul' => 0,
             'daily_chars' => 0,
             'weekly_macul' => 0,
             'monthly_macul' => 0,
             'alltime_macul' => 0,
-            'daily_target_team' => count($workers) * $dailyTarget,
-            'weekly_target_team' => count($workers) * $weeklyTarget,
-            'monthly_target_team' => count($workers) * $monthlyTarget,
+            'daily_target_team' => 0,
+            'weekly_target_team' => 0,
+            'monthly_target_team' => 0,
         ];
 
+        $charCountsByKd = Character::selectRaw('kd_number, COUNT(*) as cnt')
+            ->groupBy('kd_number')
+            ->pluck('cnt', 'kd_number');
+
+        foreach ($allKdNumbers as $kdNum) {
+            $kObj = $kingdoms->get($kdNum);
+            $isMuted = BotSetting::getBoolean("kd_mute_{$kdNum}", false);
+            $cdHours = $kObj ? (float) ($kObj->cooldown_hours ?? 4.0) : 4.0;
+
+            // Resolusi target per KD (jika kosong/null: 0 jika Tidur, atau fallback ke default global)
+            $dTarget = ($kObj && $kObj->daily_target !== null)
+                ? max(0, (int) $kObj->daily_target)
+                : ($isMuted ? 0 : $settings['daily_target_macul']);
+
+            $wTarget = ($kObj && $kObj->weekly_target !== null)
+                ? max(0, (int) $kObj->weekly_target)
+                : (($kObj && $kObj->daily_target !== null) ? $dTarget * 7 : ($isMuted ? 0 : $settings['weekly_target_macul']));
+
+            $mTarget = ($kObj && $kObj->monthly_target !== null)
+                ? max(0, (int) $kObj->monthly_target)
+                : (($kObj && $kObj->daily_target !== null) ? $dTarget * 30 : ($isMuted ? 0 : $settings['monthly_target_macul']));
+
+            $dMacul = max(0, (int) ($kdDay[$kdNum]['total'] ?? 0));
+            $dChars = max(0, (int) ($kdDay[$kdNum]['chars'] ?? 0));
+            $dOps = $this->cleanPositiveMap($kdDay[$kdNum]['ops'] ?? []);
+
+            $wMacul = max(0, (int) ($kdWeek[$kdNum]['total'] ?? 0));
+            $wOps = $this->cleanPositiveMap($kdWeek[$kdNum]['ops'] ?? []);
+
+            $mMacul = max(0, (int) ($kdMonth[$kdNum]['total'] ?? 0));
+            $mOps = $this->cleanPositiveMap($kdMonth[$kdNum]['ops'] ?? []);
+
+            $kdAllTimeRows = $allKdStats->where('kd_number', $kdNum);
+            $allTimeKd = (int) $kdAllTimeRows->sum('farm_count');
+            $allTimeOps = [];
+            foreach ($kdAllTimeRows as $row) {
+                if ((int) $row->farm_count > 0) {
+                    $allTimeOps[$row->worker_name] = (int) $row->farm_count;
+                }
+            }
+
+            $dPct = $dTarget > 0 ? round(($dMacul / $dTarget) * 100, 1) : ($dMacul > 0 ? 100.0 : 0.0);
+            $wPct = $wTarget > 0 ? round(($wMacul / $wTarget) * 100, 1) : ($wMacul > 0 ? 100.0 : 0.0);
+            $mPct = $mTarget > 0 ? round(($mMacul / $mTarget) * 100, 1) : ($mMacul > 0 ? 100.0 : 0.0);
+
+            $kdRecaps[] = [
+                'kd_number' => $kdNum,
+                'char_count' => (int) ($charCountsByKd[$kdNum] ?? 0),
+                'cooldown_hours' => $cdHours,
+                'is_muted' => $isMuted,
+                'raw_daily_target' => $kObj?->daily_target,
+                'raw_weekly_target' => $kObj?->weekly_target,
+                'raw_monthly_target' => $kObj?->monthly_target,
+                'daily_macul' => $dMacul,
+                'daily_chars' => $dChars,
+                'daily_target' => $dTarget,
+                'daily_pct' => $dPct,
+                'daily_achieved' => $dTarget > 0 ? ($dMacul >= $dTarget) : ($isMuted && $dMacul === 0),
+                'daily_by_operator' => $dOps,
+                'weekly_macul' => $wMacul,
+                'weekly_target' => $wTarget,
+                'weekly_pct' => $wPct,
+                'weekly_achieved' => $wTarget > 0 ? ($wMacul >= $wTarget) : false,
+                'weekly_by_operator' => $wOps,
+                'monthly_macul' => $mMacul,
+                'monthly_target' => $mTarget,
+                'monthly_pct' => $mPct,
+                'monthly_achieved' => $mTarget > 0 ? ($mMacul >= $mTarget) : false,
+                'monthly_by_operator' => $mOps,
+                'alltime_macul' => $allTimeKd,
+                'alltime_by_operator' => $allTimeOps,
+            ];
+
+            $totals['daily_macul'] += $dMacul;
+            $totals['daily_chars'] += $dChars;
+            $totals['weekly_macul'] += $wMacul;
+            $totals['monthly_macul'] += $mMacul;
+            $totals['alltime_macul'] += $allTimeKd;
+            $totals['daily_target_team'] += $dTarget;
+            $totals['weekly_target_team'] += $wTarget;
+            $totals['monthly_target_team'] += $mTarget;
+        }
+
+        // Bangun Rekap Per Operator (kombinasi dari semua KD)
+        $operators = [];
         $dailyByKdTeam = [];
 
         foreach ($workers as $w) {
-            $dTotal = max(0, (int) ($dayBuckets[$w]['total'] ?? 0));
-            $dChars = max(0, (int) ($dayBuckets[$w]['chars'] ?? 0));
-            $dKds = [];
-            foreach (($dayBuckets[$w]['kds'] ?? []) as $kdNum => $cnt) {
-                if ($cnt > 0 && $kdNum > 0) {
-                    $dKds[$kdNum] = $cnt;
-                    $dailyByKdTeam[$kdNum] = ($dailyByKdTeam[$kdNum] ?? 0) + $cnt;
-                }
-            }
+            $dTotal = max(0, (int) ($opDay[$w]['total'] ?? 0));
+            $dChars = max(0, (int) ($opDay[$w]['chars'] ?? 0));
+            $dKds = $this->cleanPositiveMap($opDay[$w]['kds'] ?? []);
             ksort($dKds);
 
-            $wTotal = max(0, (int) ($weekBuckets[$w]['total'] ?? 0));
-            $mTotal = max(0, (int) ($monthBuckets[$w]['total'] ?? 0));
+            foreach ($dKds as $kdNum => $cnt) {
+                $dailyByKdTeam[$kdNum] = ($dailyByKdTeam[$kdNum] ?? 0) + $cnt;
+            }
+
+            $wTotal = max(0, (int) ($opWeek[$w]['total'] ?? 0));
+            $mTotal = max(0, (int) ($opMonth[$w]['total'] ?? 0));
             $allTimeTotal = (int) $allKdStats->where('worker_name', $w)->sum('farm_count');
 
-            $dailyPct = $dailyTarget > 0 ? round(($dTotal / $dailyTarget) * 100, 1) : 0;
-            $weeklyPct = $weeklyTarget > 0 ? round(($wTotal / $weeklyTarget) * 100, 1) : 0;
-            $monthlyPct = $monthlyTarget > 0 ? round(($mTotal / $monthlyTarget) * 100, 1) : 0;
+            $opDailyTarget = $settings['daily_target_macul'];
+            $opWeeklyTarget = $settings['weekly_target_macul'];
+            $opMonthlyTarget = $settings['monthly_target_macul'];
 
             $operators[] = [
                 'name' => $w,
                 'daily_macul' => $dTotal,
                 'daily_chars' => $dChars,
                 'daily_kds' => $dKds,
-                'daily_target' => $dailyTarget,
-                'daily_pct' => $dailyPct,
-                'daily_achieved' => $dTotal >= $dailyTarget,
+                'daily_target' => $opDailyTarget,
+                'daily_pct' => $opDailyTarget > 0 ? round(($dTotal / $opDailyTarget) * 100, 1) : 0,
+                'daily_achieved' => $opDailyTarget > 0 && $dTotal >= $opDailyTarget,
                 'weekly_macul' => $wTotal,
-                'weekly_target' => $weeklyTarget,
-                'weekly_pct' => $weeklyPct,
-                'weekly_achieved' => $wTotal >= $weeklyTarget,
+                'weekly_target' => $opWeeklyTarget,
+                'weekly_pct' => $opWeeklyTarget > 0 ? round(($wTotal / $opWeeklyTarget) * 100, 1) : 0,
+                'weekly_achieved' => $opWeeklyTarget > 0 && $wTotal >= $opWeeklyTarget,
                 'monthly_macul' => $mTotal,
-                'monthly_target' => $monthlyTarget,
-                'monthly_pct' => $monthlyPct,
-                'monthly_achieved' => $mTotal >= $monthlyTarget,
+                'monthly_target' => $opMonthlyTarget,
+                'monthly_pct' => $opMonthlyTarget > 0 ? round(($mTotal / $opMonthlyTarget) * 100, 1) : 0,
+                'monthly_achieved' => $opMonthlyTarget > 0 && $mTotal >= $opMonthlyTarget,
                 'alltime_macul' => $allTimeTotal,
             ];
-
-            $totals['daily_macul'] += $dTotal;
-            $totals['daily_chars'] += $dChars;
-            $totals['weekly_macul'] += $wTotal;
-            $totals['monthly_macul'] += $mTotal;
-            $totals['alltime_macul'] += $allTimeTotal;
         }
 
         ksort($dailyByKdTeam);
-
-        // Urutkan berdasarkan pencapaian hari ini, lalu minggu ini, lalu total DB
         usort($operators, fn($a, $b) => [$b['daily_macul'], $b['weekly_macul'], $b['alltime_macul']] <=> [$a['daily_macul'], $a['weekly_macul'], $a['alltime_macul']]);
 
         $totals['daily_pct'] = $totals['daily_target_team'] > 0 ? round(($totals['daily_macul'] / $totals['daily_target_team']) * 100, 1) : 0;
@@ -200,6 +299,7 @@ class OperatorRecapService
                 'week_label' => $weekStartWib->format('d M') . ' - ' . $weekEndWib->format('d M Y'),
                 'month_label' => $monthStartWib->locale('id')->translatedFormat('F Y'),
             ],
+            'kd_recaps' => $kdRecaps,
             'operators' => $operators,
             'totals' => $totals,
             'daily_by_kd' => $dailyByKdTeam,
@@ -207,32 +307,43 @@ class OperatorRecapService
     }
 
     /**
-     * Format pesan rekap WhatsApp lengkap (Harian per KD + Target + Mingguan + Bulanan).
+     * Format pesan rekap WhatsApp PER KD + Target masing-masing KD + rincian operator per KD + Mingguan & Bulanan.
      */
     public function formatWhatsAppRecapMessage(array $recap): string
     {
         $p = $recap['periods'];
         $t = $recap['totals'];
         $s = $recap['settings'];
+        $kdRecaps = $recap['kd_recaps'] ?? [];
 
-        $msg = "📊 *REKAP PENGERJAAN OPERATOR & TARGET* 📊\n";
+        $msg = "📊 *REKAP PENGERJAAN PER KD & TARGET* 📊\n";
         $msg .= "🗓️ *Tanggal:* {$p['day_label']}\n";
         $msg .= "🌙 _Jam Hening Malam — CD Bot Berhenti Sementara_\n";
         $msg .= "━━━━━━━━━━━━━━━━━\n\n";
 
-        $msg .= "📅 *1. REKAP 1 HARI (PER OPERATOR & KD):*\n";
-        if (empty($recap['operators'])) {
-            $msg .= "_Belum ada operator terdaftar._\n";
+        $msg .= "📅 *1. REKAP 1 HARI PER KD (TARGET MASING-MASING):*\n";
+        $activeOrWorkedKds = array_filter($kdRecaps, fn($k) => !$k['is_muted'] || $k['daily_macul'] > 0 || $k['daily_target'] > 0);
+
+        if (empty($activeOrWorkedKds)) {
+            $msg .= "_Belum ada KD aktif atau log hari ini._\n";
         } else {
-            foreach ($recap['operators'] as $op) {
-                $statusIcon = $op['daily_achieved'] ? '✅ TERCAPAI' : '⏳ Kurang ' . max(0, $op['daily_target'] - $op['daily_macul']) . 'x';
-                $msg .= "👤 *{$op['name']}* — *{$op['daily_macul']}x* / Target {$op['daily_target']}x ({$op['daily_pct']}% | {$statusIcon})\n";
-                if (!empty($op['daily_kds'])) {
-                    $kdParts = [];
-                    foreach ($op['daily_kds'] as $kdNum => $cnt) {
-                        $kdParts[] = "KD #{$kdNum}: {$cnt}x";
+            foreach ($activeOrWorkedKds as $k) {
+                $targetTxt = $k['daily_target'] > 0 ? "/ Target {$k['daily_target']}x ({$k['daily_pct']}%)" : '(Tanpa Target)';
+                if ($k['daily_target'] > 0) {
+                    $statusIcon = $k['daily_achieved']
+                        ? '✅ TERCAPAI'
+                        : '⏳ Kurang ' . max(0, $k['daily_target'] - $k['daily_macul']) . 'x';
+                } else {
+                    $statusIcon = $k['is_muted'] ? '😴 Tidur' : '➖';
+                }
+
+                $msg .= "🏰 *KD #{$k['kd_number']}* — *{$k['daily_macul']}x* {$targetTxt} | {$statusIcon}\n";
+                if (!empty($k['daily_by_operator'])) {
+                    $opParts = [];
+                    foreach ($k['daily_by_operator'] as $opName => $cnt) {
+                        $opParts[] = "{$opName}: {$cnt}x";
                     }
-                    $msg .= "   ↳ " . implode(', ', $kdParts) . "\n";
+                    $msg .= "   ↳ " . implode(' • ', $opParts) . "\n";
                 } else {
                     $msg .= "   ↳ _0x macul hari ini_\n";
                 }
@@ -241,32 +352,50 @@ class OperatorRecapService
 
         $msg .= "\n📦 *TOTAL MACUL 1 HARI:* *{$t['daily_macul']}x*";
         if ($t['daily_target_team'] > 0) {
-            $msg .= " / Target Tim {$t['daily_target_team']}x ({$t['daily_pct']}%)";
+            $msg .= " / Target {$t['daily_target_team']}x ({$t['daily_pct']}%)";
         }
         $msg .= "\n";
 
-        if (!empty($recap['daily_by_kd'])) {
-            $kdAll = [];
-            foreach ($recap['daily_by_kd'] as $kNum => $kCnt) {
-                $kdAll[] = "#{$kNum} ({$kCnt}x)";
+        if (!empty($recap['operators'])) {
+            $opSumParts = [];
+            foreach ($recap['operators'] as $op) {
+                $opSumParts[] = "{$op['name']} ({$op['daily_macul']}x)";
             }
-            $msg .= "🏰 *Per KD Hari Ini:* " . implode(' • ', $kdAll) . "\n";
+            $msg .= "👷 *Per Operator Hari Ini:* " . implode(' • ', $opSumParts) . "\n";
         }
 
         if ($s['recap_include_weekly']) {
-            $msg .= "\n📆 *2. REKAP MINGGUAN ({$p['week_label']}):*\n";
-            foreach ($recap['operators'] as $op) {
-                $wBadge = $op['weekly_achieved'] ? '✅' : '⏳';
-                $msg .= "• *{$op['name']}*: {$op['weekly_macul']}x / {$op['weekly_target']}x ({$op['weekly_pct']}%) {$wBadge}\n";
+            $msg .= "\n📆 *2. REKAP MINGGUAN PER KD ({$p['week_label']}):*\n";
+            foreach ($activeOrWorkedKds as $k) {
+                $wBadge = $k['weekly_target'] > 0 ? ($k['weekly_achieved'] ? '✅' : '⏳') : '➖';
+                $wTargetStr = $k['weekly_target'] > 0 ? "/ {$k['weekly_target']}x ({$k['weekly_pct']}%)" : '';
+                $msg .= "• *KD #{$k['kd_number']}*: {$k['weekly_macul']}x {$wTargetStr} {$wBadge}";
+                if (!empty($k['weekly_by_operator'])) {
+                    $wOps = [];
+                    foreach ($k['weekly_by_operator'] as $oName => $oCnt) {
+                        $wOps[] = "{$oName} {$oCnt}x";
+                    }
+                    $msg .= " [" . implode(', ', $wOps) . "]";
+                }
+                $msg .= "\n";
             }
             $msg .= "Total Minggu Ini: *{$t['weekly_macul']}x* / {$t['weekly_target_team']}x ({$t['weekly_pct']}%)\n";
         }
 
         if ($s['recap_include_monthly']) {
-            $msg .= "\n🗓️ *3. REKAP BULANAN ({$p['month_label']}):*\n";
-            foreach ($recap['operators'] as $op) {
-                $mBadge = $op['monthly_achieved'] ? '✅' : '⏳';
-                $msg .= "• *{$op['name']}*: {$op['monthly_macul']}x / {$op['monthly_target']}x ({$op['monthly_pct']}%) {$mBadge}\n";
+            $msg .= "\n🗓️ *3. REKAP BULANAN PER KD ({$p['month_label']}):*\n";
+            foreach ($activeOrWorkedKds as $k) {
+                $mBadge = $k['monthly_target'] > 0 ? ($k['monthly_achieved'] ? '✅' : '⏳') : '➖';
+                $mTargetStr = $k['monthly_target'] > 0 ? "/ {$k['monthly_target']}x ({$k['monthly_pct']}%)" : '';
+                $msg .= "• *KD #{$k['kd_number']}*: {$k['monthly_macul']}x {$mTargetStr} {$mBadge}";
+                if (!empty($k['monthly_by_operator'])) {
+                    $mOps = [];
+                    foreach ($k['monthly_by_operator'] as $oName => $oCnt) {
+                        $mOps[] = "{$oName} {$oCnt}x";
+                    }
+                    $msg .= " [" . implode(', ', $mOps) . "]";
+                }
+                $msg .= "\n";
             }
             $msg .= "Total Bulan Ini: *{$t['monthly_macul']}x* / {$t['monthly_target_team']}x ({$t['monthly_pct']}%)\n";
         }
@@ -279,7 +408,7 @@ class OperatorRecapService
         return $msg;
     }
 
-    private function accumulateBucket(array &$buckets, string $worker, int $kd, int $delta, int $charsDelta): void
+    private function accumulateOperator(array &$buckets, string $worker, int $kd, int $delta, int $charsDelta): void
     {
         if (!isset($buckets[$worker])) {
             $buckets[$worker] = ['total' => 0, 'chars' => 0, 'kds' => []];
@@ -289,5 +418,26 @@ class OperatorRecapService
         if ($kd > 0) {
             $buckets[$worker]['kds'][$kd] = ($buckets[$worker]['kds'][$kd] ?? 0) + $delta;
         }
+    }
+
+    private function accumulateKd(array &$buckets, int $kd, string $worker, int $delta, int $charsDelta): void
+    {
+        if (!isset($buckets[$kd])) {
+            $buckets[$kd] = ['total' => 0, 'chars' => 0, 'ops' => []];
+        }
+        $buckets[$kd]['total'] += $delta;
+        $buckets[$kd]['chars'] += $charsDelta;
+        $buckets[$kd]['ops'][$worker] = ($buckets[$kd]['ops'][$worker] ?? 0) + $delta;
+    }
+
+    private function cleanPositiveMap(array $map): array
+    {
+        $out = [];
+        foreach ($map as $k => $v) {
+            if ((int) $v > 0) {
+                $out[$k] = (int) $v;
+            }
+        }
+        return $out;
     }
 }

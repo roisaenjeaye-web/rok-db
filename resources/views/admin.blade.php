@@ -478,12 +478,13 @@
     <!-- CARD TARGET & PENGATURAN REKAP OTOMATIS JAM 12 MALAM -->
     @php
         $rSettings = $recapStats['settings'] ?? [];
+        $kdRecapsList = $recapStats['kd_recaps'] ?? [];
     @endphp
     <div class="card mb-3" id="recapSettingsCard">
         <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2 py-2">
             <div class="d-flex align-items-center gap-2">
                 <span class="fw-bold text-dark">
-                    <i class="bi bi-bullseye text-primary me-1"></i> Target Macul &amp; Pengaturan Rekap Jam 12 Malam
+                    <i class="bi bi-bullseye text-primary me-1"></i> Target per KD &amp; Pengaturan Rekap Jam 12 Malam
                 </span>
                 <span class="badge {{ !empty($rSettings['daily_recap_enabled']) ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-secondary-subtle text-secondary border' }}">
                     {{ !empty($rSettings['daily_recap_enabled']) ? 'Auto WA 00:00 AKTIF' : 'Auto WA MATI' }}
@@ -493,7 +494,7 @@
                 <button type="button" class="btn btn-xs btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#collapseRecapPreview">
                     <i class="bi bi-eye me-1"></i>Preview Pesan WA
                 </button>
-                <form action="{{ route('admin.recapSendNow') }}" method="POST" class="m-0 d-inline" onsubmit="return confirm('Kirim rekap pengerjaan operator & target hari ini ke grup WhatsApp sekarang?');">
+                <form action="{{ route('admin.recapSendNow') }}" method="POST" class="m-0 d-inline" onsubmit="return confirm('Kirim rekap pengerjaan per KD & target hari ini ke grup WhatsApp sekarang?');">
                     @csrf
                     <button type="submit" class="btn btn-xs btn-success fw-semibold">
                         <i class="bi bi-whatsapp me-1"></i>Kirim Rekap Sekarang
@@ -503,48 +504,117 @@
         </div>
 
         <div class="card-body p-3">
-            <form action="{{ route('admin.recapSettings') }}" method="POST" class="row g-2 align-items-end">
+            <form action="{{ route('admin.recapSettings') }}" method="POST">
                 @csrf
-                <div class="col-6 col-md-2">
-                    <label class="form-label fw-bold text-muted mb-1">TARGET / HARI (OP)</label>
-                    <input type="number" name="daily_target_macul" class="form-control form-control-sm fw-bold" min="1" max="500" required value="{{ $rSettings['daily_target_macul'] ?? 10 }}">
-                </div>
-                <div class="col-6 col-md-2">
-                    <label class="form-label fw-bold text-muted mb-1">TARGET / MINGGU (OP)</label>
-                    <input type="number" name="weekly_target_macul" class="form-control form-control-sm fw-bold" min="1" max="3000" required value="{{ $rSettings['weekly_target_macul'] ?? 70 }}">
-                </div>
-                <div class="col-6 col-md-2">
-                    <label class="form-label fw-bold text-muted mb-1">TARGET / BULAN (OP)</label>
-                    <input type="number" name="monthly_target_macul" class="form-control form-control-sm fw-bold" min="1" max="15000" required value="{{ $rSettings['monthly_target_macul'] ?? 300 }}">
-                </div>
-                <div class="col-6 col-md-2">
-                    <label class="form-label fw-bold text-muted mb-1">JAM KIRIM (WIB)</label>
-                    <select name="daily_recap_hour" class="form-select form-select-sm fw-semibold">
-                        @for($h = 0; $h <= 23; $h++)
-                            <option value="{{ $h }}" {{ ((int) ($rSettings['daily_recap_hour'] ?? 0)) === $h ? 'selected' : '' }}>
-                                {{ sprintf('%02d:00', $h) }} WIB{{ $h === 0 ? ' (Jam 12 Malam)' : '' }}
-                            </option>
-                        @endfor
-                    </select>
-                </div>
-                <div class="col-12 col-md-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
-                    <div class="d-flex flex-column gap-1">
-                        <div class="form-check form-switch m-0">
-                            <input class="form-check-input" type="checkbox" name="daily_recap_enabled" value="1" id="chkDailyRecapEnabled" {{ !empty($rSettings['daily_recap_enabled']) ? 'checked' : '' }}>
-                            <label class="form-check-label small fw-semibold" for="chkDailyRecapEnabled">Auto Kirim saat CD Berhenti</label>
-                        </div>
-                        <div class="d-flex gap-3 small">
-                            <label class="form-check-label">
-                                <input class="form-check-input me-1" type="checkbox" name="recap_include_weekly" value="1" {{ !empty($rSettings['recap_include_weekly']) ? 'checked' : '' }}>+ Mingguan
-                            </label>
-                            <label class="form-check-label">
-                                <input class="form-check-input me-1" type="checkbox" name="recap_include_monthly" value="1" {{ !empty($rSettings['recap_include_monthly']) ? 'checked' : '' }}>+ Bulanan
-                            </label>
-                        </div>
+                <div class="row g-2 align-items-end mb-3">
+                    <div class="col-6 col-md-2">
+                        <label class="form-label fw-bold text-muted mb-1">DEFAULT / HARI (KD)</label>
+                        <input type="number" name="daily_target_macul" class="form-control form-control-sm fw-bold" min="0" max="500" required value="{{ $rSettings['daily_target_macul'] ?? 6 }}">
                     </div>
-                    <button type="submit" class="btn btn-sm btn-primary fw-semibold px-3 ms-auto">
-                        <i class="bi bi-save me-1"></i>Simpan
-                    </button>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label fw-bold text-muted mb-1">DEFAULT / MINGGU</label>
+                        <input type="number" name="weekly_target_macul" class="form-control form-control-sm fw-bold" min="0" max="3000" required value="{{ $rSettings['weekly_target_macul'] ?? 42 }}">
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label fw-bold text-muted mb-1">DEFAULT / BULAN</label>
+                        <input type="number" name="monthly_target_macul" class="form-control form-control-sm fw-bold" min="0" max="15000" required value="{{ $rSettings['monthly_target_macul'] ?? 180 }}">
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label fw-bold text-muted mb-1">JAM KIRIM (WIB)</label>
+                        <select name="daily_recap_hour" class="form-select form-select-sm fw-semibold">
+                            @for($h = 0; $h <= 23; $h++)
+                                <option value="{{ $h }}" {{ ((int) ($rSettings['daily_recap_hour'] ?? 0)) === $h ? 'selected' : '' }}>
+                                    {{ sprintf('%02d:00', $h) }} WIB{{ $h === 0 ? ' (Jam 12 Malam)' : '' }}
+                                </option>
+                            @endfor
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div class="d-flex flex-column gap-1">
+                            <div class="form-check form-switch m-0">
+                                <input class="form-check-input" type="checkbox" name="daily_recap_enabled" value="1" id="chkDailyRecapEnabled" {{ !empty($rSettings['daily_recap_enabled']) ? 'checked' : '' }}>
+                                <label class="form-check-label small fw-semibold" for="chkDailyRecapEnabled">Auto Kirim saat CD Berhenti</label>
+                            </div>
+                            <div class="d-flex gap-3 small">
+                                <label class="form-check-label">
+                                    <input class="form-check-input me-1" type="checkbox" name="recap_include_weekly" value="1" {{ !empty($rSettings['recap_include_weekly']) ? 'checked' : '' }}>+ Mingguan
+                                </label>
+                                <label class="form-check-label">
+                                    <input class="form-check-input me-1" type="checkbox" name="recap_include_monthly" value="1" {{ !empty($rSettings['recap_include_monthly']) ? 'checked' : '' }}>+ Bulanan
+                                </label>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-primary fw-semibold px-3 ms-auto">
+                            <i class="bi bi-save me-1"></i>Simpan Semua
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Target Khusus per KD -->
+                <div class="border rounded bg-light p-2">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 px-1">
+                        <span class="fw-bold text-dark small">
+                            <i class="bi bi-sliders text-primary me-1"></i>Target Khusus Per KD (Kosong = Ikut Default / 0 jika Tidur, Isi 0 = Tanpa Target)
+                        </span>
+                        <span class="text-muted" style="font-size: 11px;">Jika Minggu/Bulan dikosongkan, otomatis = Harian &times; 7 / &times; 30</span>
+                    </div>
+                    <div class="table-responsive bg-white rounded border">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-3">KINGDOM</th>
+                                    <th>CHAR / JEDA</th>
+                                    <th style="width: 135px;">TARGET / HARI</th>
+                                    <th style="width: 145px;">TARGET / MINGGU</th>
+                                    <th style="width: 145px;">TARGET / BULAN</th>
+                                    <th class="pe-3">EFEKTIF SAAT INI</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($kdRecapsList as $kr)
+                                    <tr>
+                                        <td class="ps-3 fw-bold text-dark text-nowrap">
+                                            KD #{{ $kr['kd_number'] }}
+                                            @if($kr['is_muted'])
+                                                <span class="badge bg-dark text-warning ms-1">Tidur</span>
+                                            @endif
+                                        </td>
+                                        <td class="text-muted text-nowrap">
+                                            {{ $kr['char_count'] }} Char · {{ $kr['cooldown_hours'] }}j
+                                        </td>
+                                        <td>
+                                            <input type="number"
+                                                   name="kd_targets[{{ $kr['kd_number'] }}][daily]"
+                                                   value="{{ $kr['raw_daily_target'] !== null ? $kr['raw_daily_target'] : '' }}"
+                                                   placeholder="{{ $kr['daily_target'] }}"
+                                                   min="0" max="500"
+                                                   class="form-control form-control-sm text-center fw-semibold">
+                                        </td>
+                                        <td>
+                                            <input type="number"
+                                                   name="kd_targets[{{ $kr['kd_number'] }}][weekly]"
+                                                   value="{{ $kr['raw_weekly_target'] !== null ? $kr['raw_weekly_target'] : '' }}"
+                                                   placeholder="{{ $kr['weekly_target'] }}"
+                                                   min="0" max="3000"
+                                                   class="form-control form-control-sm text-center">
+                                        </td>
+                                        <td>
+                                            <input type="number"
+                                                   name="kd_targets[{{ $kr['kd_number'] }}][monthly]"
+                                                   value="{{ $kr['raw_monthly_target'] !== null ? $kr['raw_monthly_target'] : '' }}"
+                                                   placeholder="{{ $kr['monthly_target'] }}"
+                                                   min="0" max="15000"
+                                                   class="form-control form-control-sm text-center">
+                                        </td>
+                                        <td class="pe-3 text-nowrap" style="font-size: 11.5px;">
+                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ $kr['daily_target'] }}x/hr</span>
+                                            <span class="text-muted ms-1">{{ $kr['weekly_target'] }}x/mgg · {{ $kr['monthly_target'] }}x/bln</span>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </form>
 
