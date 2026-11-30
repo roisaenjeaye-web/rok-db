@@ -34,9 +34,6 @@
 
     // Inisialisasi Tampilan Mobile Responsif (HP-Friendly)
     function initMobileNavigation() {
-        // Jika memakai layout Dasher (#miniSidebar), sidebar & mobile bottom bar sudah terpasang secara SSR
-        if (document.getElementById('miniSidebar')) return;
-
         // 1. Injeksi mobile.css jika belum ada
         if (!document.getElementById('rok-mobile-css')) {
             const link = document.createElement('link');
@@ -266,127 +263,153 @@
             });
         });
 
-        // Helper DRY untuk submit form AJAX lalu reload posisi scroll tetap terjaga
-        function bindAjaxReloadForm(selector, loadingHtml, defaultErrMsg, reloadDelayMs = 0) {
-            document.querySelectorAll(selector).forEach(form => {
-                if (form.dataset.satsetBound) return;
-                form.dataset.satsetBound = 'true';
+        // B. Intercept Form Panen Serentak (/jadwal/kd/{kd}/farm)
+        document.querySelectorAll('form[action*="/jadwal/kd/"][action*="/farm"]').forEach(form => {
+            if (form.dataset.satsetBound) return;
+            form.dataset.satsetBound = 'true';
 
-                form.addEventListener('submit', async function (e) {
-                    if (form.dataset.submitting === 'true') {
-                        e.preventDefault();
-                        return;
-                    }
-                    form.dataset.submitting = 'true';
+            form.addEventListener('submit', async function (e) {
+                if (form.dataset.submitting === 'true') {
                     e.preventDefault();
+                    return;
+                }
+                form.dataset.submitting = 'true';
 
-                    const btn = form.querySelector('button[type="submit"]');
-                    const originalHtml = btn ? btn.innerHTML : '';
-                    if (btn) {
-                        btn.classList.add('btn-satset-loading');
-                        btn.disabled = true;
-                        if (loadingHtml) btn.innerHTML = loadingHtml;
-                    }
-
-                    try {
-                        const formData = new FormData(form);
-                        const targetUrl = form.getAttribute('action') || (typeof form.action === 'string' ? form.action : form.attributes.action.value);
-                        const response = await fetch(targetUrl, {
-                            method: 'POST',
-                            body: formData,
-                            headers: {
-                                'X-Requested-With': 'XMLHttpRequest',
-                                'Accept': 'application/json'
-                            }
-                        });
-
-                        const data = await response.json();
-                        if (response.ok && data.success) {
-                            showSatsetToast(data.message, 'success');
-                            sessionStorage.setItem('satset_scroll_pos', window.scrollY);
-                            if (reloadDelayMs > 0) {
-                                setTimeout(() => window.location.reload(), reloadDelayMs);
-                            } else {
-                                window.location.reload();
-                            }
-                        } else {
-                            form.dataset.submitting = 'false';
-                            showSatsetToast(data.message || defaultErrMsg, 'danger');
-                            if (btn) {
-                                btn.classList.remove('btn-satset-loading');
-                                btn.innerHTML = originalHtml;
-                                btn.disabled = false;
-                            }
-                        }
-                    } catch (err) {
-                        form.dataset.submitting = 'false';
-                        HTMLFormElement.prototype.submit.call(form);
-                    }
-                });
-            });
-        }
-
-        // B. Form Panen Serentak KD, Atur Jeda, Panen Char, Get Ready, & Tambah Jeda (+CD)
-        bindAjaxReloadForm('form[action*="/jadwal/kd/"][action*="/farm"]', '<span class="spinner-border spinner-border-sm me-2"></span>Memanen...', 'Gagal panen');
-        bindAjaxReloadForm('form[action*="/set-cooldown"]', '<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...', 'Gagal menyimpan jeda');
-        bindAjaxReloadForm('form[action*="/akun/char/"][action*="/farm"], form[action*="/akun/char-bulk/farm"]', '<span class="spinner-border spinner-border-sm"></span>', 'Gagal panen char');
-        bindAjaxReloadForm('form.form-force-ready', '<span class="spinner-border spinner-border-sm me-1"></span>Loading...', 'Gagal melakukan Get Ready', 450);
-        bindAjaxReloadForm('form.form-extend-cd', '<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...', 'Gagal menambah waktu jeda', 450);
-
-        // Quick pilih menit (+CD) di modal
-        document.addEventListener('click', function (e) {
-            const quickBtn = e.target.closest('.btn-quick-minute');
-            if (!quickBtn) return;
-            const modal = quickBtn.closest('.modal');
-            const inputMinutes = modal ? modal.querySelector('input[name="minutes"]') : null;
-            if (!inputMinutes) return;
-
-            inputMinutes.value = quickBtn.dataset.val;
-            modal.querySelectorAll('.btn-quick-minute').forEach(b => {
-                b.classList.remove('active', 'btn-outline-primary', 'fw-bold');
-                b.classList.add('btn-outline-secondary');
-            });
-            quickBtn.classList.remove('btn-outline-secondary');
-            quickBtn.classList.add('active', 'btn-outline-primary', 'fw-bold');
-        });
-
-        // Toggle Cepat Bot CD (Mode Tidur) - Admin & Operator
-        const btnToggleBotCD = document.getElementById('btnToggleBotCD');
-        if (btnToggleBotCD && !btnToggleBotCD.dataset.satsetBound) {
-            btnToggleBotCD.dataset.satsetBound = 'true';
-            btnToggleBotCD.addEventListener('click', async function () {
-                if (btnToggleBotCD.disabled) return;
-                btnToggleBotCD.disabled = true;
-                const origHtml = btnToggleBotCD.innerHTML;
-                btnToggleBotCD.innerHTML = '<span class="spinner-border spinner-border-sm" style="width: 12px; height: 12px;"></span>';
+                e.preventDefault();
+                const btn = form.querySelector('button[type="submit"]');
+                const originalHtml = btn ? btn.innerHTML : '';
+                if (btn) {
+                    btn.classList.add('btn-satset-loading');
+                    btn.disabled = true;
+                    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Memanen...';
+                }
 
                 try {
-                    const res = await fetch('/bot/toggle-auto-notify', {
+                    const formData = new FormData(form);
+                    const targetUrl = form.getAttribute('action') || (typeof form.action === 'string' ? form.action : form.attributes.action.value);
+                    const response = await fetch(targetUrl, {
                         method: 'POST',
+                        body: formData,
                         headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': getCsrfToken(),
                             'X-Requested-With': 'XMLHttpRequest',
                             'Accept': 'application/json'
                         }
                     });
-                    const data = await res.json();
-                    if (res.ok && data.success) {
-                        sessionStorage.setItem('satset_scroll_pos', window.scrollY);
+
+                    const data = await response.json();
+                    if (response.ok && data.success) {
                         showSatsetToast(data.message, 'success');
-                        setTimeout(() => window.location.reload(), 500);
+                        // Simpan scroll dan reload cepat agar status cooldown semua char terupdate
+                        sessionStorage.setItem('satset_scroll_pos', window.scrollY);
+                        window.location.reload();
                     } else {
-                        showSatsetToast(data.message || 'Gagal mengubah status Bot CD', 'danger');
-                        btnToggleBotCD.disabled = false;
-                        btnToggleBotCD.innerHTML = origHtml;
+                        form.dataset.submitting = 'false';
+                        showSatsetToast(data.message || 'Gagal panen', 'danger');
+                        if (btn) {
+                            btn.classList.remove('btn-satset-loading');
+                            btn.innerHTML = originalHtml;
+                            btn.disabled = false;
+                        }
                     }
                 } catch (err) {
-                    showSatsetToast('Gagal menghubungi server', 'danger');
-                    btnToggleBotCD.disabled = false;
-                    btnToggleBotCD.innerHTML = origHtml;
+                    form.dataset.submitting = 'false';
+                    HTMLFormElement.prototype.submit.call(form);
                 }
             });
-        }
+        });
+
+        // B2. Intercept Form Atur Jeda Macul (/jadwal/kd/{kd}/set-cooldown)
+        document.querySelectorAll('form[action*="/set-cooldown"]').forEach(form => {
+            if (form.dataset.satsetBound) return;
+            form.dataset.satsetBound = 'true';
+
+            form.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                const btn = form.querySelector('button[type="submit"]');
+                const originalHtml = btn ? btn.innerHTML : '';
+                if (btn) {
+                    btn.classList.add('btn-satset-loading');
+                    btn.disabled = true;
+                    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...';
+                }
+
+                try {
+                    const formData = new FormData(form);
+                    const targetUrl = form.getAttribute('action') || (typeof form.action === 'string' ? form.action : form.attributes.action.value);
+                    const response = await fetch(targetUrl, {
+                        method: 'POST',
+                        body: formData,
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'Accept': 'application/json'
+                        }
+                    });
+
+                    const data = await response.json();
+                    if (response.ok && data.success) {
+                        showSatsetToast(data.message, 'success');
+                        sessionStorage.setItem('satset_scroll_pos', window.scrollY);
+                        window.location.reload();
+                    } else {
+                        showSatsetToast(data.message || 'Gagal menyimpan jeda', 'danger');
+                        if (btn) {
+                            btn.classList.remove('btn-satset-loading');
+                            btn.innerHTML = originalHtml;
+                            btn.disabled = false;
+                        }
+                    }
+                } catch (err) {
+                    HTMLFormElement.prototype.submit.call(form);
+                }
+            });
+        });
+
+        // C. Intercept Tombol "Selesai" Char (/akun/char/{id}/farm dan /akun/char-bulk/farm)
+        document.querySelectorAll('form[action*="/akun/char/"][action*="/farm"], form[action*="/akun/char-bulk/farm"]').forEach(form => {
+            if (form.dataset.satsetBound) return;
+            form.dataset.satsetBound = 'true';
+
+            form.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                const btn = form.querySelector('button[type="submit"]');
+                const originalHtml = btn ? btn.innerHTML : '';
+                if (btn) {
+                    btn.classList.add('btn-satset-loading');
+                    btn.disabled = true;
+                    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+                }
+
+                try {
+                    const formData = new FormData(form);
+                    const targetUrl = form.getAttribute('action') || (typeof form.action === 'string' ? form.action : form.attributes.action.value);
+                    const response = await fetch(targetUrl, {
+                        method: 'POST',
+                        body: formData,
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'Accept': 'application/json'
+                        }
+                    });
+
+                    const data = await response.json();
+                    if (response.ok && data.success) {
+                        showSatsetToast(data.message, 'success');
+                        // Simpan posisi scroll & reload agar card dan rincian cooldown sinkron sempurna
+                        sessionStorage.setItem('satset_scroll_pos', window.scrollY);
+                        window.location.reload();
+                    } else {
+                        showSatsetToast(data.message || 'Gagal panen char', 'danger');
+                        if (btn) {
+                            btn.classList.remove('btn-satset-loading');
+                            btn.innerHTML = originalHtml;
+                            btn.disabled = false;
+                        }
+                    }
+                } catch (err) {
+                    HTMLFormElement.prototype.submit.call(form);
+                }
+            });
+        });
 
         // D. Anti-Double Click & Indikator Loading untuk Semua Form Lainnya
         document.querySelectorAll('form').forEach(form => {

@@ -1,199 +1,146 @@
 <!DOCTYPE html>
-<html lang="id" data-bs-theme="light">
+<html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login Operator — RoK Joki</title>
-
-    <script>
-        (function () {
-            try {
-                var savedTheme = localStorage.getItem('rok_theme') || 'light';
-                var resolved = savedTheme === 'auto'
-                    ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-                    : savedTheme;
-                document.documentElement.setAttribute('data-bs-theme', resolved);
-            } catch (e) {}
-        })();
-    </script>
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
-    <link rel="stylesheet" href="/css/dasher-theme.css">
-    <link rel="stylesheet" href="/css/rok-dasher.css">
+    <title>Login Operator - RoK Joki</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #1e2229 0%, #111418 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Segoe UI', sans-serif;
+            padding: 20px;
+        }
+        .login-card {
+            background-color: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+            overflow: hidden;
+            width: 100%;
+            max-width: 440px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .login-header {
+            background-color: #1a1e24;
+            color: #ffffff;
+            padding: 30px 25px 25px;
+            text-align: center;
+            border-bottom: 3px solid #0d6efd;
+        }
+        .brand {
+            font-size: 26px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+        }
+        .brand span {
+            color: #0d6efd;
+        }
+        .form-control {
+            border-radius: 8px;
+            padding: 11px 15px;
+            font-size: 14px;
+        }
+        .form-control:focus {
+            box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.2);
+            border-color: #0d6efd;
+        }
+        .input-group-text {
+            border-radius: 8px 0 0 8px;
+            background-color: #f8f9fa;
+        }
+        .input-group .form-control {
+            border-radius: 0 8px 8px 0;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #0d6efd 0%, #0b5ed7 100%);
+            border: none;
+            border-radius: 8px;
+            padding: 12px;
+            font-weight: 600;
+            transition: 0.3s;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(13, 110, 253, 0.35);
+        }
+    </style>
 </head>
-<body class="bg-body-tertiary">
-    <main class="d-flex flex-column justify-content-center min-vh-100 py-5">
-        <section class="container">
-            <div class="row justify-content-center mb-4">
-                <div class="col-12 col-sm-10 col-md-7 col-lg-5 col-xl-4 text-center">
-                    <a href="{{ url('/') }}" class="d-inline-flex align-items-center justify-content-center gap-2 text-decoration-none mb-3">
-                        <span class="d-inline-flex align-items-center justify-content-center rounded-3 bg-primary text-white shadow-sm" style="width: 42px; height: 42px;">
-                            <i class="bi bi-shield-shaded fs-4"></i>
-                        </span>
-                        <span class="fs-3 fw-bolder tracking-tight text-body">RoK<span class="text-primary">Joki</span></span>
-                    </a>
-                    <h1 class="h4 fw-bold mb-1">Selamat Datang Kembali</h1>
-                    <p class="text-secondary small mb-0">
-                        Belum punya akun operator?
-                        <a href="{{ route('register') }}" class="text-primary fw-semibold text-decoration-none">Daftar di sini</a>
-                    </p>
-                </div>
+<body>
+
+<div class="login-card">
+    <div class="login-header">
+        <div class="brand"><i class="bi bi-shield-shaded text-primary"></i> RoK<span>Joki</span></div>
+        <p class="text-white-50 small mb-0">Masuk untuk mencatat log panen & kelola kingdom</p>
+    </div>
+
+    <div class="p-4 p-md-5">
+        @if (session('status'))
+            <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm small py-2">
+                <i class="bi bi-check-circle-fill me-1"></i> {{ session('status') }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
+        @endif
 
-            <div class="row justify-content-center">
-                <div class="col-12 col-sm-10 col-md-7 col-lg-5 col-xl-4">
-                    <div class="card card-lg border-0 shadow-sm rounded-4">
-                        <div class="card-body p-4 p-md-5">
-                            @if (session('status'))
-                                <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm small py-2 mb-4" role="alert">
-                                    <i class="bi bi-check-circle-fill me-1"></i> {{ session('status') }}
-                                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                                </div>
-                            @endif
-
-                            @if ($errors->any())
-                                <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm small py-2 mb-4" role="alert">
-                                    <div class="d-flex align-items-start gap-2">
-                                        <i class="bi bi-exclamation-triangle-fill mt-1"></i>
-                                        <ul class="mb-0 ps-3">
-                                            @foreach ($errors->all() as $error)
-                                                <li>{{ $error }}</li>
-                                            @endforeach
-                                        </ul>
-                                    </div>
-                                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                                </div>
-                            @endif
-
-                            <form method="POST" action="{{ route('login') }}">
-                                @csrf
-
-                                <div class="mb-3">
-                                    <label for="loginEmailInput" class="form-label fw-semibold small">
-                                        Email Operator <span class="text-danger">*</span>
-                                    </label>
-                                    <input
-                                        type="email"
-                                        name="email"
-                                        id="loginEmailInput"
-                                        class="form-control"
-                                        placeholder="nama@email.com"
-                                        value="{{ old('email') }}"
-                                        required
-                                        autofocus
-                                        autocomplete="email"
-                                    >
-                                </div>
-
-                                <div class="mb-3">
-                                    <label for="loginPasswordInput" class="form-label fw-semibold small">
-                                        Password <span class="text-danger">*</span>
-                                    </label>
-                                    <div class="position-relative">
-                                        <input
-                                            type="password"
-                                            name="password"
-                                            id="loginPasswordInput"
-                                            class="form-control pe-5"
-                                            placeholder="Masukkan password"
-                                            required
-                                            autocomplete="current-password"
-                                        >
-                                        <button
-                                            type="button"
-                                            class="btn btn-link text-secondary position-absolute top-50 end-0 translate-middle-y px-3 text-decoration-none passwordToggler"
-                                            data-target="#loginPasswordInput"
-                                            aria-label="Tampilkan password"
-                                        >
-                                            <i class="bi bi-eye-slash"></i>
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div class="d-flex align-items-center justify-content-between mb-4">
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="checkbox" name="remember" id="remember" checked>
-                                        <label class="form-check-label small text-secondary" for="remember">
-                                            Ingat Saya
-                                        </label>
-                                    </div>
-                                    <span class="small text-secondary">
-                                        <i class="bi bi-shield-check text-success me-1"></i>Sesi Aman
-                                    </span>
-                                </div>
-
-                                <div class="d-grid">
-                                    <button type="submit" class="btn btn-primary fw-semibold py-2 shadow-sm">
-                                        <i class="bi bi-box-arrow-in-right me-1"></i> Masuk Sekarang
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-
-                    <p class="text-center text-secondary small mt-4 mb-0">
-                        Panel Manajemen Jadwal Panen & Stok RSS &mdash; RoK Joki
-                    </p>
-                </div>
-            </div>
-        </section>
-
-        <!-- Theme Switcher -->
-        <div class="position-fixed end-0 bottom-0 p-3 z-3">
-            <div class="dropdown">
-                <button
-                    class="btn btn-body bg-body border shadow-sm rounded-circle d-flex align-items-center justify-content-center"
-                    style="width: 42px; height: 42px;"
-                    type="button"
-                    data-bs-toggle="dropdown"
-                    aria-expanded="false"
-                    aria-label="Ganti tema tampilan"
-                >
-                    <i class="bi bi-sun-fill theme-icon-active"></i>
-                </button>
-                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-                    <li>
-                        <button type="button" class="dropdown-item d-flex align-items-center gap-2" data-bs-theme-value="light">
-                            <i class="bi bi-sun-fill theme-icon"></i>
-                            <span>Terang</span>
-                        </button>
-                    </li>
-                    <li>
-                        <button type="button" class="dropdown-item d-flex align-items-center gap-2" data-bs-theme-value="dark">
-                            <i class="bi bi-moon-stars-fill theme-icon"></i>
-                            <span>Gelap</span>
-                        </button>
-                    </li>
-                    <li>
-                        <button type="button" class="dropdown-item d-flex align-items-center gap-2" data-bs-theme-value="auto">
-                            <i class="bi bi-circle-half theme-icon"></i>
-                            <span>Otomatis</span>
-                        </button>
-                    </li>
+        @if ($errors->any())
+            <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm small py-2">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                <ul class="mb-0 ps-3">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
                 </ul>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
-        </div>
-    </main>
+        @endif
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="/js/dasher-theme.js"></script>
-    <script>
-        document.querySelectorAll('.passwordToggler').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                var input = document.querySelector(btn.getAttribute('data-target'));
-                var icon = btn.querySelector('i');
-                if (!input) return;
-                var show = input.type === 'password';
-                input.type = show ? 'text' : 'password';
-                if (icon) {
-                    icon.classList.toggle('bi-eye-slash', !show);
-                    icon.classList.toggle('bi-eye', show);
-                }
-            });
-        });
-    </script>
+        <form method="POST" action="{{ route('login') }}">
+            @csrf
+
+            <div class="mb-3">
+                <label class="form-label small fw-bold text-muted">EMAIL OPERATOR</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-envelope text-muted"></i></span>
+                    <input type="email" name="email" class="form-control" placeholder="nama@email.com" value="{{ old('email') }}" required autofocus autocomplete="email">
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label small fw-bold text-muted">PASSWORD</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-key text-muted"></i></span>
+                    <input type="password" name="password" class="form-control" placeholder="••••••••" required autocomplete="current-password">
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="remember" id="remember" checked>
+                    <label class="form-check-label small text-muted" for="remember">
+                        Ingat Saya
+                    </label>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 shadow-sm mb-3">
+                <i class="bi bi-box-arrow-in-right me-1"></i> Masuk Sekarang
+            </button>
+
+            <div class="text-center pt-2 border-top">
+                <span class="small text-muted">Belum punya akun operator?</span>
+                <a href="{{ route('register') }}" class="small fw-bold text-primary text-decoration-none ms-1">
+                    Daftar di sini
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

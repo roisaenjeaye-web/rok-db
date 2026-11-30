@@ -1,20 +1,80 @@
-@extends('layouts.dasher')
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Ternak Farm - RoK Joki Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="/css/mobile.css">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0d6efd">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="apple-touch-icon" href="/icon-192.png">
+    <style>
+        body { background-color: #f4f6f9; font-family: 'Segoe UI', sans-serif; overflow-x: hidden; }
+        .sidebar { min-height: 100vh; width: 250px; background-color: #212529; position: fixed; top: 0; left: 0; padding-top: 20px; box-shadow: 2px 0 5px rgba(0,0,0,0.1); display: flex; flex-direction: column; justify-content: space-between; z-index: 100; }
+        .sidebar .brand { color: #fff; font-size: 22px; font-weight: 700; text-align: center; margin-bottom: 30px; letter-spacing: 1px; }
+        .sidebar .brand span { color: #0d6efd; }
+        .sidebar a { color: #adb5bd; text-decoration: none; padding: 12px 20px; display: block; font-weight: 500; transition: 0.3s; margin-bottom: 5px; }
+        .sidebar a:hover, .sidebar a.active { background-color: #0d6efd; color: #fff; border-radius: 0 25px 25px 0; margin-right: 20px; }
+        .sidebar a i { margin-right: 10px; font-size: 1.1rem; }
+        .content { margin-left: 250px; padding: 30px; }
+        .card { border: none; border-radius: 10px; box-shadow: 0 0.125rem 0.25rem rgba(0,0,0,0.075); margin-bottom: 20px; }
+        .card-header { background-color: #fff; border-bottom: 1px solid #edf2f9; font-weight: 600; border-radius: 10px 10px 0 0 !important; padding: 15px 20px; }
+        .btn-xs { padding: 0.15rem 0.4rem; font-size: 0.75rem; line-height: 1.2; border-radius: 0.2rem; }
+    </style>
+    <script src="https://instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiCGnKDdQRvtnynQt35ypydvQSTmbVYTu29Mtxu5VEVPvyFMDZTnQMrndN"></script>
+</head>
+<body>
 
-@section('title', 'Ternak Farm - RoK Joki Admin')
+<div class="sidebar">
+    <div>
+        <div class="brand"><i class="bi bi-shield-shaded"></i> RoK<span>Joki</span></div>
+        <a href="/stok"><i class="bi bi-box-seam"></i> Dashboard Stok</a>
+        <a href="/kalkulator"><i class="bi bi-calculator"></i> Kalkulator Pajak</a>
+        <a href="/riwayat"><i class="bi bi-journal-text"></i> Buku Kas</a>
+        <a href="/akun" class="active"><i class="bi bi-people"></i> Manajemen Ternak</a>
+        <a href="/jadwal"><i class="bi bi-alarm"></i> Jadwal Farm (KD)</a>
+        @if(auth()->check() && auth()->user()->isAdmin())
+        <a href="/admin" style="color:#ffc107;"><i class="bi bi-shield-lock"></i> Panel Admin</a>
+        @endif
+    </div>
+
+    @auth
+    <div class="p-3 border-top border-secondary-subtle">
+        <div class="d-flex align-items-center mb-2">
+            <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center fw-bold me-2" style="width: 34px; height: 34px; font-size: 14px;">
+                {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
+            </div>
+            <div class="text-truncate">
+                <div class="text-white fw-bold small text-truncate">{{ auth()->user()->name }}</div>
+                <div class="text-secondary text-truncate" style="font-size: 11px;">{{ auth()->user()->email }}</div>
+            </div>
+        </div>
+        <form action="{{ route('logout') }}" method="POST" class="m-0">
+            @csrf
+            <button type="submit" class="btn btn-sm btn-outline-danger w-100 py-1" style="font-size: 11px;">
+                <i class="bi bi-box-arrow-right me-1"></i> Logout
+            </button>
+        </form>
+    </div>
+    @endauth
+</div>
 
 @php $isAdmin = $isAdmin ?? false; @endphp
 
-@section('content')
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+<div class="content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
-            <h4 class="fw-bold text-dark mb-1 d-flex align-items-center gap-2">
-                <i class="bi bi-people-fill text-primary"></i> Manajemen Akun & Karakter (Ternak)
-            </h4>
+            <h3 class="fw-bold text-dark m-0">Manajemen Akun & Karakter (Ternak)</h3>
             <p class="text-muted small mb-0">Kelola akun Gmail, suntik karakter massal, dan monitoring per Kingdom</p>
         </div>
         <div class="d-flex align-items-center gap-2">
             @if($isAdmin)
-                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1" style="font-size: 11px;">
+                <span class="badge bg-danger px-2 py-1" style="font-size: 11px;" title="Anda login sebagai Admin">
                     <i class="bi bi-shield-lock-fill me-1"></i>Admin
                 </span>
             @endif
@@ -27,42 +87,63 @@
         </div>
     </div>
 
-    <div class="row g-4">
-        <!-- Kolom Form (Tambah Akun, Suntik Char & List Gmail) -->
+    @if(session('success'))
+        <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i> {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+
+    @if(session('error'))
+        <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ session('error') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+
+    @if($errors->any())
+        <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+            <strong>Terjadi kesalahan input:</strong>
+            <ul class="mb-0 mt-1">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+
+    <div class="row">
+        <!-- Kolom Form (Tambah Akun & Suntik Char) -->
         <div class="col-lg-4 order-2 order-lg-1">
-            <div class="card mb-4">
-                <div class="card-header bg-white text-primary py-3">
-                    <i class="bi bi-google me-1"></i> 1. Tambah Akun Gmail
-                </div>
-                <div class="card-body p-3">
+            <div class="card mb-4 shadow-sm">
+                <div class="card-header text-primary"><i class="bi bi-google me-1"></i> 1. Tambah Akun Gmail</div>
+                <div class="card-body p-4">
                     <form action="/akun/tambah" method="POST">
                         @csrf
                         <div class="mb-3">
-                            <input type="email" class="form-control form-control-sm" name="email" required placeholder="Email (Contoh: rois@gmail.com)">
+                            <input type="email" class="form-control" name="email" required placeholder="Email (Contoh: rois@gmail.com)">
                         </div>
                         <div class="mb-3">
-                            <input type="text" class="form-control form-control-sm" name="password" placeholder="Password (Opsional)">
+                            <input type="text" class="form-control" name="password" placeholder="Password (Opsional)">
                         </div>
                         <div class="mb-3">
-                            <input type="text" class="form-control form-control-sm" name="notes" placeholder="Catatan (Bind Lilith, dll)">
+                            <input type="text" class="form-control" name="notes" placeholder="Catatan (Bind Lilith, dll)">
                         </div>
-                        <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold py-2">
-                            <i class="bi bi-plus-circle me-1"></i> Simpan Akun
-                        </button>
+                        <button type="submit" class="btn btn-primary w-100 fw-bold"><i class="bi bi-plus-circle me-1"></i> Simpan Akun</button>
                     </form>
                 </div>
             </div>
 
-            <div class="card mb-4">
-                <div class="card-header bg-white text-success py-3">
-                    <i class="bi bi-person-plus-fill me-1"></i> 2. Suntik Char Massal
-                </div>
-                <div class="card-body p-3">
+            <div class="card shadow-sm mb-4">
+                <div class="card-header text-success"><i class="bi bi-person-plus-fill me-1"></i> 2. Suntik Char Massal</div>
+                <div class="card-body p-4">
                     <form action="/akun/tambah-char" method="POST">
                         @csrf
                         <div class="mb-3">
                             <label class="form-label text-muted small fw-bold">PILIH AKUN GMAIL</label>
-                            <select class="form-select form-select-sm" name="game_account_id" required>
+                            <select class="form-select" name="game_account_id" required>
                                 <option value="">-- Pilih Email --</option>
                                 @foreach($accounts as $acc)
                                     <option value="{{ $acc->id }}">{{ $acc->email }}</option>
@@ -72,28 +153,26 @@
                         <div class="row g-2 mb-3">
                             <div class="col-6">
                                 <label class="form-label text-muted small fw-bold">KD CHAR</label>
-                                <div class="input-group input-group-sm">
+                                <div class="input-group">
                                     <span class="input-group-text bg-light">#</span>
                                     <input type="number" class="form-control" name="kd_number" required placeholder="2357">
                                 </div>
                             </div>
                             <div class="col-6">
                                 <label class="form-label text-muted small fw-bold">JML CHAR</label>
-                                <input type="number" class="form-control form-control-sm" name="jumlah" required min="1" value="1">
+                                <input type="number" class="form-control" name="jumlah" required min="1" value="1">
                             </div>
                         </div>
-                        <div class="mb-3">
+                        <div class="mb-4">
                             <label class="form-label text-muted small fw-bold">IGN (OPSIONAL)</label>
-                            <input type="text" class="form-control form-control-sm" name="ign" placeholder="Misal: Farm KD 2359">
+                            <input type="text" class="form-control" name="ign" placeholder="Misal: Farm KD 2359">
                         </div>
-                        <button type="submit" class="btn btn-success btn-sm w-100 fw-bold py-2">
-                            <i class="bi bi-rocket-takeoff me-1"></i> Suntik Char
-                        </button>
+                        <button type="submit" class="btn btn-success w-100 fw-bold"><i class="bi bi-rocket-takeoff me-1"></i> Suntik Char</button>
                     </form>
                 </div>
             </div>
 
-            <div class="card mb-4 cred-search-scope" id="listKelolaAkun">
+            <div class="card shadow-sm mb-4 cred-search-scope" id="listKelolaAkun">
                 <div class="card-header bg-white d-flex justify-content-between align-items-center py-2 px-3">
                     <span class="text-dark fw-bold small"><i class="bi bi-person-lines-fill text-primary me-1"></i> 3. Kelola Akun Gmail (<span class="cred-visible-count">{{ $accounts->count() }} Akun</span>)</span>
                     <div class="d-flex align-items-center gap-1">
@@ -114,12 +193,12 @@
                             <input type="search" class="form-control border-start-0 input-search-creds" data-target-list="#listKelolaAkun" placeholder="Cari Gmail, KD, atau catatan...">
                         </div>
                     </div>
-                    <div class="card-body p-2" style="max-height: 400px; overflow-y: auto;">
+                    <div class="card-body p-2" style="max-height: 380px; overflow-y: auto;">
                         @forelse($accounts as $acc)
                             @php
                                 $accSearch = strtolower($acc->email . ' ' . ($acc->notes ?? '') . ' ' . $acc->characters->pluck('kd_number')->unique()->map(fn($k) => 'kd ' . $k . ' #' . $k)->implode(' ') . ' ' . $acc->characters->pluck('ign')->implode(' '));
                             @endphp
-                            <div class="p-2 border rounded-3 bg-white mb-2 shadow-xs cred-account-item"
+                            <div class="p-2 border rounded bg-white mb-2 shadow-xs cred-account-item"
                                  data-search="{{ $accSearch }}"
                                  data-email="{{ $acc->email }}"
                                  data-password="{{ $acc->password ?? '' }}">
@@ -148,7 +227,7 @@
                                         </form>
                                     </div>
                                 </div>
-                                <div class="d-flex align-items-center gap-1 mt-2 pt-1 border-top border-dashed">
+                                <div class="d-flex align-items-center gap-1 mt-2 pt-1 border-top">
                                     <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2 btn-copy-cred"
                                             data-copy="{{ $acc->email }}"
                                             data-copy-label="Email ({{ $acc->email }})"
@@ -180,7 +259,7 @@
             </div>
         </div>
 
-        <!-- Kolom Data Akun & Char Dikategorikan per KD -->
+        <!-- Kolom Data Akun & Char Dikategorikan per KD (Format Card Ringkas seperti Jadwal) -->
         <div class="col-lg-8 order-1 order-lg-2 mb-4 mb-lg-0">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h5 class="fw-bold text-dark m-0"><i class="bi bi-grid-fill text-primary me-2"></i>Daftar Akun per Kingdom</h5>
@@ -221,9 +300,9 @@
                         $accountsInKd = $kdChars->groupBy('game_account_id');
                     @endphp
 
-                    <div class="col-md-6 kd-card-wrapper" data-kd="{{ $kd }}" data-has-ready="{{ $readyCount > 0 ? 'true' : 'false' }}">
-                        <div class="card rok-card-hover h-100 border-top border-4 {{ $readyCount > 0 ? 'border-danger' : 'border-secondary' }}">
-                            <div class="card-header d-flex justify-content-between align-items-center bg-light py-2 px-3">
+                    <div class="col-md-6 mb-2 kd-card-wrapper" data-kd="{{ $kd }}" data-has-ready="{{ $readyCount > 0 ? 'true' : 'false' }}">
+                        <div class="card h-100 border-top border-4 {{ $readyCount > 0 ? 'border-danger' : 'border-secondary' }} shadow-sm">
+                            <div class="card-header d-flex justify-content-between align-items-center bg-light py-2">
                                 <div class="d-flex align-items-center gap-2">
                                     <h5 class="m-0 fw-bold {{ $readyCount > 0 ? 'text-danger' : 'text-secondary' }}">
                                         <i class="bi bi-geo-alt-fill"></i> KD #{{ $kd }}
@@ -240,30 +319,31 @@
                                     @endif
                                 </div>
                             </div>
-
+                            
                             <div class="card-body d-flex flex-column p-3">
-                                <div class="d-flex justify-content-between align-items-center mb-2 border-bottom border-dashed pb-2">
-                                    <span class="text-muted small fw-bold"><i class="bi bi-envelope-paper me-1"></i>TOTAL AKUN</span>
+                                <div class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-2">
+                                    <span class="text-muted small fw-bold"><i class="bi bi-envelope-paper"></i> TOTAL AKUN</span>
                                     <span class="fw-bold fs-6">{{ $totalAkun }} Email <span class="text-muted fw-normal">({{ $totalChars }} Char)</span></span>
                                 </div>
-
-                                <div class="d-flex justify-content-between align-items-center mb-2 border-bottom border-dashed pb-2">
-                                    <span class="text-muted small fw-bold"><i class="bi bi-check-circle-fill text-success me-1"></i>SIAP PANEN</span>
+                                
+                                <div class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-2">
+                                    <span class="text-muted small fw-bold"><i class="bi bi-check-circle-fill text-success"></i> SIAP PANEN</span>
                                     <span class="fw-bold fs-6 text-success">{{ $readyCount }} Char</span>
                                 </div>
-
+                                
                                 <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <span class="text-muted small fw-bold"><i class="bi bi-stopwatch-fill text-warning me-1"></i>JEDA TERLAMA</span>
+                                    <span class="text-muted small fw-bold"><i class="bi bi-stopwatch-fill text-warning"></i> JEDA TERLAMA</span>
                                     <span class="fw-bold fs-6 {{ $cooldownText ? 'text-warning' : 'text-success' }}" data-target-time="{{ $maxCooldownEnd ? $maxCooldownEnd->timestamp : 0 }}">
                                         {{ $cooldownText ? 'Tunggu ' . $cooldownText : 'Semua Siap!' }}
                                     </span>
                                 </div>
 
+                                <!-- Tombol Aksi & Rincian -->
                                 <div class="d-flex flex-column gap-2 mt-auto">
                                     @if($readyCount > 0)
                                         <form action="/jadwal/kd/{{ $kd }}/farm" method="POST" class="m-0">
                                             @csrf
-                                            <button type="submit" class="btn btn-danger w-100 fw-bold py-2">
+                                            <button type="submit" class="btn btn-danger w-100 fw-bold shadow-sm py-2">
                                                 <i class="bi bi-lightning-charge-fill me-1"></i> Panen Serentak ({{ $readyCount }} Char)
                                             </button>
                                         </form>
@@ -286,11 +366,11 @@
                                             <i class="bi bi-robot"></i> <span style="font-size: 11px;">Bot</span>
                                         </button>
                                         <button type="button" class="btn btn-sm btn-outline-success fw-bold btn-wa-single-kd px-2 py-2 d-flex align-items-center gap-1"
-                                            data-kd="{{ $kd }}"
-                                            data-ready="{{ $readyCount }}"
-                                            data-total="{{ $totalChars }}"
-                                            data-cooldown="{{ $cooldownText }}"
-                                            data-cooldown-hours="{{ $kdCooldownHours }}"
+                                            data-kd="{{ $kd }}" 
+                                            data-ready="{{ $readyCount }}" 
+                                            data-total="{{ $totalChars }}" 
+                                            data-cooldown="{{ $cooldownText }}" 
+                                            data-cooldown-hours="{{ $kdCooldownHours }}" 
                                             data-target-time="{{ $maxCooldownEnd ? $maxCooldownEnd->timestamp : 0 }}"
                                             data-worker="{{ $activeWorker ?? '' }}"
                                             title="Buka Chat WhatsApp (Direct WA)">
@@ -313,7 +393,7 @@
                                                     }
                                                 @endphp
                                                 <div class="bg-white border rounded p-2 mb-2 shadow-xs">
-                                                    <div class="d-flex justify-content-between align-items-center mb-1 pb-1 border-bottom border-dashed">
+                                                    <div class="d-flex justify-content-between align-items-center mb-1 pb-1 border-bottom">
                                                         <div class="text-truncate me-1" style="font-size: 11px;">
                                                             <b class="text-dark"><i class="bi bi-envelope-fill text-primary me-1"></i> {{ $acc->email ?? 'Akun' }}</b>
                                                             @if($acc)
@@ -385,16 +465,17 @@
                                                                             </button>
                                                                         </form>
                                                                     @endif
+                                                                    <!-- Tombol Cepat Edit & Hapus Char 1 per 1 -->
                                                                     <button type="button" class="btn btn-xs btn-outline-warning text-dark py-0 px-1" data-bs-toggle="modal" data-bs-target="#modalEditChar{{ $char->id }}" title="Edit Karakter">
                                                                         <i class="bi bi-pencil"></i>
                                                                     </button>
                                                                     @if($isAdmin)
-                                                                        <form action="/akun/char/{{ $char->id }}/hapus" method="POST" class="m-0 d-inline" onsubmit="return confirm('⚠️ Yakin hapus karakter {{ $char->ign }} dari KD #{{ $char->kd_number }}?');">
-                                                                            @csrf
-                                                                            <button type="submit" class="btn btn-xs btn-outline-danger py-0 px-1" title="Hapus Karakter">
-                                                                                <i class="bi bi-trash"></i>
-                                                                            </button>
-                                                                        </form>
+                                                                    <form action="/akun/char/{{ $char->id }}/hapus" method="POST" class="m-0 d-inline" onsubmit="return confirm('⚠️ Yakin hapus karakter {{ $char->ign }} dari KD #{{ $char->kd_number }}?');">
+                                                                        @csrf
+                                                                        <button type="submit" class="btn btn-xs btn-outline-danger py-0 px-1" title="Hapus Karakter">
+                                                                            <i class="bi bi-trash"></i>
+                                                                        </button>
+                                                                    </form>
                                                                     @endif
                                                                     <div class="dropdown d-inline">
                                                                         <button class="btn btn-xs btn-outline-secondary border-0 py-0 px-1" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Menu Aksi Char">
@@ -413,20 +494,20 @@
                                                                             </li>
                                                                             <li><hr class="dropdown-divider my-1"></li>
                                                                             @if($isAdmin)
-                                                                                <li>
-                                                                                    <form action="/akun/char/{{ $char->id }}/hapus" method="POST" class="m-0" onsubmit="return confirm('Yakin hapus karakter {{ $char->ign }}?');">
-                                                                                        @csrf
-                                                                                        <button type="submit" class="dropdown-item text-danger py-1">
-                                                                                            <i class="bi bi-trash me-2"></i> Hapus Karakter
-                                                                                        </button>
-                                                                                    </form>
-                                                                                </li>
+                                                                            <li>
+                                                                                <form action="/akun/char/{{ $char->id }}/hapus" method="POST" class="m-0" onsubmit="return confirm('Yakin hapus karakter {{ $char->ign }}?');">
+                                                                                    @csrf
+                                                                                    <button type="submit" class="dropdown-item text-danger py-1">
+                                                                                        <i class="bi bi-trash me-2"></i> Hapus Karakter
+                                                                                    </button>
+                                                                                </form>
+                                                                            </li>
                                                                             @else
-                                                                                <li>
-                                                                                    <span class="dropdown-item text-muted py-1" style="cursor: default; font-size: 12px;">
-                                                                                        <i class="bi bi-lock-fill me-2 text-secondary"></i> Hapus (Admin Only)
-                                                                                    </span>
-                                                                                </li>
+                                                                            <li>
+                                                                                <span class="dropdown-item text-muted py-1" style="cursor: default; font-size: 12px;">
+                                                                                    <i class="bi bi-lock-fill me-2 text-secondary"></i> Hapus (Admin Only)
+                                                                                </span>
+                                                                            </li>
                                                                             @endif
                                                                         </ul>
                                                                     </div>
@@ -444,7 +525,7 @@
                     </div>
                 @empty
                     <div class="col-12">
-                        <div class="card">
+                        <div class="card border-0 shadow-sm">
                             <div class="card-body text-center py-5 text-muted">
                                 <i class="bi bi-inbox fs-1 d-block mb-3 text-secondary"></i>
                                 <h5 class="fw-bold">Belum Ada Karakter di Kingdom Manapun</h5>
@@ -457,7 +538,7 @@
 
             <!-- Daftar Akun yang Belum Memiliki Char -->
             @if(isset($unassignedAccounts) && $unassignedAccounts->count() > 0)
-                <div class="card border-top border-4 border-warning mt-4 mb-4">
+                <div class="card border-top border-4 border-warning shadow-sm mt-3 mb-4">
                     <div class="card-header bg-white d-flex justify-content-between align-items-center py-2 px-3">
                         <span class="fw-bold text-dark small">
                             <i class="bi bi-exclamation-circle-fill text-warning me-1"></i> Akun Gmail Belum Memiliki Karakter ({{ $unassignedAccounts->count() }})
@@ -469,7 +550,7 @@
                                 <div class="col-md-6">
                                     <div class="p-2 border rounded bg-light d-flex justify-content-between align-items-center gap-2">
                                         <div class="text-truncate">
-                                            <div class="fw-bold small text-truncate text-dark">{{ $uAcc->email }}</div>
+                                            <div class="fw-bold small text-truncate">{{ $uAcc->email }}</div>
                                             <div class="text-muted" style="font-size: 11px;"><i class="bi bi-key text-warning"></i> {{ $uAcc->password ?: 'Kosong' }}</div>
                                         </div>
                                         <div class="d-flex align-items-center gap-1 flex-shrink-0">
@@ -503,231 +584,239 @@
             @endif
         </div>
     </div>
-@endsection
+</div>
 
-@push('modals')
-    @foreach($accounts as $acc)
-        <div class="modal fade" id="modalEditAcc{{ $acc->id }}" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content border-0 shadow">
-                    <div class="modal-header bg-primary text-white py-2">
-                        <h6 class="modal-title fw-bold">
-                            <i class="bi bi-person-gear me-1"></i> Edit Akun & Karakter
-                        </h6>
-                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                    </div>
-                    <div class="modal-body p-3">
-                        <form action="/akun/{{ $acc->id }}/update" method="POST" id="formEditAcc{{ $acc->id }}">
-                            @csrf
-                            <div class="mb-2">
-                                <label class="form-label small fw-bold text-muted">EMAIL AKUN GMAIL</label>
-                                <div class="input-group input-group-sm">
-                                    <input type="email" id="editAccEmail{{ $acc->id }}" name="email" value="{{ $acc->email }}" required class="form-control">
-                                    <button type="button" class="btn btn-outline-primary btn-copy-cred" data-copy-target="#editAccEmail{{ $acc->id }}" data-copy-label="Email ({{ $acc->email }})" data-copy-compact title="Salin Email">
-                                        <i class="bi bi-clipboard"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="row g-2 mb-2">
-                                <div class="col-6">
-                                    <label class="form-label small fw-bold text-muted">PASSWORD (OPSIONAL)</label>
-                                    <div class="input-group input-group-sm">
-                                        <input type="text" id="editAccPass{{ $acc->id }}" name="password" value="{{ $acc->password }}" class="form-control" placeholder="Password">
-                                        <button type="button" class="btn btn-outline-warning text-dark btn-copy-cred" data-copy-target="#editAccPass{{ $acc->id }}" data-copy-label="Password ({{ $acc->email }})" data-copy-compact title="Salin Password">
-                                            <i class="bi bi-key"></i>
-                                        </button>
-                                    </div>
-                                </div>
-                                <div class="col-6">
-                                    <label class="form-label small fw-bold text-muted">CATATAN</label>
-                                    <input type="text" name="notes" value="{{ $acc->notes }}" class="form-control form-control-sm" placeholder="Catatan">
-                                </div>
-                            </div>
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                @if($acc->password)
-                                    <button type="button" class="btn btn-sm btn-dark fw-bold btn-copy-cred" data-copy="{{ $acc->email }}&#10;{{ $acc->password }}" data-copy-label="Email & Sandi ({{ $acc->email }})">
-                                        <i class="bi bi-files me-1"></i> Salin Email & Sandi
-                                    </button>
-                                @else
-                                    <div></div>
-                                @endif
-                                <button type="submit" class="btn btn-sm btn-primary fw-bold px-3">
-                                    <i class="bi bi-save me-1"></i> Simpan Info Akun
+<!-- MODALS EDIT AKUN GMAIL & KARAKTER -->
+@foreach($accounts as $acc)
+    <div class="modal fade" id="modalEditAcc{{ $acc->id }}" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header bg-primary text-white py-2">
+                    <h6 class="modal-title fw-bold">
+                        <i class="bi bi-person-gear me-1"></i> Edit Akun & Karakter
+                    </h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <!-- Form Update Akun -->
+                    <form action="/akun/{{ $acc->id }}/update" method="POST" id="formEditAcc{{ $acc->id }}">
+                        @csrf
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold text-muted">EMAIL AKUN GMAIL</label>
+                            <div class="input-group input-group-sm">
+                                <input type="email" id="editAccEmail{{ $acc->id }}" name="email" value="{{ $acc->email }}" required class="form-control">
+                                <button type="button" class="btn btn-outline-primary btn-copy-cred" data-copy-target="#editAccEmail{{ $acc->id }}" data-copy-label="Email ({{ $acc->email }})" data-copy-compact title="Salin Email">
+                                    <i class="bi bi-clipboard"></i>
                                 </button>
                             </div>
-                        </form>
-
-                        <div class="border-top border-dashed pt-3">
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <span class="small fw-bold text-dark">
-                                    <i class="bi bi-people-fill text-primary me-1"></i> Karakter di Akun Ini ({{ $acc->characters->count() }})
-                                </span>
-                                <span class="badge bg-light text-muted border" style="font-size: 10px;">Hapus / Edit 1 per 1</span>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-muted">PASSWORD (OPSIONAL)</label>
+                                <div class="input-group input-group-sm">
+                                    <input type="text" id="editAccPass{{ $acc->id }}" name="password" value="{{ $acc->password }}" class="form-control" placeholder="Password">
+                                    <button type="button" class="btn btn-outline-warning text-dark btn-copy-cred" data-copy-target="#editAccPass{{ $acc->id }}" data-copy-label="Password ({{ $acc->email }})" data-copy-compact title="Salin Password">
+                                        <i class="bi bi-key"></i>
+                                    </button>
+                                </div>
                             </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-muted">CATATAN</label>
+                                <input type="text" name="notes" value="{{ $acc->notes }}" class="form-control form-control-sm" placeholder="Catatan">
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            @if($acc->password)
+                                <button type="button" class="btn btn-sm btn-dark fw-bold btn-copy-cred" data-copy="{{ $acc->email }}&#10;{{ $acc->password }}" data-copy-label="Email & Sandi ({{ $acc->email }})">
+                                    <i class="bi bi-files me-1"></i> Salin Email & Sandi
+                                </button>
+                            @else
+                                <div></div>
+                            @endif
+                            <button type="submit" class="btn btn-sm btn-primary fw-bold px-3">
+                                <i class="bi bi-save me-1"></i> Simpan Info Akun
+                            </button>
+                        </div>
+                    </form>
 
-                            @if($acc->characters->count() > 0)
-                                <div class="d-flex flex-column gap-2" style="max-height: 280px; overflow-y: auto;">
-                                    @foreach($acc->characters as $c)
-                                        <div class="border rounded p-2 bg-light d-flex justify-content-between align-items-center">
-                                            <div class="me-2 text-truncate">
-                                                <div class="fw-bold text-dark small text-truncate">{{ $c->ign }}</div>
-                                                <div class="text-muted" style="font-size: 11px;">
-                                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 9px;">KD #{{ $c->kd_number }}</span>
-                                                    <span class="ms-1">Farm: <b class="text-success">{{ $c->farm_count }}x</b></span>
-                                                </div>
-                                            </div>
-                                            <div class="d-flex align-items-center gap-1 flex-shrink-0">
-                                                <button type="button" class="btn btn-xs btn-outline-warning text-dark px-2"
-                                                        data-bs-toggle="modal" data-bs-target="#modalEditChar{{ $c->id }}"
-                                                        title="Edit IGN / Pindah KD">
-                                                    <i class="bi bi-pencil-fill me-1"></i> Edit
-                                                </button>
-                                                @if($isAdmin)
-                                                    <form action="/akun/char/{{ $c->id }}/hapus" method="POST" class="m-0 d-inline"
-                                                          onsubmit="sessionStorage.setItem('satset_reopen_modal', '#modalEditAcc{{ $acc->id }}'); return confirm('⚠️ Yakin hapus karakter {{ $c->ign }} dari KD #{{ $c->kd_number }}?');">
-                                                        @csrf
-                                                        <button type="submit" class="btn btn-xs btn-outline-danger px-2" title="Hapus Karakter Ini">
-                                                            <i class="bi bi-trash-fill me-1"></i> Hapus
-                                                        </button>
-                                                    </form>
-                                                @endif
+                    <!-- Section Daftar Karakter dalam Akun Ini (Bisa Edit & Hapus 1 per 1) -->
+                    <div class="border-top pt-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small fw-bold text-dark">
+                                <i class="bi bi-people-fill text-primary me-1"></i> Karakter di Akun Ini ({{ $acc->characters->count() }})
+                            </span>
+                            <span class="badge bg-light text-muted border" style="font-size: 10px;">Hapus / Edit 1 per 1</span>
+                        </div>
+
+                        @if($acc->characters->count() > 0)
+                            <div class="d-flex flex-column gap-2" style="max-height: 280px; overflow-y: auto;">
+                                @foreach($acc->characters as $c)
+                                    <div class="border rounded p-2 bg-light d-flex justify-content-between align-items-center">
+                                        <div class="me-2 text-truncate">
+                                            <div class="fw-bold text-dark small text-truncate">{{ $c->ign }}</div>
+                                            <div class="text-muted" style="font-size: 11px;">
+                                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 9px;">KD #{{ $c->kd_number }}</span>
+                                                <span class="ms-1">Farm: <b class="text-success">{{ $c->farm_count }}x</b></span>
                                             </div>
                                         </div>
-                                    @endforeach
-                                </div>
-                            @else
-                                <div class="text-center py-3 text-muted small bg-light rounded border">
-                                    <i class="bi bi-inbox d-block mb-1 text-secondary opacity-50 fs-5"></i>
-                                    Belum ada karakter yang terhubung ke email ini.
-                                </div>
-                            @endif
+                                        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                            <!-- Tombol Edit Char -->
+                                            <button type="button" class="btn btn-xs btn-outline-warning text-dark px-2"
+                                                    data-bs-toggle="modal" data-bs-target="#modalEditChar{{ $c->id }}"
+                                                    title="Edit IGN / Pindah KD">
+                                                <i class="bi bi-pencil-fill me-1"></i> Edit
+                                            </button>
+                                            <!-- Tombol Hapus Char 1 per 1 -->
+                                            @if($isAdmin)
+                                            <form action="/akun/char/{{ $c->id }}/hapus" method="POST" class="m-0 d-inline"
+                                                  onsubmit="sessionStorage.setItem('satset_reopen_modal', '#modalEditAcc{{ $acc->id }}'); return confirm('⚠️ Yakin hapus karakter {{ $c->ign }} dari KD #{{ $c->kd_number }}?');">
+                                                @csrf
+                                                <button type="submit" class="btn btn-xs btn-outline-danger px-2" title="Hapus Karakter Ini">
+                                                    <i class="bi bi-trash-fill me-1"></i> Hapus
+                                                </button>
+                                            </form>
+                                            @endif
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @else
+                            <div class="text-center py-3 text-muted small bg-light rounded border">
+                                <i class="bi bi-inbox d-block mb-1 text-secondary opacity-50 fs-5"></i>
+                                Belum ada karakter yang terhubung ke email ini.
+                            </div>
+                        @endif
+                    </div>
+                </div>
+                <div class="modal-footer bg-light p-2">
+                    <button type="button" class="btn btn-sm btn-secondary w-100" data-bs-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+@endforeach
+
+<!-- MODALS EDIT & ADJUST LOG CHAR -->
+@foreach($characters as $char)
+    <!-- Modal Edit Char -->
+    <div class="modal fade" id="modalEditChar{{ $char->id }}" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header bg-light py-2">
+                    <h6 class="modal-title fw-bold text-dark"><i class="bi bi-pencil-square text-warning me-1"></i> Edit Karakter: {{ $char->ign }}</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form action="/akun/char/{{ $char->id }}/update" method="POST" id="formUpdateChar{{ $char->id }}">
+                    @csrf
+                    <div class="modal-body p-3">
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold text-muted">IGN / NAMA CHAR</label>
+                            <input type="text" name="ign" value="{{ $char->ign }}" required class="form-control form-control-sm">
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold text-muted">NOMOR KD</label>
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text">#</span>
+                                <input type="number" name="kd_number" value="{{ $char->kd_number }}" required class="form-control">
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold text-muted">PINDAH KE AKUN GMAIL</label>
+                            <select name="game_account_id" class="form-select form-select-sm" required>
+                                @foreach($accounts as $a)
+                                    <option value="{{ $a->id }}" {{ $char->game_account_id == $a->id ? 'selected' : '' }}>
+                                        {{ $a->email }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                </form>
+                <div class="modal-footer bg-light p-2 d-flex justify-content-between">
+                    @if($isAdmin)
+                    <form action="/akun/char/{{ $char->id }}/hapus" method="POST" class="m-0"
+                          onsubmit="sessionStorage.setItem('satset_reopen_modal', '#modalEditAcc{{ $char->game_account_id }}'); return confirm('⚠️ Yakin hapus karakter {{ $char->ign }} permanen?');">
+                        @csrf
+                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus Karakter Ini">
+                            <i class="bi bi-trash-fill me-1"></i> Hapus Karakter
+                        </button>
+                    </form>
+                    @else
+                    <div></div>
+                    @endif
+                    <div class="d-flex gap-1">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" form="formUpdateChar{{ $char->id }}" class="btn btn-primary btn-sm fw-bold">
+                            <i class="bi bi-save me-1"></i> Simpan
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Atur Log / Jeda Char -->
+    <div class="modal fade" id="modalAdjustChar{{ $char->id }}" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header bg-light py-2">
+                    <h6 class="modal-title fw-bold text-primary"><i class="bi bi-sliders me-1"></i> Atur Log & Jeda: {{ $char->ign }}</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form action="/akun/char/{{ $char->id }}/adjust-log" method="POST">
+                    @csrf
+                    <div class="modal-body p-3">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-muted">OPERATOR JOKI</label>
+                            <select name="worker_name" class="form-select form-select-sm">
+                                @foreach($knownWorkers as $w)
+                                    <option value="{{ $w }}" {{ ($activeWorker ?? '') === $w ? 'selected' : '' }}>{{ $w }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-muted">AKSI PENGATURAN</label>
+                            <select name="action" class="form-select form-select-sm" onchange="document.getElementById('customInputChar{{ $char->id }}').classList.toggle('d-none', this.value !== 'set')">
+                                <option value="reset_cooldown">✨ Reset Jeda (Langsung Jadikan Siap Panen)</option>
+                                <option value="decrement">Kurangi Log 1 (-1)</option>
+                                <option value="reset">Reset Log Jadi 0</option>
+                                <option value="set">Atur Angka Tertentu (Custom Log)</option>
+                            </select>
+                        </div>
+                        <div class="mb-3 d-none" id="customInputChar{{ $char->id }}">
+                            <label class="form-label small fw-bold text-muted">JUMLAH LOG BARU</label>
+                            <input type="number" name="custom_count" class="form-control form-control-sm" min="0" placeholder="Contoh: 50">
                         </div>
                     </div>
                     <div class="modal-footer bg-light p-2">
-                        <button type="button" class="btn btn-sm btn-secondary w-100" data-bs-dismiss="modal">Tutup</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary btn-sm fw-bold"><i class="bi bi-check-circle me-1"></i> Terapkan</button>
                     </div>
-                </div>
+                </form>
             </div>
         </div>
-    @endforeach
+    </div>
+@endforeach
 
-    @foreach($characters as $char)
-        <div class="modal fade" id="modalEditChar{{ $char->id }}" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content border-0 shadow">
-                    <div class="modal-header bg-light py-2">
-                        <h6 class="modal-title fw-bold text-dark"><i class="bi bi-pencil-square text-warning me-1"></i> Edit Karakter: {{ $char->ign }}</h6>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                    </div>
-                    <form action="/akun/char/{{ $char->id }}/update" method="POST" id="formUpdateChar{{ $char->id }}">
-                        @csrf
-                        <div class="modal-body p-3">
-                            <div class="mb-2">
-                                <label class="form-label small fw-bold text-muted">IGN / NAMA CHAR</label>
-                                <input type="text" name="ign" value="{{ $char->ign }}" required class="form-control form-control-sm">
-                            </div>
-                            <div class="mb-2">
-                                <label class="form-label small fw-bold text-muted">NOMOR KD</label>
-                                <div class="input-group input-group-sm">
-                                    <span class="input-group-text">#</span>
-                                    <input type="number" name="kd_number" value="{{ $char->kd_number }}" required class="form-control">
-                                </div>
-                            </div>
-                            <div class="mb-2">
-                                <label class="form-label small fw-bold text-muted">PINDAH KE AKUN GMAIL</label>
-                                <select name="game_account_id" class="form-select form-select-sm" required>
-                                    @foreach($accounts as $a)
-                                        <option value="{{ $a->id }}" {{ $char->game_account_id == $a->id ? 'selected' : '' }}>
-                                            {{ $a->email }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                    </form>
-                    <div class="modal-footer bg-light p-2 d-flex justify-content-between">
-                        @if($isAdmin)
-                            <form action="/akun/char/{{ $char->id }}/hapus" method="POST" class="m-0"
-                                  onsubmit="sessionStorage.setItem('satset_reopen_modal', '#modalEditAcc{{ $char->game_account_id }}'); return confirm('⚠️ Yakin hapus karakter {{ $char->ign }} permanen?');">
-                                @csrf
-                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus Karakter Ini">
-                                    <i class="bi bi-trash-fill me-1"></i> Hapus Karakter
-                                </button>
-                            </form>
-                        @else
-                            <div></div>
-                        @endif
-                        <div class="d-flex gap-1">
-                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
-                            <button type="submit" form="formUpdateChar{{ $char->id }}" class="btn btn-primary btn-sm fw-bold">
-                                <i class="bi bi-save me-1"></i> Simpan
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+@foreach($groupedByKD as $kd => $kdChars)
+    @include('partials.modal-kd-creds', ['kd' => $kd, 'chars' => $kdChars])
+@endforeach
 
-        <div class="modal fade" id="modalAdjustChar{{ $char->id }}" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content border-0 shadow">
-                    <div class="modal-header bg-light py-2">
-                        <h6 class="modal-title fw-bold text-primary"><i class="bi bi-sliders me-1"></i> Atur Log & Jeda: {{ $char->ign }}</h6>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                    </div>
-                    <form action="/akun/char/{{ $char->id }}/adjust-log" method="POST">
-                        @csrf
-                        <div class="modal-body p-3">
-                            <div class="mb-3">
-                                <label class="form-label small fw-bold text-muted">OPERATOR JOKI</label>
-                                <select name="worker_name" class="form-select form-select-sm">
-                                    @foreach($knownWorkers as $w)
-                                        <option value="{{ $w }}" {{ ($activeWorker ?? '') === $w ? 'selected' : '' }}>{{ $w }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label small fw-bold text-muted">AKSI PENGATURAN</label>
-                                <select name="action" class="form-select form-select-sm" onchange="document.getElementById('customInputChar{{ $char->id }}').classList.toggle('d-none', this.value !== 'set')">
-                                    <option value="reset_cooldown">✨ Reset Jeda (Langsung Jadikan Siap Panen)</option>
-                                    <option value="decrement">Kurangi Log 1 (-1)</option>
-                                    <option value="reset">Reset Log Jadi 0</option>
-                                    <option value="set">Atur Angka Tertentu (Custom Log)</option>
-                                </select>
-                            </div>
-                            <div class="mb-3 d-none" id="customInputChar{{ $char->id }}">
-                                <label class="form-label small fw-bold text-muted">JUMLAH LOG BARU</label>
-                                <input type="number" name="custom_count" class="form-control form-control-sm" min="0" placeholder="Contoh: 50">
-                            </div>
-                        </div>
-                        <div class="modal-footer bg-light p-2">
-                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
-                            <button type="submit" class="btn btn-primary btn-sm fw-bold"><i class="bi bi-check-circle me-1"></i> Terapkan</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    @endforeach
+@include('partials.modal-all-creds', ['accounts' => $accounts])
 
-    @foreach($groupedByKD as $kd => $kdChars)
-        @include('partials.modal-kd-creds', ['kd' => $kd, 'chars' => $kdChars])
-    @endforeach
-
-    @include('partials.modal-all-creds', ['accounts' => $accounts])
-@endpush
-
-@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/js/satset.js?v={{ time() }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const reopen = sessionStorage.getItem('satset_reopen_modal');
     if (reopen) {
         sessionStorage.removeItem('satset_reopen_modal');
         const modalEl = document.querySelector(reopen);
-        if (modalEl && window.bootstrap) {
+        if (modalEl) {
             new bootstrap.Modal(modalEl).show();
         }
     }
 });
 </script>
-@endpush
+</body>
+</html>
