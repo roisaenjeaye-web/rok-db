@@ -2,7 +2,8 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Panel Admin - RoK Joki</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
@@ -13,65 +14,28 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <link rel="apple-touch-icon" href="/icon-192.png">
     <style>
-        :root {
-            --app-bg: #f8fafc;
-            --card-border: #e2e8f0;
-            --text-main: #0f172a;
-            --text-muted: #64748b;
-        }
-        body { 
-            background-color: var(--app-bg); 
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
-            color: var(--text-main);
-            overflow-x: hidden; 
-        }
-        .sidebar { 
-            min-height: 100vh; 
-            width: 250px; 
-            background-color: #0f172a; 
-            position: fixed; 
-            top: 0; 
-            left: 0; 
-            padding-top: 20px; 
-            display: flex; 
-            flex-direction: column; 
-            justify-content: space-between; 
-            z-index: 100; 
-        }
-        .sidebar .brand { color: #fff; font-size: 20px; font-weight: 700; text-align: center; margin-bottom: 24px; }
-        .sidebar .brand span { color: #3b82f6; }
-        .sidebar a { color: #94a3b8; text-decoration: none; padding: 11px 20px; display: block; font-weight: 500; font-size: 14px; transition: 0.2s; margin-bottom: 4px; }
-        .sidebar a:hover, .sidebar a.active { background-color: #1e293b; color: #fff; border-left: 3px solid #3b82f6; }
-        .sidebar a i { margin-right: 10px; font-size: 1rem; }
-        .sidebar a.admin-link { color: #f59e0b; }
-        .sidebar a.admin-link.active { background-color: #1e293b; color: #fbbf24; border-left-color: #f59e0b; }
-        .content { margin-left: 250px; padding: 24px 30px; }
-        
-        .card { 
-            border: 1px solid var(--card-border); 
-            border-radius: 12px; 
-            box-shadow: 0 1px 3px rgba(0,0,0,0.04); 
-            background: #ffffff;
-            margin-bottom: 20px; 
-        }
-        .card-header { 
-            background-color: #ffffff; 
-            border-bottom: 1px solid var(--card-border); 
-            font-weight: 600; 
-            border-radius: 12px 12px 0 0 !important; 
-            padding: 14px 18px; 
-        }
-        
+        body { background-color: #f4f6f9; font-family: 'Segoe UI', sans-serif; overflow-x: hidden; }
+        .sidebar { min-height: 100vh; width: 250px; background-color: #212529; position: fixed; top: 0; left: 0; padding-top: 20px; box-shadow: 2px 0 5px rgba(0,0,0,0.1); display: flex; flex-direction: column; justify-content: space-between; z-index: 100; }
+        .sidebar .brand { color: #fff; font-size: 22px; font-weight: 700; text-align: center; margin-bottom: 30px; letter-spacing: 1px; }
+        .sidebar .brand span { color: #0d6efd; }
+        .sidebar a { color: #adb5bd; text-decoration: none; padding: 12px 20px; display: block; font-weight: 500; transition: 0.3s; margin-bottom: 5px; }
+        .sidebar a:hover, .sidebar a.active { background-color: #0d6efd; color: #fff; border-radius: 0 25px 25px 0; margin-right: 20px; }
+        .sidebar a i { margin-right: 10px; font-size: 1.1rem; }
+        .content { margin-left: 250px; padding: 30px; }
+        .card { border: none; border-radius: 10px; box-shadow: 0 0.125rem 0.25rem rgba(0,0,0,0.075); margin-bottom: 20px; }
+        .card-header { background-color: #fff; border-bottom: 1px solid #edf2f9; font-weight: 600; border-radius: 10px 10px 0 0 !important; padding: 15px 20px; }
+        .btn-xs { padding: 0.15rem 0.4rem; font-size: 0.75rem; line-height: 1.2; border-radius: 0.2rem; }
+
         /* Stat Cards Minimalist */
         .stat-box {
-            background: #ffffff;
-            border: 1px solid var(--card-border);
-            border-radius: 12px;
+            background: #fcfdfe;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
             padding: 14px 16px;
             display: flex;
             align-items: center;
             gap: 14px;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
             margin-bottom: 14px;
         }
         .stat-icon {
@@ -84,7 +48,7 @@
             font-size: 20px;
             flex-shrink: 0;
         }
-        
+
         .badge-role {
             font-size: 11px;
             font-weight: 600;
@@ -94,13 +58,13 @@
             align-items: center;
             gap: 4px;
         }
-        .badge-role-admin { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+        .badge-role-admin { background: #fbf4e4; color: #8c5c12; border: 1px solid #edd5a3; }
         .badge-role-operator { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
 
         /* Mobile Card User & Character */
         .mobile-card {
-            background: #ffffff;
-            border: 1px solid var(--card-border);
+            background: #fcfdfe;
+            border: 1px solid #e2e8f0;
             border-radius: 10px;
             padding: 14px;
             margin-bottom: 10px;
@@ -109,7 +73,7 @@
         .mobile-card:hover {
             border-color: #cbd5e1;
         }
-        
+
         .farm-pill {
             display: inline-flex;
             align-items: center;
@@ -124,13 +88,12 @@
         }
 
         @media (max-width: 991.98px) {
-            .content { margin-left: 0 !important; padding: 12px !important; }
-            .page-title-box { margin-bottom: 14px !important; }
             .stat-box { padding: 10px 12px; }
             .stat-icon { width: 36px; height: 36px; font-size: 16px; }
         }
     </style>
     <link rel="stylesheet" href="/css/soft-theme.css">
+    <script src="https://instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiCGnKDdQRvtnynQt35ypydvQSTmbVYTu29Mtxu5VEVPvyFMDZTnQMrndN"></script>
 </head>
 <body>
 
@@ -143,22 +106,22 @@
         <a href="/riwayat"><i class="bi bi-journal-text"></i> Buku Kas</a>
         <a href="/akun"><i class="bi bi-people"></i> Manajemen Ternak</a>
         <a href="/jadwal"><i class="bi bi-alarm"></i> Jadwal Farm (KD)</a>
-        <a href="/admin" class="admin-link active"><i class="bi bi-shield-lock"></i> Panel Admin</a>
+        <a href="/admin" class="active" style="color:#dfb15b;"><i class="bi bi-shield-lock"></i> Panel Admin</a>
     </div>
     @auth
     <div class="p-3 border-top border-secondary-subtle">
         <div class="d-flex align-items-center mb-2">
-            <div class="bg-warning text-dark rounded-circle d-flex align-items-center justify-content-center fw-bold me-2" style="width: 34px; height: 34px; font-size: 14px;">
+            <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center fw-bold me-2" style="width: 34px; height: 34px; font-size: 14px;">
                 {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
             </div>
             <div class="text-truncate">
-                <div class="text-white fw-semibold small text-truncate">{{ auth()->user()->name }}</div>
-                <div class="text-warning text-truncate" style="font-size:11px;"><i class="bi bi-shield-fill-check"></i> Admin</div>
+                <div class="text-white fw-bold small text-truncate">{{ auth()->user()->name }}</div>
+                <div class="text-secondary text-truncate" style="font-size: 11px;">{{ auth()->user()->email }}</div>
             </div>
         </div>
         <form method="POST" action="{{ route('logout') }}" class="m-0">
             @csrf
-            <button type="submit" class="btn btn-outline-danger btn-sm w-100 py-1" style="font-size: 11px;">
+            <button type="submit" class="btn btn-sm btn-outline-danger w-100 py-1" style="font-size: 11px;">
                 <i class="bi bi-box-arrow-right me-1"></i> Logout
             </button>
         </form>
@@ -169,21 +132,19 @@
 <!-- Main Content -->
 <div class="content">
 
-    <!-- Simple Clean Header -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 page-title-box">
+    <!-- Header Halaman -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
-            <h4 class="fw-bold text-dark m-0 d-flex align-items-center gap-2">
-                <i class="bi bi-shield-lock-fill text-warning"></i> Panel Admin
-            </h4>
-            <p class="text-muted small m-0">Kontrol pengguna & data riwayat macul karakter</p>
+            <h3 class="fw-bold text-dark m-0">Panel Kontrol Admin</h3>
+            <p class="text-muted small mb-0">Kelola pengguna, hak akses admin, dan penyesuaian log macul karakter</p>
         </div>
         <div class="d-flex align-items-center gap-2">
-            <a href="/stok" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 py-1 px-2" style="font-size: 12px;">
-                <i class="bi bi-arrow-left"></i> <span class="d-none d-sm-inline">Kembali ke </span>Stok
-            </a>
-            <span class="badge bg-dark px-2 py-1 fw-normal" style="font-size: 12px;">
+            <span class="badge bg-primary px-2 py-1" style="font-size: 11px;">
                 <i class="bi bi-people me-1"></i> {{ $users->count() }} User
             </span>
+            <a href="/stok" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-box-seam me-1"></i> Dashboard Stok
+            </a>
         </div>
     </div>
 
@@ -280,7 +241,7 @@
                             <td>
                                 <div class="d-flex align-items-center gap-2">
                                     <div class="rounded-circle text-white d-flex align-items-center justify-content-center fw-bold"
-                                         style="width:32px;height:32px;font-size:13px;background:{{ $user->is_admin ? '#f59e0b' : '#64748b' }}">
+                                         style="width:32px;height:32px;font-size:13px;background:{{ $user->is_admin ? '#d49a3a' : '#64748b' }}">
                                         {{ strtoupper(substr($user->name, 0, 1)) }}
                                     </div>
                                     <div>
@@ -348,7 +309,7 @@
                     <div class="d-flex justify-content-between align-items-start mb-2">
                         <div class="d-flex align-items-center gap-2">
                             <div class="rounded-circle text-white d-flex align-items-center justify-content-center fw-bold"
-                                 style="width:36px;height:36px;font-size:14px;background:{{ $user->is_admin ? '#f59e0b' : '#64748b' }}">
+                                 style="width:36px;height:36px;font-size:14px;background:{{ $user->is_admin ? '#d49a3a' : '#64748b' }}">
                                 {{ strtoupper(substr($user->name, 0, 1)) }}
                             </div>
                             <div>
