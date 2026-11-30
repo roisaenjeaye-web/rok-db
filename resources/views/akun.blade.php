@@ -213,9 +213,9 @@
                                             @if($acc->password)
                                                 <i class="bi bi-key text-warning"></i> <span class="user-select-all">{{ $acc->password }}</span> |
                                             @endif
-                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 9px;">{{ $acc->characters->count() }} Char</span>
+                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 10.5px;">{{ $acc->characters->count() }} Char</span>
                                             @if($acc->notes)
-                                                <span class="badge bg-light text-secondary border fw-normal ms-1" style="font-size: 9px;">{{ $acc->notes }}</span>
+                                                <span class="badge bg-light text-secondary border fw-normal ms-1" style="font-size: 10.5px;">{{ $acc->notes }}</span>
                                             @endif
                                         </div>
                                     </div>
@@ -307,17 +307,17 @@
                     <div class="col-md-6 mb-2 kd-card-wrapper" data-kd="{{ $kd }}" data-has-ready="{{ $readyCount > 0 ? 'true' : 'false' }}">
                         <div class="card h-100 border-top border-4 {{ $readyCount > 0 ? 'border-danger' : 'border-secondary' }} shadow-sm">
                             <div class="card-header d-flex justify-content-between align-items-center bg-light py-2">
-                                <div class="d-flex align-items-center gap-2">
-                                    <h5 class="m-0 fw-bold {{ $readyCount > 0 ? 'text-danger' : 'text-secondary' }}">
+                                <div class="d-flex align-items-center gap-2 text-nowrap">
+                                    <h6 class="m-0 fw-bold {{ $readyCount > 0 ? 'text-danger' : 'text-secondary' }}" style="font-size: 15px;">
                                         <i class="bi bi-geo-alt-fill"></i> KD #{{ $kd }}
-                                    </h5>
-                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle py-1" style="font-size: 10px;">
-                                        <i class="bi bi-clock-history me-1"></i>Jeda {{ $kdCooldownHours }} Jam
+                                    </h6>
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle py-1" style="font-size: 11px;">
+                                        <i class="bi bi-clock-history me-1"></i>{{ $kdCooldownHours }}j
                                     </span>
                                 </div>
-                                <div class="kd-status-badge">
+                                <div class="kd-status-badge text-nowrap">
                                     @if($readyCount == 0)
-                                        <span class="badge bg-secondary"><i class="bi bi-lock-fill"></i> All Cooldown</span>
+                                        <span class="badge bg-secondary"><i class="bi bi-lock-fill"></i> Cooldown</span>
                                     @else
                                         <span class="badge bg-success"><i class="bi bi-unlock-fill"></i> Ready</span>
                                     @endif
@@ -325,19 +325,19 @@
                             </div>
                             
                             <div class="card-body d-flex flex-column p-3">
-                                <div class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-2">
-                                    <span class="text-muted small fw-bold"><i class="bi bi-envelope-paper"></i> TOTAL AKUN</span>
-                                    <span class="fw-bold fs-6">{{ $totalAkun }} Email <span class="text-muted fw-normal">({{ $totalChars }} Char)</span></span>
+                                <div class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-2" style="font-size: 13px;">
+                                    <span class="text-muted fw-semibold"><i class="bi bi-envelope-paper me-1"></i>Total Akun</span>
+                                    <span class="fw-bold">{{ $totalAkun }} Email <span class="text-muted fw-normal">({{ $totalChars }} Char)</span></span>
                                 </div>
                                 
-                                <div class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-2">
-                                    <span class="text-muted small fw-bold"><i class="bi bi-check-circle-fill text-success"></i> SIAP PANEN</span>
-                                    <span class="fw-bold fs-6 text-success">{{ $readyCount }} Char</span>
+                                <div class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-2" style="font-size: 13px;">
+                                    <span class="text-muted fw-semibold"><i class="bi bi-check-circle-fill text-success me-1"></i>Siap Panen</span>
+                                    <span class="fw-bold text-success">{{ $readyCount }} Char</span>
                                 </div>
                                 
-                                <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <span class="text-muted small fw-bold"><i class="bi bi-stopwatch-fill text-warning"></i> JEDA TERLAMA</span>
-                                    <span class="fw-bold fs-6 {{ $cooldownText ? 'text-warning' : 'text-success' }}" data-target-time="{{ $maxCooldownEnd ? $maxCooldownEnd->timestamp : 0 }}">
+                                <div class="d-flex justify-content-between align-items-center mb-3" style="font-size: 13px;">
+                                    <span class="text-muted fw-semibold"><i class="bi bi-stopwatch-fill text-warning me-1"></i>Jeda Terlama</span>
+                                    <span class="fw-bold {{ $cooldownText ? 'text-warning' : 'text-success' }}" data-target-time="{{ $maxCooldownEnd ? $maxCooldownEnd->timestamp : 0 }}">
                                         {{ $cooldownText ? 'Tunggu ' . $cooldownText : 'Semua Siap!' }}
                                     </span>
                                 </div>
@@ -347,29 +347,29 @@
                                     @if($readyCount > 0)
                                         <form action="/jadwal/kd/{{ $kd }}/farm" method="POST" class="m-0">
                                             @csrf
-                                            <button type="submit" class="btn btn-danger w-100 fw-bold shadow-sm py-2">
+                                            <button type="submit" class="btn btn-danger btn-sm w-100 fw-bold shadow-sm py-2">
                                                 <i class="bi bi-lightning-charge-fill me-1"></i> Panen Serentak ({{ $readyCount }} Char)
                                             </button>
                                         </form>
                                     @else
-                                        <button class="btn btn-secondary w-100 fw-bold py-2" disabled>
+                                        <button class="btn btn-secondary btn-sm w-100 fw-bold py-2" disabled>
                                             <i class="bi bi-clock-history me-1"></i> Sedang Cooldown
                                         </button>
                                     @endif
 
                                     <div class="d-flex gap-1">
-                                        <button class="btn btn-sm btn-outline-secondary flex-grow-1 py-2" type="button" data-bs-toggle="collapse" data-bs-target="#collapseKD{{ $kd }}" aria-expanded="false">
-                                            <i class="bi bi-list-ul me-1"></i> Rincian Char ({{ $totalChars }})
+                                        <button class="btn btn-xs btn-outline-secondary flex-grow-1 py-1 text-nowrap" style="font-size: 11px;" type="button" data-bs-toggle="collapse" data-bs-target="#collapseKD{{ $kd }}" aria-expanded="false">
+                                            <i class="bi bi-list-ul me-1"></i> Detail ({{ $totalChars }})
                                         </button>
-                                        <button type="button" class="btn btn-sm btn-outline-dark fw-bold px-2 py-2 d-flex align-items-center gap-1 shadow-xs" data-bs-toggle="modal" data-bs-target="#modalCredsKD{{ $kd }}" title="Data Akun & 1-Click Copy Gmail / Sandi">
-                                            <i class="bi bi-key-fill text-warning"></i> <span style="font-size: 11px;">Akun</span>
+                                        <button type="button" class="btn btn-xs btn-outline-dark fw-bold px-2 py-1 d-flex align-items-center gap-1 text-nowrap" style="font-size: 11px;" data-bs-toggle="modal" data-bs-target="#modalCredsKD{{ $kd }}" title="Data Akun & 1-Click Copy Gmail / Sandi">
+                                            <i class="bi bi-key-fill text-warning"></i> <span>Akun</span>
                                         </button>
-                                        <button type="button" class="btn btn-sm btn-success fw-bold btn-bot-notify-kd px-2 py-2 d-flex align-items-center gap-1 shadow-xs"
+                                        <button type="button" class="btn btn-xs btn-success fw-bold btn-bot-notify-kd px-2 py-1 d-flex align-items-center gap-1 text-nowrap" style="font-size: 11px;"
                                             data-kd="{{ $kd }}"
                                             title="Kirim Otomatis via Bot Fonnte (Tanpa Buka WhatsApp)">
-                                            <i class="bi bi-robot"></i> <span style="font-size: 11px;">Bot</span>
+                                            <i class="bi bi-robot"></i> <span>Bot</span>
                                         </button>
-                                        <button type="button" class="btn btn-sm btn-outline-success fw-bold btn-wa-single-kd px-2 py-2 d-flex align-items-center gap-1"
+                                        <button type="button" class="btn btn-xs btn-outline-success fw-bold btn-wa-single-kd px-2 py-1 d-flex align-items-center gap-1 text-nowrap" style="font-size: 11px;"
                                             data-kd="{{ $kd }}" 
                                             data-ready="{{ $readyCount }}" 
                                             data-total="{{ $totalChars }}" 
@@ -417,11 +417,11 @@
                                                                 </button>
                                                             @endif
                                                             @if($acc && $acc->notes)
-                                                                <span class="badge bg-light text-secondary border fw-normal ms-1" style="font-size: 9px;">{{ $acc->notes }}</span>
+                                                                <span class="badge bg-light text-secondary border fw-normal ms-1" style="font-size: 10.5px;">{{ $acc->notes }}</span>
                                                             @endif
                                                         </div>
                                                         <div class="d-flex align-items-center gap-1">
-                                                            <span class="badge bg-secondary-subtle text-secondary" style="font-size: 9px;">{{ $charsOfAcc->count() }} Char</span>
+                                                            <span class="badge bg-secondary-subtle text-secondary" style="font-size: 10.5px;">{{ $charsOfAcc->count() }} Char</span>
                                                             @if($canBulkFarm && $acc)
                                                                 <form action="/akun/char-bulk/farm" method="POST" class="m-0 d-inline">
                                                                     @csrf
@@ -451,20 +451,20 @@
                                                                     }
                                                                 }
                                                             @endphp
-                                                            <div class="d-flex justify-content-between align-items-center bg-light rounded px-2 py-1" style="font-size: 11px;">
+                                                            <div class="d-flex justify-content-between align-items-center bg-light rounded px-2 py-1" style="font-size: 12px;">
                                                                 <div>
                                                                     <span class="fw-semibold text-dark">{{ $char->ign }}</span>
-                                                                    <span class="text-muted ms-1" style="font-size: 10px;">(Log: {{ $char->farm_count }}x)</span>
+                                                                    <span class="text-muted ms-1" style="font-size: 11px;">(Log: {{ $char->farm_count }}x)</span>
                                                                 </div>
                                                                 <div class="d-flex align-items-center gap-1">
                                                                     @if($charOnCooldown)
-                                                                        <span class="badge bg-secondary" style="font-size: 9px;">
+                                                                        <span class="badge bg-secondary" style="font-size: 10.5px;">
                                                                             <i class="bi bi-clock-history"></i> {{ $charCooldownText }}
                                                                         </span>
                                                                     @else
                                                                         <form action="/akun/char/{{ $char->id }}/farm" method="POST" class="m-0 d-inline">
                                                                             @csrf
-                                                                            <button type="submit" class="btn btn-xs btn-success py-0 px-2" style="font-size: 9px;">
+                                                                            <button type="submit" class="btn btn-xs btn-success py-0 px-2" style="font-size: 11px;">
                                                                                 <i class="bi bi-check2"></i> Selesai
                                                                             </button>
                                                                         </form>
@@ -662,7 +662,7 @@
                                         <div class="me-2 text-truncate">
                                             <div class="fw-bold text-dark small text-truncate">{{ $c->ign }}</div>
                                             <div class="text-muted" style="font-size: 11px;">
-                                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 9px;">KD #{{ $c->kd_number }}</span>
+                                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 10.5px;">KD #{{ $c->kd_number }}</span>
                                                 <span class="ms-1">Farm: <b class="text-success">{{ $c->farm_count }}x</b></span>
                                             </div>
                                         </div>

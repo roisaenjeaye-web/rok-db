@@ -73,7 +73,7 @@
             <h3 class="fw-bold text-dark m-0">Dashboard Stok & Resume Gaji</h3>
             <p class="text-muted small mb-0">Semua KD otomatis sinkron dengan data akun ternak & pencatatan gaji joki manual</p>
         </div>
-        <span class="badge bg-primary px-3 py-2 fs-6"><i class="bi bi-globe me-1"></i> Total: {{ $kingdoms->count() }} KD Aktif</span>
+        <span class="badge bg-primary px-3 py-2"><i class="bi bi-globe me-1"></i> Total: {{ $kingdoms->count() }} KD Aktif</span>
     </div>
 
     @if(session('success'))
@@ -100,7 +100,7 @@
     <div class="card shadow-sm border-0 mb-4">
         <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center py-3 gap-2 border-bottom">
             <div class="d-flex align-items-center gap-2">
-                <span class="fs-5 fw-bold text-dark"><i class="bi bi-wallet2 text-success me-2"></i>Resume Gaji & Log Macul Joki</span>
+                <span class="fw-bold text-dark"><i class="bi bi-wallet2 text-success me-2"></i>Resume Gaji & Log Macul Joki</span>
                 <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
                     Total Macul: {{ $totalOverallFarm }}x
                 </span>
@@ -124,20 +124,20 @@
             <div class="row g-2 mb-3">
                 <div class="col-4">
                     <div class="bg-light p-2 rounded border text-center h-100 d-flex flex-column justify-content-center">
-                        <span class="text-muted fw-bold" style="font-size: 10px;">OPERATOR JOKI</span>
-                        <div class="fs-6 fs-md-5 fw-bold text-dark mt-1">{{ count($resumeJoki) }} <span class="d-none d-sm-inline fw-normal text-muted small">Orang</span></div>
+                        <span class="text-muted fw-bold" style="font-size: 11px;">OPERATOR JOKI</span>
+                        <div class="fs-5 fw-bold text-dark mt-1">{{ count($resumeJoki) }} <span class="d-none d-sm-inline fw-normal text-muted" style="font-size: 12px;">Orang</span></div>
                     </div>
                 </div>
                 <div class="col-4">
                     <div class="bg-light p-2 rounded border text-center h-100 d-flex flex-column justify-content-center">
-                        <span class="text-muted fw-bold" style="font-size: 10px;">TOTAL PANEN</span>
-                        <div class="fs-6 fs-md-5 fw-bold text-primary mt-1">{{ $totalOverallFarm }}x <span class="d-none d-sm-inline fw-normal text-muted small">Macul</span></div>
+                        <span class="text-muted fw-bold" style="font-size: 11px;">TOTAL PANEN</span>
+                        <div class="fs-5 fw-bold text-primary mt-1">{{ $totalOverallFarm }}x <span class="d-none d-sm-inline fw-normal text-muted" style="font-size: 12px;">Macul</span></div>
                     </div>
                 </div>
                 <div class="col-4">
                     <div class="bg-light p-2 rounded border text-center h-100 d-flex flex-column justify-content-center">
-                        <span class="text-muted fw-bold" style="font-size: 10px;">TOTAL GAJI</span>
-                        <div class="fs-6 fs-md-5 fw-bold text-success mt-1">Rp {{ number_format($totalOverallSalary, 0, ',', '.') }}</div>
+                        <span class="text-muted fw-bold" style="font-size: 11px;">TOTAL GAJI</span>
+                        <div class="fs-5 fw-bold text-success mt-1">Rp {{ number_format($totalOverallSalary, 0, ',', '.') }}</div>
                     </div>
                 </div>
             </div>
@@ -335,7 +335,7 @@
         <div class="col-xl-8 col-lg-7 order-1 order-lg-2 mb-3 mb-lg-0">
             <div class="card shadow-sm">
                 <div class="card-header bg-white text-dark d-flex justify-content-between align-items-center py-3">
-                    <span class="fs-6 fw-bold"><i class="bi bi-table text-primary me-2"></i>Database Stok Farm</span>
+                    <span class="fw-bold"><i class="bi bi-table text-primary me-2"></i>Database Stok Farm</span>
                     <span class="badge bg-success-subtle text-success border border-success-subtle">
                         <i class="bi bi-check-circle me-1"></i>{{ $kingdoms->count() }} KD Terdaftar
                     </span>
@@ -359,7 +359,7 @@
                                 @forelse ($kingdoms as $kd)
                                 <tr>
                                     <td class="ps-4">
-                                        <span class="badge bg-primary bg-opacity-10 text-primary fs-6 px-3">#{{ $kd->kd_number }}</span>
+                                        <span class="badge bg-primary bg-opacity-10 text-primary px-2 py-1" style="font-size: 12px;">#{{ $kd->kd_number }}</span>
                                     </td>
                                     <td>
                                         <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold">
@@ -397,7 +397,7 @@
                             <div class="border rounded-3 p-3 mb-2 bg-white shadow-xs">
                                 <div class="d-flex justify-content-between align-items-center mb-2">
                                     <div class="d-flex align-items-center gap-2">
-                                        <span class="badge bg-primary text-white fs-6 px-2 py-1">KD #{{ $kd->kd_number }}</span>
+                                        <span class="badge bg-primary text-white px-2 py-1" style="font-size: 12px;">KD #{{ $kd->kd_number }}</span>
                                         <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold" style="font-size: 11px;">
                                             <i class="bi bi-clock-history me-1"></i>{{ $kd->cooldown_hours ?? 4 }} Jam
                                         </span>
@@ -417,25 +417,25 @@
                                 <div class="row g-1 text-center" style="font-size: 12px;">
                                     <div class="col-3">
                                         <div class="bg-light p-1 rounded border">
-                                            <div class="text-muted" style="font-size: 10px;">🌽 Food</div>
+                                            <div class="text-muted" style="font-size: 11px;">🌽 Food</div>
                                             <div class="fw-bold text-success">{{ $kd->food }}M</div>
                                         </div>
                                     </div>
                                     <div class="col-3">
                                         <div class="bg-light p-1 rounded border">
-                                            <div class="text-muted" style="font-size: 10px;">🪵 Wood</div>
+                                            <div class="text-muted" style="font-size: 11px;">🪵 Wood</div>
                                             <div class="fw-bold text-success">{{ $kd->wood }}M</div>
                                         </div>
                                     </div>
                                     <div class="col-3">
                                         <div class="bg-light p-1 rounded border">
-                                            <div class="text-muted" style="font-size: 10px;">🪨 Stone</div>
+                                            <div class="text-muted" style="font-size: 11px;">🪨 Stone</div>
                                             <div class="fw-bold text-secondary">{{ $kd->stone }}M</div>
                                         </div>
                                     </div>
                                     <div class="col-3">
                                         <div class="bg-light p-1 rounded border">
-                                            <div class="text-muted" style="font-size: 10px;">🪙 Gold</div>
+                                            <div class="text-muted" style="font-size: 11px;">🪙 Gold</div>
                                             <div class="fw-bold text-warning">{{ $kd->gold }}M</div>
                                         </div>
                                     </div>

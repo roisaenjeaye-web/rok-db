@@ -172,8 +172,8 @@
                     <i class="bi bi-people-fill"></i>
                 </div>
                 <div>
-                    <div class="fs-4 fw-bold text-dark lh-1">{{ $users->count() }}</div>
-                    <div class="text-muted small mt-1">Total User</div>
+                    <div class="fs-5 fw-bold text-dark lh-1">{{ $users->count() }}</div>
+                    <div class="text-muted mt-1" style="font-size: 11px;">Total User</div>
                 </div>
             </div>
         </div>
@@ -183,8 +183,8 @@
                     <i class="bi bi-shield-check"></i>
                 </div>
                 <div>
-                    <div class="fs-4 fw-bold text-dark lh-1">{{ $users->where('is_admin', true)->count() }}</div>
-                    <div class="text-muted small mt-1">Admin</div>
+                    <div class="fs-5 fw-bold text-dark lh-1">{{ $users->where('is_admin', true)->count() }}</div>
+                    <div class="text-muted mt-1" style="font-size: 11px;">Admin</div>
                 </div>
             </div>
         </div>
@@ -194,8 +194,8 @@
                     <i class="bi bi-person-badge-fill"></i>
                 </div>
                 <div>
-                    <div class="fs-4 fw-bold text-dark lh-1">{{ $characters->count() }}</div>
-                    <div class="text-muted small mt-1">Total Char</div>
+                    <div class="fs-5 fw-bold text-dark lh-1">{{ $characters->count() }}</div>
+                    <div class="text-muted mt-1" style="font-size: 11px;">Total Char</div>
                 </div>
             </div>
         </div>
@@ -205,8 +205,8 @@
                     <i class="bi bi-hammer"></i>
                 </div>
                 <div>
-                    <div class="fs-4 fw-bold text-dark lh-1">{{ $characters->sum('farm_count') }}</div>
-                    <div class="text-muted small mt-1">Total Macul</div>
+                    <div class="fs-5 fw-bold text-dark lh-1">{{ $characters->sum('farm_count') }}</div>
+                    <div class="text-muted mt-1" style="font-size: 11px;">Total Macul</div>
                 </div>
             </div>
         </div>
@@ -316,7 +316,7 @@
                                 <div class="fw-bold text-dark" style="font-size: 14px;">
                                     {{ $user->name }}
                                     @if($user->id === auth()->id())
-                                        <span class="badge bg-warning text-dark ms-1" style="font-size: 9px;">Kamu</span>
+                                        <span class="badge bg-warning text-dark ms-1" style="font-size: 10.5px;">Kamu</span>
                                     @endif
                                 </div>
                                 <div class="text-muted small" style="font-size: 11px;">{{ $user->email }}</div>
@@ -464,7 +464,7 @@
                             </div>
                         </div>
                         <div class="text-end">
-                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle me-1" style="font-size: 10px;">KD #{{ $char->kd_number }}</span>
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle me-1" style="font-size: 11px;">KD #{{ $char->kd_number }}</span>
                             <span class="badge bg-success text-white fw-bold" id="total-mob-{{ $char->id }}" style="font-size: 11px;">{{ $char->farm_count }}x</span>
                         </div>
                     </div>
@@ -480,7 +480,7 @@
                                 @endif
                             @endforeach
                         @else
-                            <span class="text-muted fst-italic" style="font-size: 10px;">Belum ada riwayat macul</span>
+                            <span class="text-muted fst-italic" style="font-size: 11px;">Belum ada riwayat macul</span>
                         @endif
                     </div>
 

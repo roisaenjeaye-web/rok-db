@@ -74,9 +74,9 @@
 <div class="content">
     <div class="d-flex justify-content-between align-items-center mb-2">
         <div>
-            <h4 class="fw-bold text-dark m-0 d-flex align-items-center gap-2">
+            <h3 class="fw-bold text-dark m-0 d-flex align-items-center gap-2">
                 <i class="bi bi-alarm-fill text-primary"></i> Jadwal Farm
-            </h4>
+            </h3>
             <p class="text-muted small mb-0">Pantau & panen serentak akun farm multi-operator</p>
         </div>
         <div class="d-flex align-items-center gap-1">

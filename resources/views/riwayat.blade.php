@@ -104,11 +104,11 @@
             <div class="card bg-white border-0 shadow-sm p-3 h-100">
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
-                        <div class="text-muted small fw-bold">TOTAL PENDAPATAN (LUNAS)</div>
-                        <h4 class="fw-bold text-success mb-0 mt-1">Rp {{ number_format($totalKas, 0, ',', '.') }}</h4>
+                        <div class="text-muted fw-bold" style="font-size: 11px;">TOTAL PENDAPATAN (LUNAS)</div>
+                        <div class="fs-5 fw-bold text-success mb-0 mt-1">Rp {{ number_format($totalKas, 0, ',', '.') }}</div>
                     </div>
-                    <div class="bg-success-subtle text-success p-3 rounded-circle">
-                        <i class="bi bi-wallet2 fs-4"></i>
+                    <div class="bg-success-subtle text-success p-2 px-3 rounded-circle">
+                        <i class="bi bi-wallet2 fs-5"></i>
                     </div>
                 </div>
             </div>
@@ -117,11 +117,11 @@
             <div class="card bg-white border-0 shadow-sm p-3 h-100">
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
-                        <div class="text-muted small fw-bold">PESANAN PENDING (OTW)</div>
-                        <h4 class="fw-bold text-warning mb-0 mt-1">{{ $pendingOrders->count() }} <span class="fs-6 text-muted fw-normal">Order</span></h4>
+                        <div class="text-muted fw-bold" style="font-size: 11px;">PESANAN PENDING (OTW)</div>
+                        <div class="fs-5 fw-bold text-warning mb-0 mt-1">{{ $pendingOrders->count() }} <span class="text-muted fw-normal" style="font-size: 13px;">Order</span></div>
                     </div>
-                    <div class="bg-warning-subtle text-warning p-3 rounded-circle">
-                        <i class="bi bi-hourglass-split fs-4"></i>
+                    <div class="bg-warning-subtle text-warning p-2 px-3 rounded-circle">
+                        <i class="bi bi-hourglass-split fs-5"></i>
                     </div>
                 </div>
             </div>
@@ -130,11 +130,11 @@
             <div class="card bg-white border-0 shadow-sm p-3 h-100">
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
-                        <div class="text-muted small fw-bold">PESANAN SELESAI (SUKSES)</div>
-                        <h4 class="fw-bold text-primary mb-0 mt-1">{{ $completedOrders->count() }} <span class="fs-6 text-muted fw-normal">Order</span></h4>
+                        <div class="text-muted fw-bold" style="font-size: 11px;">PESANAN SELESAI (SUKSES)</div>
+                        <div class="fs-5 fw-bold text-primary mb-0 mt-1">{{ $completedOrders->count() }} <span class="text-muted fw-normal" style="font-size: 13px;">Order</span></div>
                     </div>
-                    <div class="bg-primary-subtle text-primary p-3 rounded-circle">
-                        <i class="bi bi-check2-all fs-4"></i>
+                    <div class="bg-primary-subtle text-primary p-2 px-3 rounded-circle">
+                        <i class="bi bi-check2-all fs-5"></i>
                     </div>
                 </div>
             </div>

@@ -243,9 +243,9 @@
 
             <div class="card shadow-sm border-top border-4 {{ $hasSessionResult && session('saved_to_dashboard') ? 'border-success' : 'border-primary' }}">
                 <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
-                    <h5 class="fw-bold m-0 text-dark">
+                    <span class="fw-bold m-0 text-dark">
                         <i class="bi bi-receipt text-primary me-2"></i>Hasil Kalkulasi & Tagihan
-                    </h5>
+                    </span>
                     <div id="badge_mode_display">
                         @if($hasSessionResult)
                             @if(session('calc_mode') === 'deduct_tax')
@@ -295,32 +295,32 @@
                     <!-- 4 Ringkasan Angka Utama -->
                     <div class="row g-2 mb-4 text-center">
                         <div class="col-6 col-md-3">
-                            <div class="bg-light p-3 rounded border">
-                                <div class="text-muted small fw-bold" id="lbl_stat_input">TOTAL INPUT</div>
-                                <div class="fs-4 fw-bold text-dark mt-1" id="res_total_input">
-                                    {{ $hasSessionResult ? session('total_gross') : '0' }}<span class="fs-6 text-muted fw-normal">M</span>
+                            <div class="bg-light p-3 rounded border h-100">
+                                <div class="text-muted fw-bold" style="font-size: 11px;" id="lbl_stat_input">TOTAL INPUT</div>
+                                <div class="fs-5 fw-bold text-dark mt-1" id="res_total_input">
+                                    {{ $hasSessionResult ? session('total_gross') : '0' }}<span class="text-muted fw-normal" style="font-size: 13px;">M</span>
                                 </div>
                             </div>
                         </div>
                         <div class="col-6 col-md-3">
-                            <div class="bg-light p-3 rounded border">
-                                <div class="text-muted small fw-bold">POTONGAN PAJAK</div>
-                                <div class="fs-4 fw-bold text-danger mt-1" id="res_total_tax">
-                                    {{ $hasSessionResult ? session('total_tax') : '0' }}<span class="fs-6 text-muted fw-normal">M</span>
+                            <div class="bg-light p-3 rounded border h-100">
+                                <div class="text-muted fw-bold" style="font-size: 11px;">POTONGAN PAJAK</div>
+                                <div class="fs-5 fw-bold text-danger mt-1" id="res_total_tax">
+                                    {{ $hasSessionResult ? session('total_tax') : '0' }}<span class="text-muted fw-normal" style="font-size: 13px;">M</span>
                                 </div>
                             </div>
                         </div>
                         <div class="col-6 col-md-3">
-                            <div class="bg-light p-3 rounded border">
-                                <div class="text-muted small fw-bold" id="lbl_stat_net">TOTAL BERSIH</div>
-                                <div class="fs-4 fw-bold text-success mt-1" id="res_total_net">
-                                    {{ $hasSessionResult ? session('total_net') : '0' }}<span class="fs-6 text-muted fw-normal">M</span>
+                            <div class="bg-light p-3 rounded border h-100">
+                                <div class="text-muted fw-bold" style="font-size: 11px;" id="lbl_stat_net">TOTAL BERSIH</div>
+                                <div class="fs-5 fw-bold text-success mt-1" id="res_total_net">
+                                    {{ $hasSessionResult ? session('total_net') : '0' }}<span class="text-muted fw-normal" style="font-size: 13px;">M</span>
                                 </div>
                             </div>
                         </div>
                         <div class="col-6 col-md-3">
-                            <div class="bg-light p-3 rounded border">
-                                <div class="text-muted small fw-bold">TOTAL TAGIHAN</div>
+                            <div class="bg-light p-3 rounded border h-100">
+                                <div class="text-muted fw-bold" style="font-size: 11px;">TOTAL TAGIHAN</div>
                                 <div class="fs-5 fw-bold text-primary mt-1" id="res_total_price">
                                     Rp {{ $hasSessionResult ? number_format(session('total_price'), 0, ',', '.') : '0' }}
                                 </div>
