@@ -475,6 +475,91 @@
         </div>
     </div>
 
+    <!-- CARD TARGET & PENGATURAN REKAP OTOMATIS JAM 12 MALAM -->
+    @php
+        $rSettings = $recapStats['settings'] ?? [];
+    @endphp
+    <div class="card mb-3" id="recapSettingsCard">
+        <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2 py-2">
+            <div class="d-flex align-items-center gap-2">
+                <span class="fw-bold text-dark">
+                    <i class="bi bi-bullseye text-primary me-1"></i> Target Macul &amp; Pengaturan Rekap Jam 12 Malam
+                </span>
+                <span class="badge {{ !empty($rSettings['daily_recap_enabled']) ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-secondary-subtle text-secondary border' }}">
+                    {{ !empty($rSettings['daily_recap_enabled']) ? 'Auto WA 00:00 AKTIF' : 'Auto WA MATI' }}
+                </span>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-xs btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#collapseRecapPreview">
+                    <i class="bi bi-eye me-1"></i>Preview Pesan WA
+                </button>
+                <form action="{{ route('admin.recapSendNow') }}" method="POST" class="m-0 d-inline" onsubmit="return confirm('Kirim rekap pengerjaan operator & target hari ini ke grup WhatsApp sekarang?');">
+                    @csrf
+                    <button type="submit" class="btn btn-xs btn-success fw-semibold">
+                        <i class="bi bi-whatsapp me-1"></i>Kirim Rekap Sekarang
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card-body p-3">
+            <form action="{{ route('admin.recapSettings') }}" method="POST" class="row g-2 align-items-end">
+                @csrf
+                <div class="col-6 col-md-2">
+                    <label class="form-label fw-bold text-muted mb-1">TARGET / HARI (OP)</label>
+                    <input type="number" name="daily_target_macul" class="form-control form-control-sm fw-bold" min="1" max="500" required value="{{ $rSettings['daily_target_macul'] ?? 10 }}">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label fw-bold text-muted mb-1">TARGET / MINGGU (OP)</label>
+                    <input type="number" name="weekly_target_macul" class="form-control form-control-sm fw-bold" min="1" max="3000" required value="{{ $rSettings['weekly_target_macul'] ?? 70 }}">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label fw-bold text-muted mb-1">TARGET / BULAN (OP)</label>
+                    <input type="number" name="monthly_target_macul" class="form-control form-control-sm fw-bold" min="1" max="15000" required value="{{ $rSettings['monthly_target_macul'] ?? 300 }}">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label fw-bold text-muted mb-1">JAM KIRIM (WIB)</label>
+                    <select name="daily_recap_hour" class="form-select form-select-sm fw-semibold">
+                        @for($h = 0; $h <= 23; $h++)
+                            <option value="{{ $h }}" {{ ((int) ($rSettings['daily_recap_hour'] ?? 0)) === $h ? 'selected' : '' }}>
+                                {{ sprintf('%02d:00', $h) }} WIB{{ $h === 0 ? ' (Jam 12 Malam)' : '' }}
+                            </option>
+                        @endfor
+                    </select>
+                </div>
+                <div class="col-12 col-md-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div class="d-flex flex-column gap-1">
+                        <div class="form-check form-switch m-0">
+                            <input class="form-check-input" type="checkbox" name="daily_recap_enabled" value="1" id="chkDailyRecapEnabled" {{ !empty($rSettings['daily_recap_enabled']) ? 'checked' : '' }}>
+                            <label class="form-check-label small fw-semibold" for="chkDailyRecapEnabled">Auto Kirim saat CD Berhenti</label>
+                        </div>
+                        <div class="d-flex gap-3 small">
+                            <label class="form-check-label">
+                                <input class="form-check-input me-1" type="checkbox" name="recap_include_weekly" value="1" {{ !empty($rSettings['recap_include_weekly']) ? 'checked' : '' }}>+ Mingguan
+                            </label>
+                            <label class="form-check-label">
+                                <input class="form-check-input me-1" type="checkbox" name="recap_include_monthly" value="1" {{ !empty($rSettings['recap_include_monthly']) ? 'checked' : '' }}>+ Bulanan
+                            </label>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-primary fw-semibold px-3 ms-auto">
+                        <i class="bi bi-save me-1"></i>Simpan
+                    </button>
+                </div>
+            </form>
+
+            @if(!empty($rSettings['daily_recap_last_sent_at']))
+                <div class="text-muted mt-2" style="font-size: 11px;">
+                    <i class="bi bi-check-circle text-success me-1"></i>Rekap WA terakhir terkirim: <b>{{ $rSettings['daily_recap_last_sent_at'] }}</b> (Periode tgl: {{ $rSettings['daily_recap_last_sent_date'] ?: '-' }})
+                </div>
+            @endif
+
+            <div class="collapse mt-3" id="collapseRecapPreview">
+                <pre class="bg-light border rounded p-3 mb-0 small" style="white-space: pre-wrap; font-family: inherit; font-size: 12px;">{{ $recapPreviewText ?? '' }}</pre>
+            </div>
+        </div>
+    </div>
+
     <!-- CARD 1: Manajemen Pengguna -->
     <div class="card mb-3">
         <div class="card-header d-flex align-items-center justify-content-between py-2">

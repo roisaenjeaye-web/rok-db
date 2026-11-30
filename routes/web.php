@@ -97,6 +97,8 @@ Route::get('/api/bot/unmute-all-kds', function () {
 Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/', [AdminController::class, 'index'])->name('admin.index');
     Route::get('/export', [AdminController::class, 'export'])->name('admin.export');
+    Route::post('/recap-settings', [AdminController::class, 'saveRecapSettings'])->name('admin.recapSettings');
+    Route::post('/recap-send-now', [AdminController::class, 'sendRecapNow'])->name('admin.recapSendNow');
     Route::post('/user/{id}/delete', [AdminController::class, 'deleteUser'])->name('admin.deleteUser');
     Route::post('/user/{id}/toggle-admin', [AdminController::class, 'toggleAdmin'])->name('admin.toggleAdmin');
     Route::post('/user/{id}/reset-password', [AdminController::class, 'resetPassword'])->name('admin.resetPassword');

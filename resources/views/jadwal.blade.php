@@ -768,6 +768,9 @@
         @endforelse
     </div>
 
+    <!-- Statistik Harian, Mingguan, Bulanan & Target Operator (Ringkas / Collapsible) -->
+    @include('partials.operator-recap-card', ['recapStats' => $recapStats, 'recapCollapsible' => true, 'recapCollapseId' => 'collapseJadwalRecapStats'])
+
     <!-- Modal Pengaturan Bot WhatsApp Otomatis (Fonnte API) -->
     <div class="modal fade" id="modalSettingWA" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">

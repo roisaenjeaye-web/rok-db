@@ -8,6 +8,7 @@ use App\Models\BotSetting;
 use App\Models\Kingdom;
 use App\Models\Character;
 use App\Services\FonnteService;
+use App\Services\OperatorRecapService;
 use Illuminate\Support\Facades\Log;
 
 class BotNotificationController extends Controller
@@ -596,11 +597,104 @@ class BotNotificationController extends Controller
      *     - Spam pengingat berikutnya baru akan dikirim 30 menit (atau 15 menit overdue) dari waktu pesan terbaru!
      *  4. Anti-Concurrency Guard: Menahan spam beruntun dalam 90 detik dari tab browser atau cron simultan.
      */
+    /**
+     * Kirim rekap pengerjaan operator otomatis tepat pada jam malam yang diatur admin (default 00:00 WIB),
+     * atau kirim manual jika $forceManual = true.
+     */
+    public static function maybeSendMidnightRecap(bool $forceManual = false, ?string $reportDateWib = null): array
+    {
+        try {
+            BotSetting::warm();
+            $recapService = app(OperatorRecapService::class);
+            $settings = $recapService->getSettings();
+
+            $nowWib = now()->setTimezone(OperatorRecapService::TZ);
+            $recapHour = $settings['daily_recap_hour'];
+
+            if (!$forceManual) {
+                if (!$settings['daily_recap_enabled']) {
+                    return ['sent' => false, 'reason' => 'disabled'];
+                }
+                if ((int) $nowWib->format('G') !== $recapHour) {
+                    return ['sent' => false, 'reason' => 'not_recap_hour'];
+                }
+            }
+
+            if ($reportDateWib === null) {
+                if ($forceManual) {
+                    $reportDateWib = $nowWib->toDateString();
+                } else {
+                    // Jika jam kirim di jendela dini hari (00:00 - 05:59 WIB), laporkan pengerjaan hari yang baru selesai
+                    $reportDateWib = ($recapHour < 6)
+                        ? $nowWib->copy()->subDay()->toDateString()
+                        : $nowWib->toDateString();
+                }
+            }
+
+            if (!$forceManual && BotSetting::get('daily_recap_last_sent_date') === $reportDateWib) {
+                return ['sent' => false, 'reason' => 'already_sent_today', 'date' => $reportDateWib];
+            }
+
+            $phone = BotSetting::get('target_phone');
+            $token = BotSetting::get('fonnte_token');
+            if (empty($phone) || empty($token)) {
+                return ['sent' => false, 'reason' => 'missing_wa_credentials'];
+            }
+
+            if (!$forceManual && !\Illuminate\Support\Facades\Cache::add("daily_recap_lock_{$reportDateWib}", true, 120)) {
+                return ['sent' => false, 'reason' => 'locked'];
+            }
+
+            $recap = $recapService->buildRecapData($reportDateWib);
+            $message = $recapService->formatWhatsAppRecapMessage($recap);
+
+            $res = FonnteService::sendMessage($phone, $message, $token);
+            if (!($res['success'] ?? false)) {
+                return [
+                    'sent' => false,
+                    'reason' => 'fonnte_failed',
+                    'message' => $res['message'] ?? 'Gagal kirim pesan rekap ke WA',
+                ];
+            }
+
+            if (!$forceManual) {
+                BotSetting::set('daily_recap_last_sent_date', $reportDateWib);
+            }
+            BotSetting::set('daily_recap_last_sent_at', $nowWib->format('d M Y H:i') . ' WIB');
+
+            ActivityLog::record([
+                'actor_name' => $forceManual && auth()->check() ? auth()->user()->name : 'Bot System',
+                'actor_role' => $forceManual && auth()->check() ? (auth()->user()->isAdmin() ? 'Admin' : 'Operator') : 'System',
+                'category' => 'Bot WA',
+                'action' => $forceManual ? 'kirim_rekap_manual' : 'kirim_rekap_malam',
+                'target' => "Rekap {$recap['periods']['day_label']}",
+                'summary' => ($forceManual ? 'Kirim manual' : 'Bot otomatis kirim') . " rekap operator tgl {$recap['periods']['day_label']} (Total 1 Hari: {$recap['totals']['daily_macul']}x)",
+                'details' => [
+                    'report_date' => $reportDateWib,
+                    'daily_total' => $recap['totals']['daily_macul'],
+                    'weekly_total' => $recap['totals']['weekly_macul'],
+                    'monthly_total' => $recap['totals']['monthly_macul'],
+                ],
+            ]);
+
+            return [
+                'sent' => true,
+                'date' => $reportDateWib,
+                'message' => 'Rekap operator berhasil dikirim ke grup WhatsApp!',
+            ];
+        } catch (\Throwable $e) {
+            Log::warning('Midnight recap error: ' . $e->getMessage());
+            return ['sent' => false, 'reason' => 'exception', 'message' => $e->getMessage()];
+        }
+    }
+
     public static function evaluateAndNotifyKingdoms(?string $worker = null): array
     {
+        $recapStatus = self::maybeSendMidnightRecap(false);
+
         $isAuto = BotSetting::getBoolean('is_auto_notify', true);
         if (!$isAuto) {
-            return ['success' => true, 'auto_enabled' => false, 'notified_count' => 0, 'notified_kds' => []];
+            return ['success' => true, 'auto_enabled' => false, 'notified_count' => 0, 'notified_kds' => [], 'daily_recap' => $recapStatus];
         }
 
         // 1. CEK JAM HENING (QUIET HOURS: 00:00 - 08:00 WIB)
@@ -611,7 +705,8 @@ class BotNotificationController extends Controller
                 'quiet_hours' => true,
                 'message' => 'Bot sedang dalam mode jam hening malam (00:00 - 08:00 WIB). Spam dinonaktifkan.',
                 'notified_count' => 0,
-                'notified_kds' => []
+                'notified_kds' => [],
+                'daily_recap' => $recapStatus,
             ];
         }
 

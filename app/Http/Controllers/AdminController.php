@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
+use App\Models\BotSetting;
 use App\Models\Character;
 use App\Models\User;
 use App\Services\AuditExportService;
+use App\Services\OperatorRecapService;
 use Illuminate\Http\Request;
 
 class AdminController extends Controller
@@ -63,6 +65,10 @@ class AdminController extends Controller
             'Bot WA',
         ];
 
+        $recapService = app(OperatorRecapService::class);
+        $recapStats = $recapService->buildRecapData();
+        $recapPreviewText = $recapService->formatWhatsAppRecapMessage($recapStats);
+
         return view('admin', compact(
             'users',
             'characters',
@@ -72,8 +78,72 @@ class AdminController extends Controller
             'auditLogsTotal',
             'auditUserSummary',
             'auditActors',
-            'auditCategories'
+            'auditCategories',
+            'recapStats',
+            'recapPreviewText'
         ));
+    }
+
+    /**
+     * Simpan pengaturan target & jadwal rekap malam otomatis (Admin Only)
+     */
+    public function saveRecapSettings(Request $request)
+    {
+        $this->requireAdmin();
+
+        $request->validate([
+            'daily_recap_hour' => 'required|integer|min:0|max:23',
+            'daily_target_macul' => 'required|integer|min:1|max:500',
+            'weekly_target_macul' => 'required|integer|min:1|max:3000',
+            'monthly_target_macul' => 'required|integer|min:1|max:15000',
+        ]);
+
+        $enabled = $request->boolean('daily_recap_enabled');
+        $hour = (int) $request->input('daily_recap_hour');
+        $dailyTarget = (int) $request->input('daily_target_macul');
+        $weeklyTarget = (int) $request->input('weekly_target_macul');
+        $monthlyTarget = (int) $request->input('monthly_target_macul');
+        $includeWeekly = $request->boolean('recap_include_weekly');
+        $includeMonthly = $request->boolean('recap_include_monthly');
+
+        BotSetting::set('daily_recap_enabled', $enabled ? '1' : '0');
+        BotSetting::set('daily_recap_hour', (string) $hour);
+        BotSetting::set('daily_target_macul', (string) $dailyTarget);
+        BotSetting::set('weekly_target_macul', (string) $weeklyTarget);
+        BotSetting::set('monthly_target_macul', (string) $monthlyTarget);
+        BotSetting::set('recap_include_weekly', $includeWeekly ? '1' : '0');
+        BotSetting::set('recap_include_monthly', $includeMonthly ? '1' : '0');
+
+        ActivityLog::record([
+            'category' => 'Bot WA',
+            'action' => 'update_setting_recap',
+            'target' => 'Target & Rekap Malam',
+            'summary' => "Update Target & Rekap Malam: Harian {$dailyTarget}x, Mingguan {$weeklyTarget}x, Bulanan {$monthlyTarget}x, Jam " . sprintf('%02d:00', $hour) . ' WIB (' . ($enabled ? 'AKTIF' : 'MATI') . ')',
+            'details' => [
+                'enabled' => $enabled,
+                'hour' => $hour,
+                'daily_target' => $dailyTarget,
+                'weekly_target' => $weeklyTarget,
+                'monthly_target' => $monthlyTarget,
+            ],
+        ]);
+
+        return back()->with('success', '✅ Pengaturan Target Macul & Rekap Jam 12 Malam berhasil disimpan!');
+    }
+
+    /**
+     * Kirim rekap pengerjaan operator ke WhatsApp sekarang juga (Admin Only)
+     */
+    public function sendRecapNow(Request $request)
+    {
+        $this->requireAdmin();
+
+        $res = BotNotificationController::maybeSendMidnightRecap(true);
+        if ($res['sent'] ?? false) {
+            return back()->with('success', '✅ Rekap pengerjaan operator hari ini berhasil dikirim ke grup WhatsApp!');
+        }
+
+        return back()->with('error', '❌ Gagal kirim rekap WA: ' . ($res['message'] ?? $res['reason'] ?? 'Periksa Token/Target WA di Setting Bot.'));
     }
 
     /**

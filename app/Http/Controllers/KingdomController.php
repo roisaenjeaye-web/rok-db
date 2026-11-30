@@ -9,6 +9,7 @@ use App\Models\KdFarmerStat;
 use App\Models\Character;
 use App\Models\Salary;
 use App\Models\User;
+use App\Services\OperatorRecapService;
 
 class KingdomController extends Controller
 {
@@ -98,13 +99,16 @@ class KingdomController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
+        $recapStats = app(OperatorRecapService::class)->buildRecapData();
+
         return view('kingdom', compact(
             'kingdoms',
             'resumeJoki',
             'salaries',
             'allWorkers',
             'totalOverallFarm',
-            'totalOverallSalary'
+            'totalOverallSalary',
+            'recapStats'
         ))->with('isAdmin', auth()->check() ? auth()->user()->isAdmin() : false);
     }
 

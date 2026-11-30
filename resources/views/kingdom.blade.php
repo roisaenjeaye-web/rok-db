@@ -329,6 +329,9 @@
         </div>
     </div>
 
+    <!-- Statistik Harian, Mingguan, Bulanan & Target Operator -->
+    @include('partials.operator-recap-card', ['recapStats' => $recapStats, 'recapCollapsible' => false])
+
     <!-- Row: Database Stok Farm (Auto Sinkron dari Akun & Char) -->
     <div class="row">
         <!-- Kolom Kanan (Di HP Tampil Pertama): Tabel & Card Data Stok Kingdom -->

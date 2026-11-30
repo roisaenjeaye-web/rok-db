@@ -10,6 +10,7 @@ use App\Models\KdFarmerStat;
 use App\Models\Kingdom;
 use App\Models\BotSetting;
 use App\Services\FonnteService;
+use App\Services\OperatorRecapService;
 use Illuminate\Support\Facades\DB;
 
 class GameAccountController extends Controller
@@ -513,11 +514,12 @@ class GameAccountController extends Controller
         $spamOverdueInterval = (int) BotSetting::get('spam_overdue_interval', 15);
         $quietHoursEnabled = BotSetting::getBoolean('quiet_hours_enabled', true);
         $isQuietHours = BotNotificationController::isQuietHours();
+        $recapStats = app(OperatorRecapService::class)->buildRecapData();
 
         return view('jadwal', compact(
             'groupedByKD', 'kdStats', 'knownWorkers', 'activeWorker', 'kingdoms', 'isAdmin',
             'isAutoNotify', 'spamUnrepliedInterval', 'maxWorkMinutes', 'spamOverdueInterval',
-            'quietHoursEnabled', 'isQuietHours', 'kdMuteMap', 'accounts'
+            'quietHoursEnabled', 'isQuietHours', 'kdMuteMap', 'accounts', 'recapStats'
         ));
     }
 
