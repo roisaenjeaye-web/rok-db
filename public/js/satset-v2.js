@@ -26,6 +26,10 @@
         initKdFilters();
         initSatsetButtons();
         initWhatsAppReminders();
+        initAudioAlarmEngine();
+        init1ClickCopyEngine();
+        initActiveSessionLock();
+        initPwaInstallation();
     });
 
     // Inisialisasi Tampilan Mobile Responsif (HP-Friendly)
@@ -116,6 +120,14 @@
 
             document.body.appendChild(bottomNav);
         }
+    }
+
+    // Helper Escape HTML
+    function escapeHtml(str) {
+        if (!str) return '';
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
     }
 
     // Helper Toast Notification (Non-intrusive)
@@ -453,12 +465,15 @@
                         }
                     }
 
-                    // Alert toast jika timer baru saja selesai di browser yang aktif
+                    // Alert toast & audio alarm jika timer baru saja selesai di browser yang aktif
                     if (el.dataset.wasCountdown === 'true' && !el.dataset.hasAlerted) {
                         el.dataset.hasAlerted = 'true';
                         const kd = cardWrapper ? cardWrapper.getAttribute('data-kd') : '';
                         if (kd) {
                             showSatsetToast(`🔔 <b>KD #${kd} SUDAH SIAP PANEN!</b> <button type="button" class="btn btn-xs btn-success rounded-pill ms-2 text-white fw-bold px-2" onclick="window.Satset.sendSingleKdWA('${kd}')"><i class="bi bi-whatsapp"></i> WA</button>`, 'success');
+                            if (window.triggerKdReadyAlarm) {
+                                window.triggerKdReadyAlarm(kd);
+                            }
                             if (window.SatsetTriggerHeartbeat) {
                                 window.SatsetTriggerHeartbeat();
                             }
@@ -1099,10 +1114,12 @@
                 }
             }
 
-            async function checkDeviceStatusDirect(tokenVal) {
+            async function checkDeviceStatusDirect(tokenVal, showToastOnResult = false) {
                 if (!badgeStatus) return;
+                const healthBox = document.getElementById('botDeviceHealthBox');
                 badgeStatus.className = 'badge bg-warning text-dark';
                 badgeStatus.textContent = 'Mengecek...';
+                if (healthBox) healthBox.classList.add('d-none');
 
                 try {
                     const res = await fetch('/bot/test-connection', {
@@ -1115,12 +1132,45 @@
                         body: JSON.stringify({ fonnte_token: tokenVal })
                     });
                     const data = await res.json();
+                    const quotaStr = (typeof data.quota !== 'undefined' && data.quota !== null) ? data.quota : '-';
+                    const pkgStr = data.package || '-';
+                    const msgCount = (typeof data.messages !== 'undefined') ? data.messages : '-';
+                    const expStr = data.expired || '-';
+
                     if (data.success) {
                         badgeStatus.className = 'badge bg-success';
-                        badgeStatus.innerHTML = `<i class="bi bi-check-circle-fill"></i> Terhubung (${data.name || data.device || 'WA'})`;
+                        badgeStatus.innerHTML = `<i class="bi bi-check-circle-fill"></i> Aktif (${data.name || data.device || 'WA'}) • Kuota: ${quotaStr}`;
+                        if (healthBox) {
+                            healthBox.className = 'alert alert-success py-2 px-2 mt-2 mb-0';
+                            healthBox.innerHTML = `✅ <b>WA Terhubung (${data.device || '-'})</b> | Paket: <b>${pkgStr}</b> | Sisa Kuota: <b>${quotaStr}</b> | Terpakai: ${msgCount} | Exp: ${expStr}`;
+                        }
+                        if (showToastOnResult) showSatsetToast(`✅ Perangkat WA terhubung aktif (Sisa kuota: ${quotaStr})`, 'success');
+                    } else if (data.api_valid) {
+                        const isDisconn = data.connected === false;
+                        const isQuotaZero = data.quota_empty === true;
+                        badgeStatus.className = isDisconn ? 'badge bg-danger' : 'badge bg-warning text-dark';
+
+                        if (isDisconn && isQuotaZero) {
+                            badgeStatus.innerHTML = `<i class="bi bi-x-octagon-fill"></i> Disconnect & Kuota Habis (0)`;
+                        } else if (isDisconn) {
+                            badgeStatus.innerHTML = `<i class="bi bi-wifi-off"></i> Terputus (Disconnect)`;
+                        } else {
+                            badgeStatus.innerHTML = `<i class="bi bi-exclamation-triangle-fill"></i> Kuota Habis (0)`;
+                        }
+
+                        if (healthBox) {
+                            healthBox.className = 'alert alert-danger py-2 px-2 mt-2 mb-0';
+                            healthBox.innerHTML = `⚠️ <b>Bot Tidak Bisa Kirim Pesan!</b><br>${data.message || 'Periksa koneksi WA atau kuota di Fonnte.'}<br><span class="text-muted">Device: ${data.device || '-'} | Status: <b>${data.status || '-'}</b> | Paket: <b>${pkgStr}</b> | Sisa Kuota: <b>${quotaStr}</b> | Terpakai: ${msgCount} | Exp: ${expStr}</span>`;
+                        }
+                        if (showToastOnResult) showSatsetToast(`⚠️ ${data.message || 'Bot bermasalah!'}`, 'danger');
                     } else {
                         badgeStatus.className = 'badge bg-danger';
-                        badgeStatus.textContent = 'Belum Terhubung';
+                        badgeStatus.textContent = 'Token Salah / Belum Terhubung';
+                        if (healthBox) {
+                            healthBox.className = 'alert alert-danger py-2 px-2 mt-2 mb-0';
+                            healthBox.textContent = `❌ ${data.message || 'Token Fonnte tidak valid atau perangkat belum terhubung.'}`;
+                        }
+                        if (showToastOnResult) showSatsetToast(`❌ ${data.message || 'Token tidak valid'}`, 'danger');
                     }
                 } catch (e) {
                     badgeStatus.className = 'badge bg-secondary';
@@ -1203,7 +1253,7 @@
                         showSatsetToast('Silakan isi Token Fonnte terlebih dahulu!', 'danger');
                         return;
                     }
-                    checkDeviceStatusDirect(tokenVal);
+                    checkDeviceStatusDirect(tokenVal, true);
                 });
             }
 
@@ -1341,7 +1391,7 @@
                     }
                 });
                 const data = await res.json();
-                if (data.success && data.notified_count > 0) {
+                if (data.notified_count > 0) {
                     if (data.bundled) {
                         showSatsetToast(`🤖 <b>[Bot WA Fonnte]</b> Chat pengingat gabungan (${data.notified_count} KD) berhasil dikirim ke grup WhatsApp!`, 'success');
                     } else {
@@ -1355,6 +1405,12 @@
                             }
                         });
                     }
+                } else if (!data.success && data.errors && data.errors.length > 0 && !window._satsetBotErrShown) {
+                    window._satsetBotErrShown = true;
+                    const errDetail = (data.device_health && data.device_health.message)
+                        ? data.device_health.message
+                        : (data.errors[0].error || 'Gagal mengirim pesan WA via Fonnte.');
+                    showSatsetToast(`⚠️ <b>[Bot WA Mati]</b> ${errDetail}`, 'danger');
                 }
             } catch (e) {
                 // Background check, abaikan jika offline
@@ -1457,9 +1513,399 @@
         window.SatsetTriggerHeartbeat = runAutoNotifyHeartbeat;
     }
 
+    // ==========================================
+    // 7. Web Audio Alarm Engine (Beep + Speech)
+    // ==========================================
+    let webAudioCtx = null;
+
+    function getWebAudioContext() {
+        if (!webAudioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioContextClass) {
+                webAudioCtx = new AudioContextClass();
+            }
+        }
+        if (webAudioCtx && webAudioCtx.state === 'suspended') {
+            webAudioCtx.resume();
+        }
+        return webAudioCtx;
+    }
+
+    function playChimeBeep() {
+        try {
+            const ctx = getWebAudioContext();
+            if (!ctx) return;
+
+            // 3-tone bright chime: C5 (523.25Hz), E5 (659.25Hz), G5 (783.99Hz)
+            const tones = [523.25, 659.25, 783.99];
+            tones.forEach((freq, idx) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                const startTime = ctx.currentTime + idx * 0.16;
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, startTime);
+
+                gain.gain.setValueAtTime(0, startTime);
+                gain.gain.linearRampToValueAtTime(0.35, startTime + 0.03);
+                gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.38);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                osc.start(startTime);
+                osc.stop(startTime + 0.42);
+            });
+        } catch (e) {
+            console.warn('[AudioAlarm] Error playing chime:', e);
+        }
+    }
+
+    function speakAlert(text) {
+        if ('speechSynthesis' in window) {
+            try {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'id-ID';
+                utterance.rate = 1.05;
+                utterance.pitch = 1.1;
+                utterance.volume = 1.0;
+                window.speechSynthesis.speak(utterance);
+            } catch (e) {
+                console.warn('[AudioAlarm] Error speaking text:', e);
+            }
+        }
+    }
+
+    function triggerKdReadyAlarm(kd) {
+        const isEnabled = localStorage.getItem('rok_web_alarm_enabled') !== '0'; // default true
+        if (!isEnabled) return;
+
+        playChimeBeep();
+        setTimeout(() => {
+            speakAlert(`Kingdom ${kd} sudah siap dipanen!`);
+        }, 550);
+    }
+    window.triggerKdReadyAlarm = triggerKdReadyAlarm;
+
+    function initAudioAlarmEngine() {
+        const toggleBtn = document.getElementById('btnToggleAudioAlarm');
+        const testBtn = document.getElementById('btnTestAudioAlarm');
+        const iconEl = document.getElementById('iconAudioAlarm');
+        const labelEl = document.getElementById('labelAudioAlarm');
+
+        if (!toggleBtn) return;
+
+        function updateAlarmUI() {
+            const isEnabled = localStorage.getItem('rok_web_alarm_enabled') !== '0';
+            if (iconEl) {
+                iconEl.className = isEnabled ? 'bi bi-volume-up-fill' : 'bi bi-volume-mute-fill text-secondary';
+            }
+            if (labelEl) {
+                labelEl.textContent = isEnabled ? 'Alarm: ON' : 'Alarm: OFF';
+            }
+            toggleBtn.className = isEnabled
+                ? 'btn btn-sm btn-outline-warning rounded-pill px-2 py-1 fw-bold shadow-xs d-flex align-items-center gap-1'
+                : 'btn btn-sm btn-outline-secondary rounded-pill px-2 py-1 fw-bold shadow-xs d-flex align-items-center gap-1';
+        }
+
+        updateAlarmUI();
+
+        toggleBtn.addEventListener('click', function () {
+            getWebAudioContext(); // user gesture unlocks audio
+            const currentlyEnabled = localStorage.getItem('rok_web_alarm_enabled') !== '0';
+            const newState = currentlyEnabled ? '0' : '1';
+            localStorage.setItem('rok_web_alarm_enabled', newState);
+            updateAlarmUI();
+            showSatsetToast(newState === '1' ? '🔊 Alarm Suara Browser diaktifkan!' : '🔇 Alarm Suara Browser dimatikan', 'success');
+        });
+
+        if (testBtn) {
+            testBtn.addEventListener('click', function () {
+                getWebAudioContext();
+                playChimeBeep();
+                setTimeout(() => {
+                    speakAlert('Tes bunyi alarm. Kingdom sembilan puluh siap panen!');
+                }, 550);
+                showSatsetToast('🎵 Menjalankan tes alarm suara browser...', 'success');
+            });
+        }
+    }
+
+    // ==========================================
+    // 8. 1-Click Copy Credentials Engine (Gmail & Password)
+    // ==========================================
+    function copyTextToClipboard(text, anchorEl, onSuccess, onError) {
+        const container = (anchorEl && anchorEl.closest('.modal')) || document.body;
+
+        function fallbackCopy() {
+            const el = document.createElement('textarea');
+            el.value = text;
+            el.setAttribute('readonly', '');
+            el.style.cssText = 'position:fixed;top:0;left:-9999px;opacity:0;';
+            container.appendChild(el);
+            el.focus();
+            el.select();
+            el.setSelectionRange(0, text.length);
+            let copied = false;
+            try {
+                copied = document.execCommand('copy');
+            } catch (err) {
+                copied = false;
+            }
+            container.removeChild(el);
+            if (copied) {
+                if (onSuccess) onSuccess();
+            } else {
+                if (onError) onError();
+            }
+        }
+
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(() => {
+                if (onSuccess) onSuccess();
+            }).catch(fallbackCopy);
+        } else {
+            fallbackCopy();
+        }
+    }
+
+    function applyButtonCopiedState(btn, compactMode = false) {
+        if (!btn.dataset.origHtml) {
+            btn.dataset.origHtml = btn.innerHTML;
+        }
+        btn.innerHTML = compactMode
+            ? '<i class="bi bi-check2 text-success"></i>'
+            : '<i class="bi bi-check2 text-success"></i> Disalin!';
+        clearTimeout(btn._copyResetTimer);
+        btn._copyResetTimer = setTimeout(() => {
+            if (btn.dataset.origHtml) {
+                btn.innerHTML = btn.dataset.origHtml;
+            }
+        }, 1600);
+    }
+
+    function init1ClickCopyEngine() {
+        document.addEventListener('click', function (e) {
+            const btn = e.target.closest('.btn-copy-cred, [data-copy], [data-copy-target]');
+            if (!btn) return;
+
+            let textToCopy = btn.getAttribute('data-copy');
+            const targetSelector = btn.getAttribute('data-copy-target');
+            if ((textToCopy === null || textToCopy === '') && targetSelector) {
+                const targetEl = document.querySelector(targetSelector);
+                if (targetEl) {
+                    textToCopy = ('value' in targetEl) ? targetEl.value : targetEl.textContent;
+                }
+            }
+            if (!textToCopy) {
+                showSatsetToast('Data masih kosong, tidak ada yang disalin.', 'danger');
+                return;
+            }
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            const label = btn.getAttribute('data-copy-label');
+            const isMultiLine = textToCopy.includes('\n') || textToCopy.includes('\t');
+            const compactMode = btn.hasAttribute('data-copy-compact');
+
+            copyTextToClipboard(
+                textToCopy,
+                btn,
+                () => {
+                    applyButtonCopiedState(btn, compactMode);
+                    if (label) {
+                        showSatsetToast(`📋 <b>${escapeHtml(label)}</b> berhasil disalin!`, 'success');
+                    } else if (isMultiLine) {
+                        const parts = textToCopy.split(/\r?\n|\t/).filter(Boolean);
+                        showSatsetToast(`📋 Berhasil menyalin <b>${parts.length > 1 ? 'Email & Password' : parts.length + ' baris'}</b> ke clipboard!`, 'success');
+                    } else {
+                        showSatsetToast(`📋 Disalin ke clipboard: <b>${escapeHtml(textToCopy)}</b>`, 'success');
+                    }
+                },
+                () => {
+                    showSatsetToast('Gagal menyalin otomatis. Silakan salin manual.', 'danger');
+                }
+            );
+        });
+
+        // Live search akun Gmail / Password / KD / IGN di modal & daftar akun
+        document.addEventListener('input', function (e) {
+            const input = e.target.closest('.input-search-creds');
+            if (!input) return;
+
+            const containerSelector = input.getAttribute('data-target-list');
+            const scopeEl = containerSelector ? document.querySelector(containerSelector) : input.closest('.cred-search-scope');
+            if (!scopeEl) return;
+
+            const q = (input.value || '').trim().toLowerCase();
+            const items = scopeEl.querySelectorAll('.cred-account-item');
+            let visible = 0;
+
+            items.forEach(item => {
+                const hay = (item.getAttribute('data-search') || item.textContent || '').toLowerCase();
+                const match = !q || hay.includes(q);
+                item.classList.toggle('d-none', !match);
+                if (match) visible++;
+            });
+
+            const emptyEl = scopeEl.querySelector('.cred-empty-state');
+            if (emptyEl) {
+                emptyEl.classList.toggle('d-none', visible > 0);
+            }
+            const countBadge = scopeEl.querySelector('.cred-visible-count');
+            if (countBadge) {
+                countBadge.textContent = `${visible} Akun`;
+            }
+        });
+
+        // Salin semua akun Gmail & Password yang sedang tampil
+        document.addEventListener('click', function (e) {
+            const btn = e.target.closest('.btn-copy-all-creds');
+            if (!btn) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            const containerSelector = btn.getAttribute('data-target-list');
+            const format = btn.getAttribute('data-format') || 'pipe';
+            const scopeEl = containerSelector ? document.querySelector(containerSelector) : btn.closest('.cred-search-scope');
+            if (!scopeEl) return;
+
+            const lines = [];
+            scopeEl.querySelectorAll('.cred-account-item:not(.d-none)').forEach(item => {
+                const email = item.getAttribute('data-email') || '';
+                const pass = item.getAttribute('data-password') || '';
+                if (!email) return;
+                if (format === 'tab') {
+                    lines.push(pass ? `${email}\t${pass}` : email);
+                } else {
+                    lines.push(pass ? `${email} | ${pass}` : email);
+                }
+            });
+
+            if (lines.length === 0) {
+                showSatsetToast('Tidak ada akun yang tampil untuk disalin.', 'danger');
+                return;
+            }
+
+            copyTextToClipboard(
+                lines.join('\n'),
+                btn,
+                () => {
+                    applyButtonCopiedState(btn, false);
+                    showSatsetToast(`📋 Berhasil menyalin <b>${lines.length} akun</b> (Gmail & Password)!`, 'success');
+                },
+                () => {
+                    showSatsetToast('Gagal menyalin daftar akun.', 'danger');
+                }
+            );
+        });
+    }
+
+    // ==========================================
+    // 9. Active Session Lock (Anti-Tabrakan)
+    // ==========================================
+    function initActiveSessionLock() {
+        document.addEventListener('click', async function (e) {
+            const btn = e.target.closest('.btn-toggle-lock');
+            if (!btn) return;
+
+            const kd = btn.getAttribute('data-kd');
+            if (!kd) return;
+
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+            btn.disabled = true;
+            const origHtml = btn.innerHTML;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+            try {
+                const res = await fetch(`/jadwal/kd/${kd}/toggle-lock`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json',
+                    },
+                    body: JSON.stringify({})
+                });
+
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    showSatsetToast(data.message, 'success');
+                    sessionStorage.setItem('satset_scroll_pos', window.scrollY);
+                    setTimeout(() => window.location.reload(), 300);
+                } else if (res.status === 409) {
+                    showSatsetToast(data.message || '⚠️ KD sedang dikerjakan operator lain!', 'danger');
+                    btn.disabled = false;
+                    btn.innerHTML = origHtml;
+                } else {
+                    showSatsetToast(data.message || 'Gagal mengubah status kunci', 'danger');
+                    btn.disabled = false;
+                    btn.innerHTML = origHtml;
+                }
+            } catch (err) {
+                showSatsetToast('Gagal terhubung ke server', 'danger');
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        });
+    }
+
+    // ==========================================
+    // 10. PWA Service Worker & Install Prompt
+    // ==========================================
+    function initPwaInstallation() {
+        // 1. Register Service Worker
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').then((reg) => {
+                    // Service worker successfully registered
+                }).catch((err) => {
+                    console.warn('[PWA] Service worker registration failed:', err);
+                });
+            });
+        }
+
+        // 2. Handle beforeinstallprompt for Add to Home Screen button
+        let deferredPrompt = null;
+        const installBtn = document.getElementById('btnInstallPwa');
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            if (installBtn) {
+                installBtn.classList.remove('d-none');
+            }
+        });
+
+        if (installBtn) {
+            installBtn.addEventListener('click', async () => {
+                if (!deferredPrompt) {
+                    showSatsetToast('💡 Untuk install di HP/Browser: Klik menu titik tiga browser lalu pilih "Tambahkan ke Layar Utama" / "Install App".', 'info');
+                    return;
+                }
+                deferredPrompt.prompt();
+                const choice = await deferredPrompt.userChoice;
+                if (choice.outcome === 'accepted') {
+                    showSatsetToast('🎉 Aplikasi RoK Joki berhasil dipasang ke Layar Utama!', 'success');
+                    installBtn.classList.add('d-none');
+                }
+                deferredPrompt = null;
+            });
+        }
+
+        window.addEventListener('appinstalled', () => {
+            if (installBtn) installBtn.classList.add('d-none');
+            showSatsetToast('🎉 Aplikasi RoK Joki siap digunakan dari Layar Utama!', 'success');
+        });
+    }
+
     // Ekspor helper global jika dipanggil manual
     window.Satset = {
         toast: showSatsetToast,
+        copyText: copyTextToClipboard,
         copyWA: window.copyWhatsAppFormat,
         sendWA: sendDirectWhatsApp,
         sendSingleKdWA: function (kd) {

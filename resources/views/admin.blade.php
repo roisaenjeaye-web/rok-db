@@ -442,7 +442,15 @@
                         <tr id="char-row-{{ $char->id }}" class="char-item" data-ign="{{ strtolower($char->ign) }}" data-kd="{{ $char->kd_number }}">
                             <td class="ps-3">
                                 <div class="fw-bold text-dark">{{ $char->ign }}</div>
-                                <div class="text-muted small" style="font-size: 11px;">{{ $char->gameAccount->email ?? '-' }}</div>
+                                <div class="text-muted small" style="font-size: 11px;">
+                                    {{ $char->gameAccount->email ?? '-' }}
+                                    @if($char->gameAccount)
+                                        <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none btn-copy-cred ms-1" data-copy="{{ $char->gameAccount->email }}" data-copy-label="Email ({{ $char->gameAccount->email }})" data-copy-compact title="Salin Email"><i class="bi bi-clipboard text-primary"></i></button>
+                                        @if($char->gameAccount->password)
+                                            <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none btn-copy-cred ms-1 text-warning" data-copy="{{ $char->gameAccount->password }}" data-copy-label="Password ({{ $char->gameAccount->email }})" data-copy-compact title="Salin Sandi"><i class="bi bi-key-fill"></i></button>
+                                        @endif
+                                    @endif
+                                </div>
                             </td>
                             <td>
                                 <span class="badge bg-primary-subtle text-primary border border-primary-subtle">KD #{{ $char->kd_number }}</span>
@@ -483,7 +491,15 @@
                     <div class="d-flex justify-content-between align-items-start mb-2">
                         <div>
                             <div class="fw-bold text-dark" style="font-size: 14px;">{{ $char->ign }}</div>
-                            <div class="text-muted" style="font-size: 11px;">{{ $char->gameAccount->email ?? '-' }}</div>
+                            <div class="text-muted" style="font-size: 11px;">
+                                {{ $char->gameAccount->email ?? '-' }}
+                                @if($char->gameAccount)
+                                    <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none btn-copy-cred ms-1" data-copy="{{ $char->gameAccount->email }}" data-copy-label="Email ({{ $char->gameAccount->email }})" data-copy-compact title="Salin Email"><i class="bi bi-clipboard text-primary"></i></button>
+                                    @if($char->gameAccount->password)
+                                        <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none btn-copy-cred ms-1 text-warning" data-copy="{{ $char->gameAccount->password }}" data-copy-label="Password ({{ $char->gameAccount->email }})" data-copy-compact title="Salin Sandi"><i class="bi bi-key-fill"></i></button>
+                                    @endif
+                                @endif
+                            </div>
                         </div>
                         <div class="text-end">
                             <span class="badge bg-primary-subtle text-primary border border-primary-subtle me-1" style="font-size: 10px;">KD #{{ $char->kd_number }}</span>

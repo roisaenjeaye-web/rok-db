@@ -134,6 +134,9 @@
                 <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-2 py-1 fw-bold shadow-xs d-flex align-items-center gap-1" id="btnShareAllWA" style="font-size: 12px;" title="Buka Chat WhatsApp Rekap">
                     <i class="bi bi-whatsapp fs-6"></i> <span>Manual WA</span>
                 </button>
+                <button type="button" class="btn btn-sm btn-dark rounded-pill px-2 py-1 fw-bold shadow-xs d-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#modalAllCreds" style="font-size: 11px;" title="Brankas Akun: Cari & 1-Click Copy Gmail + Password">
+                    <i class="bi bi-key-fill text-warning"></i> <span>Copy Akun</span>
+                </button>
                 <!-- Alarm Suara Web (Beep & TTS) -->
                 <button type="button" class="btn btn-sm btn-outline-warning rounded-pill px-2 py-1 fw-bold shadow-xs d-flex align-items-center gap-1" id="btnToggleAudioAlarm" title="Alarm Suara Web: Bunyi Beep & Bicara saat KD Siap Panen" style="font-size: 11px;">
                     <i class="bi bi-volume-up-fill" id="iconAudioAlarm"></i> <span id="labelAudioAlarm">Alarm: ON</span>
@@ -491,13 +494,16 @@
                                                 <div class="text-muted" style="font-size: 11px;">
                                                     @if($char->gameAccount)
                                                         <span class="text-dark">{{ $char->gameAccount->email }}</span>
-                                                        <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none btn-copy-cred" data-copy="{{ $char->gameAccount->email }}" title="Salin Email">
+                                                        <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none btn-copy-cred ms-1" data-copy="{{ $char->gameAccount->email }}" data-copy-label="Email ({{ $char->gameAccount->email }})" data-copy-compact title="Salin Email">
                                                             <i class="bi bi-clipboard text-primary"></i>
                                                         </button>
                                                         @if($char->gameAccount->password)
                                                             <span class="ms-1 text-secondary">|</span>
-                                                            <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none btn-copy-cred ms-1 text-warning fw-bold" data-copy="{{ $char->gameAccount->password }}" title="Salin Sandi">
+                                                            <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none btn-copy-cred ms-1 text-warning fw-bold" data-copy="{{ $char->gameAccount->password }}" data-copy-label="Password ({{ $char->gameAccount->email }})" title="Salin Sandi">
                                                                 <i class="bi bi-key-fill"></i> Sandi
+                                                            </button>
+                                                            <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none btn-copy-cred ms-1 text-dark" data-copy="{{ $char->gameAccount->email }}&#10;{{ $char->gameAccount->password }}" data-copy-label="Email & Sandi ({{ $char->gameAccount->email }})" data-copy-compact title="Salin Email & Sandi sekaligus">
+                                                                <i class="bi bi-files"></i>
                                                             </button>
                                                         @endif
                                                     @else
@@ -754,72 +760,7 @@
             </div>
 
             <!-- Modal Data Akun & Copy Credentials KD #{{ $kd }} (1-Click Copy) -->
-            <div class="modal fade" id="modalCredsKD{{ $kd }}" tabindex="-1" aria-hidden="true">
-                <div class="modal-dialog modal-dialog-centered">
-                    <div class="modal-content border-0 shadow">
-                        <div class="modal-header bg-dark text-white py-2">
-                            <h6 class="modal-title fw-bold" style="font-size: 14px;">
-                                <i class="bi bi-key-fill text-warning me-2"></i> Data Akun & Sandi KD #{{ $kd }}
-                            </h6>
-                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                        </div>
-                        <div class="modal-body p-3">
-                            <p class="text-muted small mb-3" style="font-size: 12px;">
-                                <i class="bi bi-lightning-charge-fill text-warning"></i> Klik tombol <b>Salin</b> untuk copy email / password langsung ke clipboard tanpa repot ketik di game!
-                            </p>
-                            @php
-                                $accGroups = $chars->groupBy('game_account_id');
-                            @endphp
-                            <div class="d-flex flex-column gap-3">
-                                @forelse($accGroups as $accId => $cList)
-                                    @php $acc = $cList->first()->gameAccount; @endphp
-                                    <div class="card border p-3 bg-light rounded-3 shadow-xs">
-                                        <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-1">
-                                            <span class="fw-bold text-dark text-truncate" style="font-size: 13px;">
-                                                <i class="bi bi-envelope-at-fill text-primary me-1"></i> {{ $acc ? $acc->email : 'Tanpa Email' }}
-                                            </span>
-                                            @if($acc)
-                                                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 btn-copy-cred" data-copy="{{ $acc->email }}" title="Salin Email">
-                                                    <i class="bi bi-clipboard me-1"></i> Salin Email
-                                                </button>
-                                            @endif
-                                        </div>
-
-                                        @if($acc && $acc->password)
-                                            <div class="d-flex justify-content-between align-items-center mb-2 bg-white p-2 rounded border flex-wrap gap-1">
-                                                <div class="text-truncate" style="font-size: 12px;">
-                                                    <span class="text-muted"><i class="bi bi-key-fill text-warning me-1"></i> Sandi:</span>
-                                                    <code class="text-dark fw-bold">{{ $acc->password }}</code>
-                                                </div>
-                                                <div class="d-flex gap-1">
-                                                    <button type="button" class="btn btn-xs btn-outline-warning text-dark py-0 px-2 btn-copy-cred" data-copy="{{ $acc->password }}" title="Salin Password">
-                                                        <i class="bi bi-clipboard-check me-1"></i> Salin Sandi
-                                                    </button>
-                                                    <button type="button" class="btn btn-xs btn-dark py-0 px-2 btn-copy-cred" data-copy="{{ $acc->email }}	{{ $acc->password }}" title="Salin Email + Sandi sekaligus">
-                                                        <i class="bi bi-files me-1"></i> Salin Dua-duanya
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        @endif
-
-                                        <div class="small text-muted mt-1" style="font-size: 11px;">
-                                            <i class="bi bi-person-badge me-1"></i> Karakter: 
-                                            @foreach($cList as $ch)
-                                                <span class="badge bg-white text-dark border me-1">{{ $ch->ign }}</span>
-                                            @endforeach
-                                        </div>
-                                    </div>
-                                @empty
-                                    <div class="text-center text-muted small py-3">Tidak ada akun terhubung di KD ini</div>
-                                @endforelse
-                            </div>
-                        </div>
-                        <div class="modal-footer bg-light p-2">
-                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            @include('partials.modal-kd-creds', ['kd' => $kd, 'chars' => $chars])
         @empty
             <div class="col-12">
                 <div class="card shadow-sm">
@@ -1053,6 +994,8 @@
         </div>
     </div>
 </div>
+
+@include('partials.modal-all-creds', ['accounts' => $accounts ?? collect()])
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script src="/js/satset.js?v={{ time() }}"></script>

@@ -78,6 +78,9 @@
                     <i class="bi bi-shield-lock-fill me-1"></i>Admin
                 </span>
             @endif
+            <button type="button" class="btn btn-dark btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalAllCreds" title="Cari & 1-Click Copy Gmail + Password">
+                <i class="bi bi-key-fill text-warning me-1"></i> Copy Akun
+            </button>
             <a href="/jadwal" class="btn btn-outline-primary btn-sm">
                 <i class="bi bi-alarm me-1"></i> Ke Jadwal Farm
             </a>
@@ -169,44 +172,88 @@
                 </div>
             </div>
 
-            <div class="card shadow-sm mb-4">
+            <div class="card shadow-sm mb-4 cred-search-scope" id="listKelolaAkun">
                 <div class="card-header bg-white d-flex justify-content-between align-items-center py-2 px-3">
-                    <span class="text-dark fw-bold small"><i class="bi bi-person-lines-fill text-primary me-1"></i> 3. Kelola Akun Gmail ({{ $accounts->count() }})</span>
-                    <button class="btn btn-xs btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#collapseAllAccounts">
-                        <i class="bi bi-chevron-down"></i>
-                    </button>
+                    <span class="text-dark fw-bold small"><i class="bi bi-person-lines-fill text-primary me-1"></i> 3. Kelola Akun Gmail (<span class="cred-visible-count">{{ $accounts->count() }} Akun</span>)</span>
+                    <div class="d-flex align-items-center gap-1">
+                        @if($accounts->count() > 0)
+                            <button type="button" class="btn btn-xs btn-dark btn-copy-all-creds" data-target-list="#listKelolaAkun" data-format="pipe" title="Salin semua Gmail & Password">
+                                <i class="bi bi-files"></i> Salin Semua
+                            </button>
+                        @endif
+                        <button class="btn btn-xs btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#collapseAllAccounts">
+                            <i class="bi bi-chevron-down"></i>
+                        </button>
+                    </div>
                 </div>
                 <div class="collapse show" id="collapseAllAccounts">
+                    <div class="px-2 pt-2">
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+                            <input type="search" class="form-control border-start-0 input-search-creds" data-target-list="#listKelolaAkun" placeholder="Cari Gmail, KD, atau catatan...">
+                        </div>
+                    </div>
                     <div class="card-body p-2" style="max-height: 380px; overflow-y: auto;">
                         @forelse($accounts as $acc)
-                            <div class="p-2 border rounded bg-white mb-2 shadow-xs d-flex justify-content-between align-items-center">
-                                <div class="text-truncate me-2" style="max-width: 68%;">
-                                    <div class="fw-bold small text-truncate text-dark">{{ $acc->email }}</div>
-                                    <div class="text-muted" style="font-size: 11px;">
-                                        @if($acc->password)
-                                            <i class="bi bi-key text-warning"></i> {{ $acc->password }} |
-                                        @endif
-                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 9px;">{{ $acc->characters->count() }} Char</span>
-                                        @if($acc->notes)
-                                            <span class="badge bg-light text-secondary border fw-normal ms-1" style="font-size: 9px;">{{ $acc->notes }}</span>
-                                        @endif
+                            @php
+                                $accSearch = strtolower($acc->email . ' ' . ($acc->notes ?? '') . ' ' . $acc->characters->pluck('kd_number')->unique()->map(fn($k) => 'kd ' . $k . ' #' . $k)->implode(' ') . ' ' . $acc->characters->pluck('ign')->implode(' '));
+                            @endphp
+                            <div class="p-2 border rounded bg-white mb-2 shadow-xs cred-account-item"
+                                 data-search="{{ $accSearch }}"
+                                 data-email="{{ $acc->email }}"
+                                 data-password="{{ $acc->password ?? '' }}">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="text-truncate" style="max-width: 72%;">
+                                        <div class="fw-bold small text-truncate text-dark">{{ $acc->email }}</div>
+                                        <div class="text-muted" style="font-size: 11px;">
+                                            @if($acc->password)
+                                                <i class="bi bi-key text-warning"></i> <span class="user-select-all">{{ $acc->password }}</span> |
+                                            @endif
+                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 9px;">{{ $acc->characters->count() }} Char</span>
+                                            @if($acc->notes)
+                                                <span class="badge bg-light text-secondary border fw-normal ms-1" style="font-size: 9px;">{{ $acc->notes }}</span>
+                                            @endif
+                                        </div>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                        <button type="button" class="btn btn-xs btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEditAcc{{ $acc->id }}" title="Edit Akun & Kelola Karakter">
+                                            <i class="bi bi-pencil-square"></i>
+                                        </button>
+                                        <form action="/akun/{{ $acc->id }}/hapus" method="POST" class="m-0 d-inline" onsubmit="return confirm('Yakin ingin menghapus akun {{ $acc->email }} beserta SEMUA karakternya? Data tidak bisa dikembalikan!');">
+                                            @csrf
+                                            <button type="submit" class="btn btn-xs btn-outline-danger" title="Hapus Akun">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
                                     </div>
                                 </div>
-                                <div class="d-flex align-items-center gap-1">
-                                    <button type="button" class="btn btn-xs btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEditAcc{{ $acc->id }}" title="Edit Akun & Kelola Karakter">
-                                        <i class="bi bi-pencil-square me-1"></i> Edit & Char
+                                <div class="d-flex align-items-center gap-1 mt-2 pt-1 border-top">
+                                    <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2 btn-copy-cred"
+                                            data-copy="{{ $acc->email }}"
+                                            data-copy-label="Email ({{ $acc->email }})"
+                                            title="Salin Email">
+                                        <i class="bi bi-clipboard me-1"></i>Email
                                     </button>
-                                    <form action="/akun/{{ $acc->id }}/hapus" method="POST" class="m-0 d-inline" onsubmit="return confirm('Yakin ingin menghapus akun {{ $acc->email }} beserta SEMUA karakternya? Data tidak bisa dikembalikan!');">
-                                        @csrf
-                                        <button type="submit" class="btn btn-xs btn-outline-danger" title="Hapus Akun">
-                                            <i class="bi bi-trash"></i>
+                                    @if($acc->password)
+                                        <button type="button" class="btn btn-xs btn-outline-warning text-dark py-0 px-2 btn-copy-cred"
+                                                data-copy="{{ $acc->password }}"
+                                                data-copy-label="Password ({{ $acc->email }})"
+                                                title="Salin Password">
+                                            <i class="bi bi-key me-1"></i>Sandi
                                         </button>
-                                    </form>
+                                        <button type="button" class="btn btn-xs btn-dark py-0 px-2 btn-copy-cred ms-auto"
+                                                data-copy="{{ $acc->email }}&#10;{{ $acc->password }}"
+                                                data-copy-label="Email & Sandi ({{ $acc->email }})"
+                                                title="Salin Email & Password sekaligus">
+                                            <i class="bi bi-files me-1"></i>Dua-duanya
+                                        </button>
+                                    @endif
                                 </div>
                             </div>
                         @empty
                             <div class="text-center py-3 text-muted small">Belum ada akun terdaftar</div>
                         @endforelse
+                        <div class="text-center py-3 text-muted small d-none cred-empty-state">Tidak ada akun yang cocok</div>
                     </div>
                 </div>
             </div>
@@ -310,6 +357,9 @@
                                         <button class="btn btn-sm btn-outline-secondary flex-grow-1 py-2" type="button" data-bs-toggle="collapse" data-bs-target="#collapseKD{{ $kd }}" aria-expanded="false">
                                             <i class="bi bi-list-ul me-1"></i> Rincian Char ({{ $totalChars }})
                                         </button>
+                                        <button type="button" class="btn btn-sm btn-outline-dark fw-bold px-2 py-2 d-flex align-items-center gap-1 shadow-xs" data-bs-toggle="modal" data-bs-target="#modalCredsKD{{ $kd }}" title="Data Akun & 1-Click Copy Gmail / Sandi">
+                                            <i class="bi bi-key-fill text-warning"></i> <span style="font-size: 11px;">Akun</span>
+                                        </button>
                                         <button type="button" class="btn btn-sm btn-success fw-bold btn-bot-notify-kd px-2 py-2 d-flex align-items-center gap-1 shadow-xs"
                                             data-kd="{{ $kd }}"
                                             title="Kirim Otomatis via Bot Fonnte (Tanpa Buka WhatsApp)">
@@ -347,7 +397,7 @@
                                                         <div class="text-truncate me-1" style="font-size: 11px;">
                                                             <b class="text-dark"><i class="bi bi-envelope-fill text-primary me-1"></i> {{ $acc->email ?? 'Akun' }}</b>
                                                             @if($acc)
-                                                                <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none btn-copy-cred ms-1" data-copy="{{ $acc->email }}" title="Salin Email">
+                                                                <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none btn-copy-cred ms-1" data-copy="{{ $acc->email }}" data-copy-label="Email ({{ $acc->email }})" data-copy-compact title="Salin Email">
                                                                     <i class="bi bi-clipboard text-primary"></i>
                                                                 </button>
                                                                 <button type="button" class="btn btn-link text-primary p-0 ms-1" style="font-size: 11px; text-decoration: none;" data-bs-toggle="modal" data-bs-target="#modalEditAcc{{ $acc->id }}" title="Edit Akun Gmail">
@@ -355,8 +405,11 @@
                                                                 </button>
                                                             @endif
                                                             @if($acc && $acc->password)
-                                                                <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none text-muted ms-1 small btn-copy-cred" data-copy="{{ $acc->password }}" title="Salin Sandi">
+                                                                <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none text-muted ms-1 small btn-copy-cred" data-copy="{{ $acc->password }}" data-copy-label="Password ({{ $acc->email }})" title="Salin Sandi">
                                                                     <i class="bi bi-key-fill text-warning"></i> {{ $acc->password }} <i class="bi bi-clipboard text-secondary" style="font-size: 9px;"></i>
+                                                                </button>
+                                                                <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none text-dark ms-1 btn-copy-cred" data-copy="{{ $acc->email }}&#10;{{ $acc->password }}" data-copy-label="Email & Sandi ({{ $acc->email }})" data-copy-compact title="Salin Email & Sandi sekaligus">
+                                                                    <i class="bi bi-files"></i>
                                                                 </button>
                                                             @endif
                                                             @if($acc && $acc->notes)
@@ -495,14 +548,24 @@
                         <div class="row g-2">
                             @foreach($unassignedAccounts as $uAcc)
                                 <div class="col-md-6">
-                                    <div class="p-2 border rounded bg-light d-flex justify-content-between align-items-center">
-                                        <div class="text-truncate me-2">
+                                    <div class="p-2 border rounded bg-light d-flex justify-content-between align-items-center gap-2">
+                                        <div class="text-truncate">
                                             <div class="fw-bold small text-truncate">{{ $uAcc->email }}</div>
-                                            <div class="text-muted" style="font-size: 11px;"><i class="bi bi-key"></i> {{ $uAcc->password ?? 'Kosong' }}</div>
+                                            <div class="text-muted" style="font-size: 11px;"><i class="bi bi-key text-warning"></i> {{ $uAcc->password ?: 'Kosong' }}</div>
                                         </div>
-                                        <div class="d-flex align-items-center gap-1">
-                                            <span class="badge bg-secondary-subtle text-secondary" style="font-size: 10px;">0 Char</span>
-                                            <button type="button" class="btn btn-xs btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEditAcc{{ $uAcc->id }}" title="Edit Akun">
+                                        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                            <button type="button" class="btn btn-xs btn-outline-primary btn-copy-cred" data-copy="{{ $uAcc->email }}" data-copy-label="Email ({{ $uAcc->email }})" data-copy-compact title="Salin Email">
+                                                <i class="bi bi-clipboard"></i>
+                                            </button>
+                                            @if($uAcc->password)
+                                                <button type="button" class="btn btn-xs btn-outline-warning text-dark btn-copy-cred" data-copy="{{ $uAcc->password }}" data-copy-label="Password ({{ $uAcc->email }})" data-copy-compact title="Salin Sandi">
+                                                    <i class="bi bi-key"></i>
+                                                </button>
+                                                <button type="button" class="btn btn-xs btn-dark btn-copy-cred" data-copy="{{ $uAcc->email }}&#10;{{ $uAcc->password }}" data-copy-label="Email & Sandi ({{ $uAcc->email }})" data-copy-compact title="Salin Email & Sandi">
+                                                    <i class="bi bi-files"></i>
+                                                </button>
+                                            @endif
+                                            <button type="button" class="btn btn-xs btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalEditAcc{{ $uAcc->id }}" title="Edit Akun">
                                                 <i class="bi bi-pencil"></i>
                                             </button>
                                             <form action="/akun/{{ $uAcc->id }}/hapus" method="POST" class="m-0 d-inline" onsubmit="return confirm('Yakin ingin menghapus akun {{ $uAcc->email }}?');">
@@ -540,19 +603,36 @@
                         @csrf
                         <div class="mb-2">
                             <label class="form-label small fw-bold text-muted">EMAIL AKUN GMAIL</label>
-                            <input type="email" name="email" value="{{ $acc->email }}" required class="form-control form-control-sm">
+                            <div class="input-group input-group-sm">
+                                <input type="email" id="editAccEmail{{ $acc->id }}" name="email" value="{{ $acc->email }}" required class="form-control">
+                                <button type="button" class="btn btn-outline-primary btn-copy-cred" data-copy-target="#editAccEmail{{ $acc->id }}" data-copy-label="Email ({{ $acc->email }})" data-copy-compact title="Salin Email">
+                                    <i class="bi bi-clipboard"></i>
+                                </button>
+                            </div>
                         </div>
                         <div class="row g-2 mb-2">
                             <div class="col-6">
                                 <label class="form-label small fw-bold text-muted">PASSWORD (OPSIONAL)</label>
-                                <input type="text" name="password" value="{{ $acc->password }}" class="form-control form-control-sm" placeholder="Password">
+                                <div class="input-group input-group-sm">
+                                    <input type="text" id="editAccPass{{ $acc->id }}" name="password" value="{{ $acc->password }}" class="form-control" placeholder="Password">
+                                    <button type="button" class="btn btn-outline-warning text-dark btn-copy-cred" data-copy-target="#editAccPass{{ $acc->id }}" data-copy-label="Password ({{ $acc->email }})" data-copy-compact title="Salin Password">
+                                        <i class="bi bi-key"></i>
+                                    </button>
+                                </div>
                             </div>
                             <div class="col-6">
                                 <label class="form-label small fw-bold text-muted">CATATAN</label>
                                 <input type="text" name="notes" value="{{ $acc->notes }}" class="form-control form-control-sm" placeholder="Catatan">
                             </div>
                         </div>
-                        <div class="d-flex justify-content-end mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            @if($acc->password)
+                                <button type="button" class="btn btn-sm btn-dark fw-bold btn-copy-cred" data-copy="{{ $acc->email }}&#10;{{ $acc->password }}" data-copy-label="Email & Sandi ({{ $acc->email }})">
+                                    <i class="bi bi-files me-1"></i> Salin Email & Sandi
+                                </button>
+                            @else
+                                <div></div>
+                            @endif
                             <button type="submit" class="btn btn-sm btn-primary fw-bold px-3">
                                 <i class="bi bi-save me-1"></i> Simpan Info Akun
                             </button>
@@ -718,8 +798,14 @@
     </div>
 @endforeach
 
+@foreach($groupedByKD as $kd => $kdChars)
+    @include('partials.modal-kd-creds', ['kd' => $kd, 'chars' => $kdChars])
+@endforeach
+
+@include('partials.modal-all-creds', ['accounts' => $accounts])
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script src="/js/satset-v2.js?v={{ time() }}"></script>
+<script src="/js/satset.js?v={{ time() }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const reopen = sessionStorage.getItem('satset_reopen_modal');

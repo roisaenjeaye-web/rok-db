@@ -1633,53 +1633,175 @@
     }
 
     // ==========================================
-    // 8. 1-Click Copy Credentials Engine
+    // 8. 1-Click Copy Credentials Engine (Gmail & Password)
     // ==========================================
+    function copyTextToClipboard(text, anchorEl, onSuccess, onError) {
+        const container = (anchorEl && anchorEl.closest('.modal')) || document.body;
+
+        function fallbackCopy() {
+            const el = document.createElement('textarea');
+            el.value = text;
+            el.setAttribute('readonly', '');
+            el.style.cssText = 'position:fixed;top:0;left:-9999px;opacity:0;';
+            container.appendChild(el);
+            el.focus();
+            el.select();
+            el.setSelectionRange(0, text.length);
+            let copied = false;
+            try {
+                copied = document.execCommand('copy');
+            } catch (err) {
+                copied = false;
+            }
+            container.removeChild(el);
+            if (copied) {
+                if (onSuccess) onSuccess();
+            } else {
+                if (onError) onError();
+            }
+        }
+
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(() => {
+                if (onSuccess) onSuccess();
+            }).catch(fallbackCopy);
+        } else {
+            fallbackCopy();
+        }
+    }
+
+    function applyButtonCopiedState(btn, compactMode = false) {
+        if (!btn.dataset.origHtml) {
+            btn.dataset.origHtml = btn.innerHTML;
+        }
+        btn.innerHTML = compactMode
+            ? '<i class="bi bi-check2 text-success"></i>'
+            : '<i class="bi bi-check2 text-success"></i> Disalin!';
+        clearTimeout(btn._copyResetTimer);
+        btn._copyResetTimer = setTimeout(() => {
+            if (btn.dataset.origHtml) {
+                btn.innerHTML = btn.dataset.origHtml;
+            }
+        }, 1600);
+    }
+
     function init1ClickCopyEngine() {
         document.addEventListener('click', function (e) {
-            const btn = e.target.closest('.btn-copy-cred') || e.target.closest('[data-copy]');
+            const btn = e.target.closest('.btn-copy-cred, [data-copy], [data-copy-target]');
             if (!btn) return;
 
-            const textToCopy = btn.getAttribute('data-copy');
-            if (!textToCopy) return;
+            let textToCopy = btn.getAttribute('data-copy');
+            const targetSelector = btn.getAttribute('data-copy-target');
+            if ((textToCopy === null || textToCopy === '') && targetSelector) {
+                const targetEl = document.querySelector(targetSelector);
+                if (targetEl) {
+                    textToCopy = ('value' in targetEl) ? targetEl.value : targetEl.textContent;
+                }
+            }
+            if (!textToCopy) {
+                showSatsetToast('Data masih kosong, tidak ada yang disalin.', 'danger');
+                return;
+            }
 
             e.preventDefault();
             e.stopPropagation();
 
-            function showSuccess() {
-                const origHtml = btn.innerHTML;
-                btn.innerHTML = '<i class="bi bi-check2 text-success"></i> Disalin!';
-                showSatsetToast(`📋 Disalin ke clipboard: <b>${escapeHtml(textToCopy)}</b>`, 'success');
-                setTimeout(() => {
-                    btn.innerHTML = origHtml;
-                }, 1600);
-            }
+            const label = btn.getAttribute('data-copy-label');
+            const isMultiLine = textToCopy.includes('\n') || textToCopy.includes('\t');
+            const compactMode = btn.hasAttribute('data-copy-compact');
 
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(textToCopy).then(showSuccess).catch(() => {
-                    fallbackClipboardCopy(textToCopy, showSuccess);
-                });
-            } else {
-                fallbackClipboardCopy(textToCopy, showSuccess);
+            copyTextToClipboard(
+                textToCopy,
+                btn,
+                () => {
+                    applyButtonCopiedState(btn, compactMode);
+                    if (label) {
+                        showSatsetToast(`📋 <b>${escapeHtml(label)}</b> berhasil disalin!`, 'success');
+                    } else if (isMultiLine) {
+                        const parts = textToCopy.split(/\r?\n|\t/).filter(Boolean);
+                        showSatsetToast(`📋 Berhasil menyalin <b>${parts.length > 1 ? 'Email & Password' : parts.length + ' baris'}</b> ke clipboard!`, 'success');
+                    } else {
+                        showSatsetToast(`📋 Disalin ke clipboard: <b>${escapeHtml(textToCopy)}</b>`, 'success');
+                    }
+                },
+                () => {
+                    showSatsetToast('Gagal menyalin otomatis. Silakan salin manual.', 'danger');
+                }
+            );
+        });
+
+        // Live search akun Gmail / Password / KD / IGN di modal & daftar akun
+        document.addEventListener('input', function (e) {
+            const input = e.target.closest('.input-search-creds');
+            if (!input) return;
+
+            const containerSelector = input.getAttribute('data-target-list');
+            const scopeEl = containerSelector ? document.querySelector(containerSelector) : input.closest('.cred-search-scope');
+            if (!scopeEl) return;
+
+            const q = (input.value || '').trim().toLowerCase();
+            const items = scopeEl.querySelectorAll('.cred-account-item');
+            let visible = 0;
+
+            items.forEach(item => {
+                const hay = (item.getAttribute('data-search') || item.textContent || '').toLowerCase();
+                const match = !q || hay.includes(q);
+                item.classList.toggle('d-none', !match);
+                if (match) visible++;
+            });
+
+            const emptyEl = scopeEl.querySelector('.cred-empty-state');
+            if (emptyEl) {
+                emptyEl.classList.toggle('d-none', visible > 0);
+            }
+            const countBadge = scopeEl.querySelector('.cred-visible-count');
+            if (countBadge) {
+                countBadge.textContent = `${visible} Akun`;
             }
         });
 
-        function fallbackClipboardCopy(text, cb) {
-            const el = document.createElement('textarea');
-            el.value = text;
-            el.setAttribute('readonly', '');
-            el.style.position = 'absolute';
-            el.style.left = '-9999px';
-            document.body.appendChild(el);
-            el.select();
-            try {
-                document.execCommand('copy');
-                if (cb) cb();
-            } catch (err) {
-                showSatsetToast('Gagal menyalin otomatis. Silakan salin manual.', 'danger');
+        // Salin semua akun Gmail & Password yang sedang tampil
+        document.addEventListener('click', function (e) {
+            const btn = e.target.closest('.btn-copy-all-creds');
+            if (!btn) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            const containerSelector = btn.getAttribute('data-target-list');
+            const format = btn.getAttribute('data-format') || 'pipe';
+            const scopeEl = containerSelector ? document.querySelector(containerSelector) : btn.closest('.cred-search-scope');
+            if (!scopeEl) return;
+
+            const lines = [];
+            scopeEl.querySelectorAll('.cred-account-item:not(.d-none)').forEach(item => {
+                const email = item.getAttribute('data-email') || '';
+                const pass = item.getAttribute('data-password') || '';
+                if (!email) return;
+                if (format === 'tab') {
+                    lines.push(pass ? `${email}\t${pass}` : email);
+                } else {
+                    lines.push(pass ? `${email} | ${pass}` : email);
+                }
+            });
+
+            if (lines.length === 0) {
+                showSatsetToast('Tidak ada akun yang tampil untuk disalin.', 'danger');
+                return;
             }
-            document.body.removeChild(el);
-        }
+
+            copyTextToClipboard(
+                lines.join('\n'),
+                btn,
+                () => {
+                    applyButtonCopiedState(btn, false);
+                    showSatsetToast(`📋 Berhasil menyalin <b>${lines.length} akun</b> (Gmail & Password)!`, 'success');
+                },
+                () => {
+                    showSatsetToast('Gagal menyalin daftar akun.', 'danger');
+                }
+            );
+        });
     }
 
     // ==========================================
@@ -1783,6 +1905,7 @@
     // Ekspor helper global jika dipanggil manual
     window.Satset = {
         toast: showSatsetToast,
+        copyText: copyTextToClipboard,
         copyWA: window.copyWhatsAppFormat,
         sendWA: sendDirectWhatsApp,
         sendSingleKdWA: function (kd) {

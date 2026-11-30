@@ -349,6 +349,7 @@ class GameAccountController extends Controller
         //    + order:id agar urutan char konsisten & tidak ada query tersembunyi
         $characters = Character::with('gameAccount')->get();
         $groupedByKD = $characters->groupBy('kd_number')->sortKeys();
+        $accounts = GameAccount::with('characters')->orderBy('email')->get();
 
         // 3. Query kingdoms sekali saja (di-key by kd_number)
         $kingdoms = Kingdom::all()->keyBy('kd_number');
@@ -399,7 +400,7 @@ class GameAccountController extends Controller
         return view('jadwal', compact(
             'groupedByKD', 'kdStats', 'knownWorkers', 'activeWorker', 'kingdoms', 'isAdmin',
             'isAutoNotify', 'spamUnrepliedInterval', 'maxWorkMinutes', 'spamOverdueInterval',
-            'quietHoursEnabled', 'isQuietHours', 'kdMuteMap'
+            'quietHoursEnabled', 'isQuietHours', 'kdMuteMap', 'accounts'
         ));
     }
 
