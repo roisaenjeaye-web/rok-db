@@ -72,7 +72,7 @@
 @php $isAdmin = $isAdmin ?? false; @endphp
 
 <div class="content">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex justify-content-between align-items-center mb-2">
         <div>
             <h4 class="fw-bold text-dark m-0 d-flex align-items-center gap-2">
                 <i class="bi bi-alarm-fill text-primary"></i> Jadwal Farm
@@ -97,31 +97,30 @@
 
 
     @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm" role="alert">
+        <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm py-2 small" role="alert">
             <i class="bi bi-check-circle-fill me-2"></i> {{ session('success') }}
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     @endif
     @if(session('error'))
-        <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm" role="alert">
+        <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm py-2 small" role="alert">
             <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ session('error') }}
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     @endif
 
-    <!-- Filter & Pencarian Cepat KD (Satset) -->
-    <!-- Filter & Pencarian Cepat KD (Satset) + Pengingat WA -->
+    <!-- Filter & Pencarian Cepat KD (Ringkas 1 Baris) -->
     <div class="card bg-white border-0 shadow-sm mb-3">
         <div class="card-body p-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <div class="d-flex align-items-center gap-1 overflow-auto py-1" style="white-space: nowrap;">
-                <button type="button" class="btn btn-sm btn-dark rounded-pill px-3 py-1 btn-filter-kd active" data-filter="all" style="font-size: 12px;">
-                    <i class="bi bi-grid-fill me-1"></i> Semua ({{ count($groupedByKD) }})
+            <div class="d-flex align-items-center gap-1 overflow-auto" style="white-space: nowrap;">
+                <button type="button" class="btn btn-sm btn-dark rounded-pill px-2 px-sm-3 py-1 btn-filter-kd active" data-filter="all" style="font-size: 12px;">
+                    <i class="bi bi-grid-fill me-1"></i>Semua ({{ count($groupedByKD) }})
                 </button>
-                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 py-1 btn-filter-kd" data-filter="ready" style="font-size: 12px;">
-                    <i class="bi bi-lightning-charge-fill me-1"></i> Siap Panen Saja
+                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2 px-sm-3 py-1 btn-filter-kd" data-filter="ready" style="font-size: 12px;">
+                    <i class="bi bi-lightning-charge-fill me-1"></i>Siap Panen
                 </button>
-                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 btn-filter-kd" data-filter="cooldown" style="font-size: 12px;">
-                    <i class="bi bi-clock-history me-1"></i> Sedang Cooldown
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 px-sm-3 py-1 btn-filter-kd" data-filter="cooldown" style="font-size: 12px;">
+                    <i class="bi bi-clock-history me-1"></i>Cooldown
                 </button>
             </div>
             <div class="d-flex align-items-center gap-1 ms-auto flex-wrap">
@@ -129,35 +128,49 @@
                     <i class="bi {{ $isAutoNotify ? 'bi-bell-fill text-warning' : 'bi-moon-stars-fill text-warning' }}"></i>
                     <span>{{ $isAutoNotify ? 'CD: AKTIF' : 'CD: TIDUR' }}</span>
                 </button>
-                <button type="button" class="btn btn-sm btn-success rounded-pill px-2 py-1 fw-bold shadow-xs d-flex align-items-center gap-1" id="btnBotShareAll" style="font-size: 12px;" title="Kirim Rekap Otomatis via Bot Fonnte (Tanpa Buka WA)">
-                    <i class="bi bi-robot fs-6"></i> <span>Bot Rekap</span>
-                </button>
-                <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-2 py-1 fw-bold shadow-xs d-flex align-items-center gap-1" id="btnShareAllWA" style="font-size: 12px;" title="Buka Chat WhatsApp Rekap">
-                    <i class="bi bi-whatsapp fs-6"></i> <span>Manual WA</span>
+                <button type="button" class="btn btn-sm btn-success rounded-pill px-2 py-1 fw-bold shadow-xs d-flex align-items-center gap-1" id="btnBotShareAll" style="font-size: 11px;" title="Kirim Rekap Otomatis via Bot Fonnte (Tanpa Buka WA)">
+                    <i class="bi bi-robot"></i> <span>Bot Rekap</span>
                 </button>
                 <button type="button" class="btn btn-sm btn-dark rounded-pill px-2 py-1 fw-bold shadow-xs d-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#modalAllCreds" style="font-size: 11px;" title="Brankas Akun: Cari & 1-Click Copy Gmail + Password">
                     <i class="bi bi-key-fill text-warning"></i> <span>Copy Akun</span>
                 </button>
-                <!-- Alarm Suara Web (Beep & TTS) -->
                 <button type="button" class="btn btn-sm btn-outline-warning rounded-pill px-2 py-1 fw-bold shadow-xs d-flex align-items-center gap-1" id="btnToggleAudioAlarm" title="Alarm Suara Web: Bunyi Beep & Bicara saat KD Siap Panen" style="font-size: 11px;">
                     <i class="bi bi-volume-up-fill" id="iconAudioAlarm"></i> <span id="labelAudioAlarm">Alarm: ON</span>
                 </button>
-                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1 fw-bold shadow-xs" id="btnTestAudioAlarm" title="Tes Bunyi Alarm Suara Browser" style="font-size: 11px;">
-                    <i class="bi bi-play-circle me-1"></i>Tes
-                </button>
-                <!-- Tombol Install PWA -->
-                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-1 fw-bold shadow-xs d-none" id="btnInstallPwa" title="Install RoK Joki ke Layar Utama (PWA)" style="font-size: 11px;">
-                    <i class="bi bi-phone me-1"></i>Install App
-                </button>
-                @if($isAdmin)
-                <button type="button" class="btn btn-sm btn-outline-secondary rounded-circle d-flex align-items-center justify-content-center p-0" style="width: 28px; height: 28px; font-size: 12px;" data-bs-toggle="modal" data-bs-target="#modalSettingWA" title="Pengaturan Bot WA Fonnte (Admin Only)">
-                    <i class="bi bi-gear-fill"></i>
-                </button>
-                @endif
-                <div class="input-group input-group-sm position-relative" style="min-width: 130px; max-width: 190px;">
-                    <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
-                    <input type="search" id="inputSearchKD" name="search_kd_number_no_autofill_{{ time() }}" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" class="form-control border-start-0 border-end-0" placeholder="Cari KD #...">
-                    <button class="btn btn-outline-secondary border-start-0 d-none" type="button" id="btnClearSearchKD" title="Hapus pencarian">
+                <div class="dropdown">
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1 d-flex align-items-center gap-1" data-bs-toggle="dropdown" aria-expanded="false" title="Opsi Lainnya & Pengaturan" style="font-size: 11px;">
+                        <i class="bi bi-sliders"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border small">
+                        <li>
+                            <button type="button" class="dropdown-item d-flex align-items-center gap-2" id="btnShareAllWA">
+                                <i class="bi bi-whatsapp text-success"></i> Manual WA Rekap
+                            </button>
+                        </li>
+                        <li>
+                            <button type="button" class="dropdown-item d-flex align-items-center gap-2" id="btnTestAudioAlarm">
+                                <i class="bi bi-play-circle text-primary"></i> Tes Bunyi Alarm
+                            </button>
+                        </li>
+                        <li>
+                            <button type="button" class="dropdown-item d-flex align-items-center gap-2 d-none" id="btnInstallPwa">
+                                <i class="bi bi-phone text-primary"></i> Install Aplikasi (PWA)
+                            </button>
+                        </li>
+                        @if($isAdmin)
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <button type="button" class="dropdown-item d-flex align-items-center gap-2 fw-semibold" data-bs-toggle="modal" data-bs-target="#modalSettingWA">
+                                <i class="bi bi-gear-fill text-secondary"></i> Setting Bot WA (Admin)
+                            </button>
+                        </li>
+                        @endif
+                    </ul>
+                </div>
+                <div class="input-group input-group-sm position-relative" style="width: 135px;">
+                    <span class="input-group-text bg-light border-end-0 px-2"><i class="bi bi-search text-muted"></i></span>
+                    <input type="search" id="inputSearchKD" name="search_kd_number_no_autofill_{{ time() }}" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" class="form-control border-start-0 border-end-0 px-1" placeholder="Cari KD...">
+                    <button class="btn btn-outline-secondary border-start-0 d-none px-1" type="button" id="btnClearSearchKD" title="Hapus pencarian">
                         <i class="bi bi-x"></i>
                     </button>
                 </div>
@@ -214,36 +227,36 @@
                 $kdStatList = isset($kdStats[$kd]) ? $kdStats[$kd] : collect();
             @endphp
 
-            <div class="col-xl-4 col-lg-6 mb-4 kd-card-wrapper" data-kd="{{ $kd }}" data-has-ready="{{ $readyCount > 0 ? 'true' : 'false' }}">
-                <div class="card h-100 border-top border-4 {{ $readyCount > 0 ? 'border-danger' : 'border-secondary' }}">
-                    <div class="card-header d-flex justify-content-between align-items-center bg-light">
-                        <div class="d-flex align-items-center gap-2">
-                            <h5 class="m-0 fw-bold {{ $readyCount > 0 ? 'text-danger' : 'text-secondary' }}">
+            <div class="col-xl-4 col-lg-6 mb-3 kd-card-wrapper" data-kd="{{ $kd }}" data-has-ready="{{ $readyCount > 0 ? 'true' : 'false' }}">
+                <div class="card h-100 mb-0 border-top border-4 {{ $readyCount > 0 ? 'border-danger' : 'border-secondary' }}">
+                    <div class="card-header d-flex justify-content-between align-items-center bg-light py-2 px-3 gap-2">
+                        <div class="d-flex align-items-center gap-2 text-nowrap">
+                            <h6 class="m-0 fw-bold {{ $readyCount > 0 ? 'text-danger' : 'text-secondary' }}" style="font-size: 15px;">
                                 <i class="bi bi-geo-alt-fill"></i> KD #{{ $kd }}
-                            </h5>
-                            <button type="button" class="btn btn-xs btn-outline-primary rounded-pill px-2 py-0 fw-bold" data-bs-toggle="modal" data-bs-target="#modalCooldownKD{{ $kd }}" title="Ubah Waktu Jeda KD Ini">
+                            </h6>
+                            <button type="button" class="btn btn-xs btn-outline-primary rounded-pill px-2 py-0 fw-bold text-nowrap" data-bs-toggle="modal" data-bs-target="#modalCooldownKD{{ $kd }}" title="Ubah Siklus Cooldown KD Ini ({{ $kdCooldownHours }} Jam)">
                                 <i class="bi bi-clock-history me-1"></i>{{ $kdCooldownHours }}j
                             </button>
                         </div>
-                        <div class="kd-status-badge d-flex align-items-center gap-1">
+                        <div class="kd-status-badge d-flex align-items-center gap-1 text-nowrap">
                             @php
                                 // Diambil dari $kdMuteMap (sudah di-query sekali di controller, bukan per KD)
                                 $isKdMuted = $kdMuteMap[$kd] ?? false;
                             @endphp
                             @if($isKdMuted)
-                                <button type="button" class="btn btn-xs btn-dark rounded-pill px-2 py-0 fw-bold shadow-xs btn-toggle-mute-kd" data-kd="{{ $kd }}" title="Mode Tidur aktif. Klik untuk Bangunkan / Aktifkan kembali Bot CD untuk KD #{{ $kd }}">
-                                    <i class="bi bi-moon-stars-fill text-warning me-1"></i>Tidur (Klik Bangunkan)
+                                <button type="button" class="btn btn-xs btn-dark rounded-pill px-2 py-0 fw-bold shadow-xs btn-toggle-mute-kd text-nowrap" data-kd="{{ $kd }}" title="Mode Tidur aktif. Klik untuk Bangunkan / Aktifkan kembali Bot CD untuk KD #{{ $kd }}">
+                                    <i class="bi bi-moon-stars-fill text-warning me-1"></i>Tidur
                                 </button>
                             @endif
                             @if($readyCount == 0)
-                                <span class="badge bg-secondary"><i class="bi bi-lock-fill"></i> All Cooldown</span>
+                                <span class="badge bg-secondary"><i class="bi bi-lock-fill"></i> Cooldown</span>
                             @else
                                 <span class="badge bg-success"><i class="bi bi-unlock-fill"></i> Ready</span>
                             @endif
                         </div>
                     </div>
-                    
-                    <div class="card-body">
+
+                    <div class="card-body p-3 d-flex flex-column">
                         @php
                             $currentKd = isset($kingdoms[$kd]) ? $kingdoms[$kd] : null;
                             $isKdLocked = $currentKd ? $currentKd->isLocked() : false;
@@ -256,10 +269,10 @@
                         @if($isKdLocked)
                             <div class="alert alert-warning py-1 px-2 mb-2 d-flex justify-content-between align-items-center rounded-2 border-warning shadow-xs" style="font-size: 11px;">
                                 <span class="text-truncate me-1 text-dark">
-                                    <i class="bi bi-shield-lock-fill text-danger me-1"></i> <b>KUNCI AKTIF:</b> {{ $lockedBy }} (Sisa {{ $lockMinsLeft }}m)
+                                    <i class="bi bi-shield-lock-fill text-danger me-1"></i> <b>DIKUNCI:</b> {{ $lockedBy }} ({{ $lockMinsLeft }}m)
                                 </span>
                                 @if($isLockedByMe || $isAdmin)
-                                    <button type="button" class="btn btn-xs btn-outline-danger rounded-pill px-2 py-0 fw-bold btn-toggle-lock" data-kd="{{ $kd }}" title="Buka Kunci KD ini">
+                                    <button type="button" class="btn btn-xs btn-outline-danger rounded-pill px-2 py-0 fw-bold btn-toggle-lock text-nowrap" data-kd="{{ $kd }}" title="Buka Kunci KD ini">
                                         <i class="bi bi-unlock"></i> Lepas
                                     </button>
                                 @endif
@@ -277,14 +290,14 @@
                                         <span class="text-truncate me-1">
                                             <i class="bi bi-person-check-fill text-primary me-1"></i> Dibalas: <b>{{ $currentKd->replied_by ?: 'Operator' }}</b>
                                         </span>
-                                        <span class="badge bg-primary text-white" title="Sisa batas waktu pengerjaan sebelum spam overdue">Tenggat {{ max(0, $maxWorkMinutes - $minsSinceReply) }}m</span>
+                                        <span class="badge bg-primary text-white text-nowrap" title="Sisa batas waktu pengerjaan sebelum spam overdue">Tenggat {{ max(0, $maxWorkMinutes - $minsSinceReply) }}m</span>
                                     </div>
                                 @else
                                     <div class="alert alert-danger py-1 px-2 mb-2 d-flex justify-content-between align-items-center rounded-2 border-danger shadow-xs" style="font-size: 11px;">
                                         <span class="text-truncate me-1 fw-bold text-danger">
-                                            <i class="bi bi-exclamation-triangle-fill text-danger me-1"></i> OVERDUE ({{ $minsSinceReply }}m)! Belum diceklis
+                                            <i class="bi bi-exclamation-triangle-fill text-danger me-1"></i> OVERDUE ({{ $minsSinceReply }}m)
                                         </span>
-                                        <span class="badge bg-danger text-white">Spam {{ $spamOverdueInterval }}m Aktif</span>
+                                        <span class="badge bg-danger text-white text-nowrap">Spam {{ $spamOverdueInterval }}m</span>
                                     </div>
                                 @endif
                             @else
@@ -292,63 +305,49 @@
                                     <span class="text-truncate me-1 text-dark">
                                         <i class="bi bi-bell-fill text-warning me-1"></i> Belum Dibalas (Spam {{ $spamUnrepliedInterval }}m)
                                     </span>
-                                    <button type="button" class="btn btn-xs btn-outline-dark rounded-pill px-2 py-0 fw-bold btn-ack-kd" data-kd="{{ $kd }}" title="Tandai Anda sedang mengerjakan KD ini">
-                                        <i class="bi bi-hand-thumbs-up me-1"></i>Saya OTW
+                                    <button type="button" class="btn btn-xs btn-outline-dark rounded-pill px-2 py-0 fw-bold btn-ack-kd text-nowrap" data-kd="{{ $kd }}" title="Tandai Anda sedang mengerjakan KD ini">
+                                        <i class="bi bi-hand-thumbs-up me-1"></i>OTW
                                     </button>
                                 </div>
                             @endif
                         @endif
 
-                        <div class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-2">
-                            <span class="text-muted small fw-bold"><i class="bi bi-envelope-paper"></i> TOTAL AKUN</span>
-                            <span class="fw-bold fs-6">{{ $totalAkun }} Email <span class="text-muted fw-normal">({{ $totalChars }} Char)</span></span>
-                        </div>
-                        
-                        <div class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-2">
-                            <span class="text-muted small fw-bold"><i class="bi bi-check-circle-fill text-success"></i> SIAP PANEN</span>
-                            <span class="fw-bold fs-6 text-success">{{ $readyCount }} Char</span>
-                        </div>
-
-                        <div class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-2">
-                            <span class="text-muted small fw-bold"><i class="bi bi-hourglass-split text-info"></i> SIKLUS PANEN</span>
-                            <span class="fw-bold fs-6 text-primary">
-                                Tiap {{ $kdCooldownHours }} Jam
-                                <button type="button" class="btn btn-link btn-xs p-0 text-decoration-none ms-1" data-bs-toggle="modal" data-bs-target="#modalCooldownKD{{ $kd }}">
-                                    <i class="bi bi-pencil-square"></i> Ubah
-                                </button>
+                        <!-- Ringkasan Padat: Akun, Siap Panen, & Timer Cooldown -->
+                        <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-2" style="font-size: 13px;">
+                            <span class="text-muted">
+                                <i class="bi bi-envelope-paper me-1"></i><b>{{ $totalAkun }}</b> Email <span class="text-muted">({{ $totalChars }} Char)</span>
+                            </span>
+                            <span class="fw-bold {{ $readyCount > 0 ? 'text-success' : 'text-secondary' }} text-nowrap">
+                                <i class="bi {{ $readyCount > 0 ? 'bi-check-circle-fill' : 'bi-clock' }} me-1"></i>{{ $readyCount }} Siap
                             </span>
                         </div>
-                        
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <span class="text-muted small fw-bold"><i class="bi bi-stopwatch-fill text-warning"></i> JEDA TERLAMA</span>
-                            <div class="d-flex align-items-center gap-1">
-                                <span class="fw-bold fs-6 {{ $cooldownText ? 'text-warning' : 'text-success' }}" data-target-time="{{ $maxCooldownEnd ? $maxCooldownEnd->timestamp : 0 }}">
-                                    {{ $cooldownText ? 'Tunggu ' . $cooldownText : 'Semua Siap!' }}
-                                </span>
-                                <button type="button" class="btn btn-outline-info btn-xs py-0 px-2 fw-bold rounded-pill text-decoration-none shadow-xs" style="font-size: 11px;" data-bs-toggle="modal" data-bs-target="#modalExtendCdKD{{ $kd }}" title="Tambah jeda kendala molor (+CD)">
-                                    <i class="bi bi-clock-history"></i> +CD
-                                </button>
-                            </div>
+
+                        <div class="d-flex justify-content-between align-items-center mb-2 text-nowrap" style="font-size: 13px;">
+                            <span class="fw-bold {{ $cooldownText ? 'text-warning' : 'text-success' }}" data-target-time="{{ $maxCooldownEnd ? $maxCooldownEnd->timestamp : 0 }}">
+                                @if($cooldownText)
+                                    <i class="bi bi-stopwatch text-warning me-1"></i>Tunggu <b>{{ $cooldownText }}</b>
+                                @else
+                                    <i class="bi bi-check2-circle me-1"></i>Semua Siap!
+                                @endif
+                            </span>
+                            <button type="button" class="btn btn-outline-info btn-xs py-0 px-2 fw-bold rounded-pill" style="font-size: 11px;" data-bs-toggle="modal" data-bs-target="#modalExtendCdKD{{ $kd }}" title="Tambah jeda waktu jika ada kendala molor (+CD)">
+                                <i class="bi bi-plus-circle me-1"></i>+CD
+                            </button>
                         </div>
 
-                        <!-- REKAP LOG JOKI KD INI -->
-                        <div class="bg-light p-3 rounded mb-3 border">
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <span class="text-muted small fw-bold">
-                                    <i class="bi bi-people-fill text-primary me-1"></i> LOG JOKI KD #{{ $kd }}
+                        <!-- REKAP LOG JOKI KD INI (Ringkas) -->
+                        <div class="bg-light p-2 rounded mb-2 border">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="text-muted fw-bold" style="font-size: 11px;">
+                                    <i class="bi bi-people-fill text-primary me-1"></i>LOG JOKI
                                 </span>
-                                <div class="d-flex align-items-center gap-1">
-                                    <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none small text-primary me-1" data-bs-toggle="modal" data-bs-target="#modalCooldownKD{{ $kd }}">
-                                        <i class="bi bi-clock"></i> Jeda
-                                    </button>
-                                    @if($isAdmin)
-                                    <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none small text-muted" data-bs-toggle="modal" data-bs-target="#modalAdjustKD{{ $kd }}">
-                                        <i class="bi bi-sliders"></i> Log
-                                    </button>
-                                    @endif
-                                </div>
+                                @if($isAdmin)
+                                <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none text-muted" style="font-size: 11px;" data-bs-toggle="modal" data-bs-target="#modalAdjustKD{{ $kd }}">
+                                    <i class="bi bi-sliders me-1"></i>Adjust
+                                </button>
+                                @endif
                             </div>
-                            
+
                             <div class="row g-2">
                                 @forelse($knownWorkers as $wName)
                                     @php
@@ -357,11 +356,15 @@
                                         $colClass = count($knownWorkers) === 1 ? 'col-12' : 'col-6';
                                     @endphp
                                     <div class="{{ $colClass }}">
-                                        <div class="bg-white p-2 rounded border text-center shadow-xs">
-                                            <div class="text-muted small fw-bold text-truncate"><i class="bi bi-person-fill text-primary"></i> {{ $wName }}</div>
-                                            <div class="fs-4 fw-bold text-primary my-1">{{ $wCount }}<span class="fs-6 text-muted fw-normal">x</span></div>
+                                        <div class="bg-white p-2 rounded border shadow-xs">
+                                            <div class="d-flex justify-content-between align-items-center {{ $isAdmin ? 'mb-1' : '' }}">
+                                                <span class="text-muted fw-bold text-truncate me-1" style="font-size: 11px;">
+                                                    <i class="bi bi-person-fill text-primary"></i> {{ $wName }}
+                                                </span>
+                                                <span class="fs-4 fw-bold text-primary lh-1 text-nowrap" style="font-size: 1rem !important;">{{ $wCount }}<span class="fs-6 text-muted fw-normal" style="font-size: 0.78rem !important;">x</span></span>
+                                            </div>
                                             @if($isAdmin)
-                                            <div class="d-flex justify-content-center gap-1">
+                                            <div class="d-flex justify-content-end gap-1">
                                                 <form action="/jadwal/kd/{{ $kd }}/adjust-log" method="POST" class="m-0 form-adjust-log">
                                                     @csrf
                                                     <input type="hidden" name="worker_name" value="{{ $wName }}">
@@ -387,47 +390,36 @@
                                                     </button>
                                                 </form>
                                             </div>
-                                            @else
-                                            <div class="text-muted small py-1" style="font-size: 11px;">
-                                                <i class="bi bi-shield-check text-success me-1"></i> Terverifikasi
-                                            </div>
                                             @endif
                                         </div>
                                     </div>
                                 @empty
-                                    <div class="col-12 text-center text-muted small py-2">
-                                        Belum ada operator terdaftar
+                                    <div class="col-12 text-center text-muted small py-1">
+                                        Belum ada operator
                                     </div>
                                 @endforelse
                             </div>
                         </div>
 
-                        <!-- Tombol Aksi -->
-                        <div class="d-flex flex-column gap-2">
+                        <!-- Tombol Aksi Utama + Utility 1 Baris -->
+                        <div class="mt-auto d-flex flex-column gap-2">
                             @if($readyCount > 0)
                                 <form action="/jadwal/kd/{{ $kd }}/farm" method="POST" class="m-0">
                                     @csrf
                                     <input type="hidden" name="worker_name" value="{{ $activeWorker }}">
-                                    <button type="submit" class="btn btn-danger w-100 fw-bold shadow-sm py-2">
-                                        <i class="bi bi-lightning-charge-fill me-1"></i> Panen Serentak ({{ $readyCount }} Char)
-                                        <span class="d-block text-white-50 small fw-normal" style="font-size: 11px;">Joki: <b>{{ $activeWorker }}</b></span>
+                                    <button type="submit" class="btn btn-danger btn-sm w-100 fw-bold shadow-sm py-2">
+                                        <i class="bi bi-lightning-charge-fill me-1"></i>Panen ({{ $readyCount }} Char) &middot; {{ $activeWorker }}
                                     </button>
                                 </form>
                             @else
                                 <div class="d-flex gap-2">
-                                    <button class="btn btn-secondary flex-grow-1 fw-bold" disabled>
-                                        <i class="bi bi-clock-history me-1"></i> Sedang Cooldown
-                                        @if($cooldownText)
-                                            <span class="d-block small fw-normal text-white-50" style="font-size: 11px;">Tunggu {{ $cooldownText }} lagi</span>
-                                        @endif
-                                    </button>
-                                    <button type="button" class="btn btn-outline-info fw-bold px-2" data-bs-toggle="modal" data-bs-target="#modalExtendCdKD{{ $kd }}" title="Tambah waktu jeda saat ini jika ada kendala / molor (+CD)">
-                                        <i class="bi bi-plus-circle me-1"></i>+CD
+                                    <button class="btn btn-secondary btn-sm flex-grow-1 fw-bold py-2 text-nowrap" disabled>
+                                        <i class="bi bi-clock-history me-1"></i>Cooldown
                                     </button>
                                     {{-- Tombol Get Ready: Force reset cooldown semua char di KD ini --}}
                                     <form action="/jadwal/kd/{{ $kd }}/force-ready" method="POST" class="m-0 form-force-ready">
                                         @csrf
-                                        <button type="submit" class="btn btn-warning fw-bold px-3 h-100" title="Selesaikan lebih awal — reset cooldown semua char KD ini jadi siap panen sekarang!">
+                                        <button type="submit" class="btn btn-warning btn-sm fw-bold px-3 h-100 text-nowrap" title="Selesaikan lebih awal — reset cooldown semua char KD ini jadi siap panen sekarang!">
                                             <i class="bi bi-check2-circle me-1"></i>Get Ready
                                         </button>
                                     </form>
@@ -435,31 +427,31 @@
                             @endif
 
                             <div class="d-flex gap-1 flex-wrap">
-                                <button class="btn btn-sm btn-outline-secondary flex-grow-1" type="button" data-bs-toggle="collapse" data-bs-target="#collapseKD{{ $kd }}" aria-expanded="false">
-                                    <i class="bi bi-list-ul me-1"></i> Rincian ({{ $totalChars }})
+                                <button class="btn btn-xs btn-outline-secondary flex-grow-1 py-1 text-nowrap" style="font-size: 11px;" type="button" data-bs-toggle="collapse" data-bs-target="#collapseKD{{ $kd }}" aria-expanded="false">
+                                    <i class="bi bi-list-ul me-1"></i>Detail ({{ $totalChars }})
                                 </button>
-                                <button type="button" class="btn btn-sm btn-outline-dark fw-bold px-2 py-1 d-flex align-items-center gap-1 shadow-xs" data-bs-toggle="modal" data-bs-target="#modalCredsKD{{ $kd }}" title="Data Akun & 1-Click Copy Sandi">
-                                    <i class="bi bi-key-fill text-warning"></i> <span style="font-size: 11px;">Akun</span>
+                                <button type="button" class="btn btn-xs btn-outline-dark fw-bold px-2 py-1 d-flex align-items-center gap-1 text-nowrap" style="font-size: 11px;" data-bs-toggle="modal" data-bs-target="#modalCredsKD{{ $kd }}" title="Data Akun & 1-Click Copy Sandi">
+                                    <i class="bi bi-key-fill text-warning"></i><span>Akun</span>
                                 </button>
                                 @if(!$isKdLocked)
-                                    <button type="button" class="btn btn-sm btn-outline-primary fw-bold btn-toggle-lock px-2 py-1 d-flex align-items-center gap-1 shadow-xs" data-kd="{{ $kd }}" title="Kunci KD #{{ $kd }} (Saya sedang macul)">
-                                        <i class="bi bi-shield-lock"></i> <span style="font-size: 11px;">Kunci</span>
+                                    <button type="button" class="btn btn-xs btn-outline-primary fw-bold btn-toggle-lock px-2 py-1 d-flex align-items-center gap-1 text-nowrap" style="font-size: 11px;" data-kd="{{ $kd }}" title="Kunci KD #{{ $kd }} (Saya sedang macul)">
+                                        <i class="bi bi-shield-lock"></i><span>Kunci</span>
                                     </button>
                                 @elseif($isLockedByMe || $isAdmin)
-                                    <button type="button" class="btn btn-sm btn-warning text-dark fw-bold btn-toggle-lock px-2 py-1 d-flex align-items-center gap-1 shadow-xs" data-kd="{{ $kd }}" title="Lepas Kunci KD #{{ $kd }}">
-                                        <i class="bi bi-unlock-fill"></i> <span style="font-size: 11px;">Lepas</span>
+                                    <button type="button" class="btn btn-xs btn-warning text-dark fw-bold btn-toggle-lock px-2 py-1 d-flex align-items-center gap-1 text-nowrap" style="font-size: 11px;" data-kd="{{ $kd }}" title="Lepas Kunci KD #{{ $kd }}">
+                                        <i class="bi bi-unlock-fill"></i><span>Lepas</span>
                                     </button>
                                 @else
-                                    <button type="button" class="btn btn-sm btn-secondary fw-bold px-2 py-1 d-flex align-items-center gap-1" disabled title="Sedang dikerjakan oleh {{ $lockedBy }}">
-                                        <i class="bi bi-lock-fill"></i> <span style="font-size: 11px;">{{ Str::limit($lockedBy, 7) }}</span>
+                                    <button type="button" class="btn btn-xs btn-secondary fw-bold px-2 py-1 d-flex align-items-center gap-1 text-nowrap" style="font-size: 11px;" disabled title="Sedang dikerjakan oleh {{ $lockedBy }}">
+                                        <i class="bi bi-lock-fill"></i><span>{{ Str::limit($lockedBy, 6) }}</span>
                                     </button>
                                 @endif
-                                <button type="button" class="btn btn-sm btn-success fw-bold btn-bot-notify-kd px-2 py-1 d-flex align-items-center gap-1 shadow-xs"
+                                <button type="button" class="btn btn-xs btn-success fw-bold btn-bot-notify-kd px-2 py-1 d-flex align-items-center gap-1 text-nowrap" style="font-size: 11px;"
                                     data-kd="{{ $kd }}"
                                     title="Kirim Otomatis via Bot Fonnte (Tanpa Buka WhatsApp)">
-                                    <i class="bi bi-robot"></i> <span style="font-size: 11px;">Bot</span>
+                                    <i class="bi bi-robot"></i><span>Bot</span>
                                 </button>
-                                <button type="button" class="btn btn-sm btn-outline-success fw-bold btn-wa-single-kd px-2 py-1 d-flex align-items-center gap-1"
+                                <button type="button" class="btn btn-xs btn-outline-success fw-bold btn-wa-single-kd px-2 py-1 d-flex align-items-center gap-1 text-nowrap" style="font-size: 11px;"
                                     data-kd="{{ $kd }}" 
                                     data-ready="{{ $readyCount }}" 
                                     data-total="{{ $totalChars }}" 
@@ -468,7 +460,7 @@
                                     data-target-time="{{ $maxCooldownEnd ? $maxCooldownEnd->timestamp : 0 }}"
                                     data-worker="{{ $activeWorker }}"
                                     title="Buka Chat WhatsApp (Direct WA)">
-                                    <i class="bi bi-whatsapp"></i> <span style="font-size: 11px;">WA</span>
+                                    <i class="bi bi-whatsapp"></i><span>WA</span>
                                 </button>
                             </div>
 
