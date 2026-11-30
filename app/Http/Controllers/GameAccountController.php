@@ -106,32 +106,58 @@ class GameAccountController extends Controller
         return view('akun', compact('accounts', 'characters', 'groupedByKD', 'unassignedAccounts', 'kdStats', 'knownWorkers', 'activeWorker', 'kingdoms', 'isAdmin'));
     }
 
+    /**
+     * Normalisasi email (trim + lowercase) dan tolak jika sudah terdaftar.
+     */
+    private function validateAndNormalizeEmail(Request $request, ?int $ignoreAccountId = null): string
+    {
+        $normalized = strtolower(trim((string) $request->input('email', '')));
+        $request->merge(['email' => $normalized]);
+
+        $request->validate([
+            'email' => [
+                'required',
+                'email',
+                function ($attribute, $value, $fail) use ($ignoreAccountId) {
+                    $query = GameAccount::whereRaw('LOWER(TRIM(email)) = ?', [$value]);
+                    if ($ignoreAccountId !== null) {
+                        $query->where('id', '!=', $ignoreAccountId);
+                    }
+                    if ($query->exists()) {
+                        $fail("Gmail {$value} sudah ada di daftar akun dan tidak bisa diinput ulang.");
+                    }
+                },
+            ],
+        ], [
+            'email.required' => 'Alamat Gmail wajib diisi.',
+            'email.email' => 'Format alamat Gmail tidak valid.',
+        ]);
+
+        return $normalized;
+    }
+
     // Nyimpen Akun Gmail Baru
     public function storeAccount(Request $request)
     {
-        $request->validate([
-            'email' => 'required|email|unique:game_accounts,email'
-        ]);
+        $email = $this->validateAndNormalizeEmail($request);
 
         GameAccount::create([
-            'email' => $request->email,
+            'email' => $email,
             'password' => $request->password,
             'notes' => $request->notes,
         ]);
 
-        return back()->with('success', 'Akun Gmail ' . $request->email . ' berhasil dicatat!');
+        return back()->with('success', 'Akun Gmail ' . $email . ' berhasil dicatat!');
     }
 
     // Update / Edit Akun Gmail
     public function updateAccount(Request $request, $id)
     {
         $account = GameAccount::findOrFail($id);
-        $request->validate([
-            'email' => 'required|email|unique:game_accounts,email,' . $id,
-        ]);
+        $email = $this->validateAndNormalizeEmail($request, (int) $id);
 
         $account->update([
-            'email' => $request->email,
+            'email' => $email,
             'password' => $request->password,
             'notes' => $request->notes,
         ]);

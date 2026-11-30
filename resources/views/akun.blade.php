@@ -121,18 +121,21 @@
             <div class="card mb-4 shadow-sm">
                 <div class="card-header text-primary"><i class="bi bi-google me-1"></i> 1. Tambah Akun Gmail</div>
                 <div class="card-body p-4">
-                    <form action="/akun/tambah" method="POST">
+                    <form action="/akun/tambah" method="POST" id="formAddGmailAccount">
                         @csrf
                         <div class="mb-3">
-                            <input type="email" class="form-control" name="email" required placeholder="Email (Contoh: rois@gmail.com)">
+                            <input type="email" id="inputAddGmail" class="form-control input-check-dup-email @error('email') is-invalid @enderror" data-current-id="" name="email" value="{{ old('email') }}" required placeholder="Email (Contoh: rois@gmail.com)" autocomplete="off">
+                            <div class="invalid-feedback small fw-semibold {{ $errors->has('email') ? 'd-block' : 'd-none' }}" data-dup-feedback>
+                                {{ $errors->first('email') ?: 'Gmail ini sudah terdaftar dan tidak bisa diinput ulang.' }}
+                            </div>
                         </div>
                         <div class="mb-3">
                             <input type="text" class="form-control" name="password" placeholder="Password (Opsional)">
                         </div>
                         <div class="mb-3">
-                            <input type="text" class="form-control" name="notes" placeholder="Catatan (Bind Lilith, dll)">
+                            <input type="text" class="form-control" name="notes" value="{{ old('notes') }}" placeholder="Catatan (Bind Lilith, dll)">
                         </div>
-                        <button type="submit" class="btn btn-primary w-100 fw-bold"><i class="bi bi-plus-circle me-1"></i> Simpan Akun</button>
+                        <button type="submit" class="btn btn-primary w-100 fw-bold" id="btnSubmitAddGmail" data-default-html='<i class="bi bi-plus-circle me-1"></i> Simpan Akun'><i class="bi bi-plus-circle me-1"></i> Simpan Akun</button>
                     </form>
                 </div>
             </div>
@@ -605,10 +608,13 @@
                         <div class="mb-2">
                             <label class="form-label small fw-bold text-muted">EMAIL AKUN GMAIL</label>
                             <div class="input-group input-group-sm">
-                                <input type="email" id="editAccEmail{{ $acc->id }}" name="email" value="{{ $acc->email }}" required class="form-control">
+                                <input type="email" id="editAccEmail{{ $acc->id }}" name="email" value="{{ $acc->email }}" required class="form-control input-check-dup-email" data-current-id="{{ $acc->id }}" autocomplete="off">
                                 <button type="button" class="btn btn-outline-primary btn-copy-cred" data-copy-target="#editAccEmail{{ $acc->id }}" data-copy-label="Email ({{ $acc->email }})" data-copy-compact title="Salin Email">
                                     <i class="bi bi-clipboard"></i>
                                 </button>
+                            </div>
+                            <div class="invalid-feedback small fw-semibold d-none" data-dup-feedback>
+                                Gmail ini sudah digunakan akun lain.
                             </div>
                         </div>
                         <div class="row g-2 mb-2">
@@ -817,6 +823,75 @@ document.addEventListener('DOMContentLoaded', function() {
             new bootstrap.Modal(modalEl).show();
         }
     }
+
+    // Validasi realtime agar Gmail yang sudah terdaftar tidak bisa diinput ulang
+    const existingEmailsMap = @json($accounts->mapWithKeys(fn($a) => [strtolower(trim($a->email)) => $a->id]));
+
+    function syncEmailDuplicateState(input) {
+        const form = input.closest('form');
+        const wrapper = input.closest('.mb-3, .mb-2') || form;
+        const feedback = wrapper ? wrapper.querySelector('[data-dup-feedback]') : null;
+        const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
+        const val = input.value.trim().toLowerCase();
+        const currentId = input.dataset.currentId || '';
+        const ownerId = val ? existingEmailsMap[val] : undefined;
+        const isDuplicate = Boolean(ownerId && String(ownerId) !== String(currentId));
+
+        if (isDuplicate) {
+            const msg = `Gmail ${val} sudah terdaftar dan tidak bisa diinput ulang.`;
+            input.classList.add('is-invalid');
+            input.setCustomValidity(msg);
+            if (feedback) {
+                feedback.textContent = msg;
+                feedback.classList.remove('d-none');
+                feedback.classList.add('d-block');
+            }
+            if (submitBtn) {
+                if (!submitBtn.dataset.defaultHtml) {
+                    submitBtn.dataset.defaultHtml = submitBtn.innerHTML;
+                }
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="bi bi-slash-circle me-1"></i> Gmail Sudah Ada';
+            }
+        } else {
+            input.classList.remove('is-invalid');
+            input.setCustomValidity('');
+            if (feedback) {
+                feedback.classList.add('d-none');
+                feedback.classList.remove('d-block');
+            }
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                if (submitBtn.dataset.defaultHtml) {
+                    submitBtn.innerHTML = submitBtn.dataset.defaultHtml;
+                }
+            }
+        }
+        return isDuplicate;
+    }
+
+    document.querySelectorAll('.input-check-dup-email').forEach(function(input) {
+        input.addEventListener('input', function() {
+            syncEmailDuplicateState(input);
+        });
+        if (input.value) {
+            const initialVal = input.value.trim().toLowerCase();
+            const initialOwner = existingEmailsMap[initialVal];
+            if (initialOwner && String(initialOwner) !== String(input.dataset.currentId || '')) {
+                syncEmailDuplicateState(input);
+            }
+        }
+        const form = input.closest('form');
+        if (form) {
+            form.addEventListener('submit', function(e) {
+                if (syncEmailDuplicateState(input)) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    input.reportValidity();
+                }
+            }, true);
+        }
+    });
 });
 </script>
 </body>
