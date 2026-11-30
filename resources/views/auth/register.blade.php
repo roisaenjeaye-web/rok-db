@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
     <style>
         body {
-            background: linear-gradient(135deg, #1e2229 0%, #111418 100%);
+            background: linear-gradient(135deg, #1b2538 0%, #101723 100%);
             min-height: 100vh;
             display: flex;
             align-items: center;
@@ -17,20 +17,20 @@
             padding: 20px;
         }
         .register-card {
-            background-color: #ffffff;
+            background-color: #fcfdfe;
             border-radius: 16px;
-            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+            box-shadow: 0 15px 35px rgba(15, 23, 42, 0.35);
             overflow: hidden;
             width: 100%;
             max-width: 460px;
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.08);
         }
         .register-header {
-            background-color: #1a1e24;
-            color: #ffffff;
+            background-color: #141d2b;
+            color: #f8fafc;
             padding: 30px 25px 25px;
             text-align: center;
-            border-bottom: 3px solid #0d6efd;
+            border-bottom: 3px solid #486fa8;
         }
         .brand {
             font-size: 26px;
@@ -39,7 +39,7 @@
             margin-bottom: 5px;
         }
         .brand span {
-            color: #0d6efd;
+            color: #6b93d6;
         }
         .form-control {
             border-radius: 8px;
@@ -47,18 +47,18 @@
             font-size: 14px;
         }
         .form-control:focus {
-            box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.2);
-            border-color: #0d6efd;
+            box-shadow: 0 0 0 3px rgba(72, 111, 168, 0.18);
+            border-color: #486fa8;
         }
         .input-group-text {
             border-radius: 8px 0 0 8px;
-            background-color: #f8f9fa;
+            background-color: #f4f7fa;
         }
         .input-group .form-control {
             border-radius: 0 8px 8px 0;
         }
         .btn-primary {
-            background: linear-gradient(135deg, #0d6efd 0%, #0b5ed7 100%);
+            background: linear-gradient(135deg, #486fa8 0%, #3b5d8f 100%);
             border: none;
             border-radius: 8px;
             padding: 12px;
@@ -67,7 +67,7 @@
         }
         .btn-primary:hover {
             transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(13, 110, 253, 0.35);
+            box-shadow: 0 5px 15px rgba(72, 111, 168, 0.3);
         }
     </style>
 </head>

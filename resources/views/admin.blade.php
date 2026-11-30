@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
     <link rel="stylesheet" href="/css/mobile.css">
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#0d6efd">
+    <meta name="theme-color" content="#141d2b">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <link rel="apple-touch-icon" href="/icon-192.png">
@@ -130,6 +130,7 @@
             .stat-icon { width: 36px; height: 36px; font-size: 16px; }
         }
     </style>
+    <link rel="stylesheet" href="/css/soft-theme.css">
 </head>
 <body>
 
