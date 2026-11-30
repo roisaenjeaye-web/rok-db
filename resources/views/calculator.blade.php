@@ -1,75 +1,13 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kalkulator Pajak Trading Post - RoK Joki Admin</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
-    <link rel="stylesheet" href="/css/mobile.css">
-    <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#0d6efd">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <link rel="apple-touch-icon" href="/icon-192.png">
-    <style>
-        body { background-color: #f4f6f9; font-family: 'Segoe UI', sans-serif; overflow-x: hidden; }
-        .sidebar { min-height: 100vh; width: 250px; background-color: #212529; position: fixed; top: 0; left: 0; padding-top: 20px; box-shadow: 2px 0 5px rgba(0,0,0,0.1); display: flex; flex-direction: column; justify-content: space-between; z-index: 100; }
-        .sidebar .brand { color: #fff; font-size: 22px; font-weight: 700; text-align: center; margin-bottom: 30px; letter-spacing: 1px; }
-        .sidebar .brand span { color: #0d6efd; }
-        .sidebar a { color: #adb5bd; text-decoration: none; padding: 12px 20px; display: block; font-weight: 500; transition: 0.3s; margin-bottom: 5px; }
-        .sidebar a:hover, .sidebar a.active { background-color: #0d6efd; color: #fff; border-radius: 0 25px 25px 0; margin-right: 20px; }
-        .sidebar a i { margin-right: 10px; font-size: 1.1rem; }
-        .content { margin-left: 250px; padding: 30px; }
-        .card { border: none; border-radius: 10px; box-shadow: 0 0.125rem 0.25rem rgba(0,0,0,0.075); margin-bottom: 20px; }
-        .card-header { background-color: #fff; border-bottom: 1px solid #edf2f9; font-weight: 600; border-radius: 10px 10px 0 0 !important; padding: 15px 20px; }
-        .mode-card { border: 2px solid #dee2e6; border-radius: 8px; padding: 12px; cursor: pointer; transition: 0.2s; }
-        .mode-card:hover { border-color: #0d6efd; background-color: #f8faff; }
-        .mode-card.active { border-color: #0d6efd; background-color: #eef4ff; }
-        .form-check-input:checked { background-color: #0d6efd; border-color: #0d6efd; }
-    </style>
-    <script src="https://instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiCGnKDdQRvtnynQt35ypydvQSTmbVYTu29Mtxu5VEVPvyFMDZTnQMrndN"></script>
-</head>
-<body>
+@extends('layouts.dasher')
 
-<div class="sidebar">
-    <div>
-        <div class="brand"><i class="bi bi-shield-shaded"></i> RoK<span>Joki</span></div>
-        <a href="/stok"><i class="bi bi-box-seam"></i> Dashboard Stok</a>
-        <a href="/kalkulator" class="active"><i class="bi bi-calculator"></i> Kalkulator Pajak</a>
-        <a href="/riwayat"><i class="bi bi-journal-text"></i> Buku Kas</a>
-        <a href="/akun"><i class="bi bi-people"></i> Manajemen Ternak</a>
-        <a href="/jadwal"><i class="bi bi-alarm"></i> Jadwal Farm (KD)</a>
-        @if(auth()->check() && auth()->user()->isAdmin())
-        <a href="/admin" style="color:#ffc107;"><i class="bi bi-shield-lock"></i> Panel Admin</a>
-        @endif
-    </div>
+@section('title', 'Kalkulator Pajak Trading Post - RoK Joki Admin')
 
-    @auth
-    <div class="p-3 border-top border-secondary-subtle">
-        <div class="d-flex align-items-center mb-2">
-            <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center fw-bold me-2" style="width: 34px; height: 34px; font-size: 14px;">
-                {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
-            </div>
-            <div class="text-truncate">
-                <div class="text-white fw-bold small text-truncate">{{ auth()->user()->name }}</div>
-                <div class="text-secondary text-truncate" style="font-size: 11px;">{{ auth()->user()->email }}</div>
-            </div>
-        </div>
-        <form action="{{ route('logout') }}" method="POST" class="m-0">
-            @csrf
-            <button type="submit" class="btn btn-sm btn-outline-danger w-100 py-1" style="font-size: 11px;">
-                <i class="bi bi-box-arrow-right me-1"></i> Logout
-            </button>
-        </form>
-    </div>
-    @endauth
-</div>
-
-<div class="content">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+@section('content')
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <div>
-            <h3 class="fw-bold text-dark m-0">Kalkulator Pajak Trading Post</h3>
+            <h4 class="fw-bold text-dark mb-1 d-flex align-items-center gap-2">
+                <i class="bi bi-calculator-fill text-primary"></i> Kalkulator Pajak Trading Post
+            </h4>
             <p class="text-muted small mb-0">Hitung potongan pajak RSS (Food, Wood, Stone, Gold) dan sinkronisasi ke Dashboard Stok</p>
         </div>
         <a href="/stok" class="btn btn-outline-primary btn-sm">
@@ -77,47 +15,24 @@
         </a>
     </div>
 
-    @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm" role="alert">
-            <i class="bi bi-check-circle-fill me-2"></i> {{ session('success') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    @endif
-
-    @if(session('error') || $errors->any())
-        <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm" role="alert">
-            <i class="bi bi-exclamation-triangle-fill me-2"></i>
-            {{ session('error') ?? 'Terjadi kesalahan input pada formulir kalkulator.' }}
-            @if($errors->any())
-                <ul class="mb-0 mt-1 small">
-                    @foreach($errors->all() as $err)
-                        <li>{{ $err }}</li>
-                    @endforeach
-                </ul>
-            @endif
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    @endif
-
-    <div class="row">
+    <div class="row g-4">
         <!-- Kolom Form Input Kalkulator -->
-        <div class="col-lg-5 mb-4">
-            <div class="card shadow-sm">
-                <div class="card-header text-primary d-flex justify-content-between align-items-center">
+        <div class="col-lg-5">
+            <div class="card">
+                <div class="card-header bg-white text-primary d-flex justify-content-between align-items-center py-3">
                     <span><i class="bi bi-sliders me-1"></i> Parameter Kalkulasi</span>
-                    <span class="badge bg-primary-subtle text-primary border">Auto Sync</span>
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Auto Sync</span>
                 </div>
-                <div class="card-body p-4">
+                <div class="card-body p-3 p-md-4">
                     <form action="/kalkulator/hitung" method="POST" id="calcForm">
                         @csrf
 
-                        <!-- 1. Pilihan Mode Kalkulator -->
                         <div class="mb-3">
                             <label class="form-label text-muted small fw-bold">PILIH MODE KALKULASI</label>
                             @php
                                 $selectedMode = old('calc_mode', session('calc_mode', 'deduct_tax'));
                             @endphp
-                            
+
                             <div class="d-flex flex-column gap-2">
                                 <label class="mode-card d-flex align-items-start {{ $selectedMode == 'deduct_tax' ? 'active' : '' }}" for="mode_deduct">
                                     <input class="form-check-input mt-1 me-2" type="radio" name="calc_mode" id="mode_deduct" value="deduct_tax" {{ $selectedMode == 'deduct_tax' ? 'checked' : '' }} onchange="updateModeUI()">
@@ -137,9 +52,8 @@
                             </div>
                         </div>
 
-                        <!-- 2. Input RSS ke bawah (F, W, S, G) -->
                         <div class="mb-3">
-                            <div class="d-flex justify-content-between align-items-center mb-1">
+                            <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">
                                 <label class="form-label text-muted small fw-bold m-0" id="label_rss_input">INPUT JUMLAH RSS (M)</label>
                                 <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 11px;">
                                     <i class="bi bi-calculator me-1"></i>Bisa hitung di cell (misal: <code>10+10+10</code>)
@@ -147,28 +61,24 @@
                             </div>
 
                             <div class="d-flex flex-column gap-2">
-                                <!-- Food -->
                                 <div class="input-group">
                                     <span class="input-group-text bg-light fw-bold" style="width: 105px;">🌽 Food</span>
                                     <input type="text" inputmode="text" autocomplete="off" class="form-control rss-input font-monospace fw-bold" name="food" id="input_food" placeholder="0 (contoh: 10+10+10)" value="{{ old('food', session('results.food.raw', session('results.food.input', ''))) }}" oninput="calculateRealtime()" onkeydown="handleEnterCalculate(event, this)">
                                     <span class="input-group-text bg-light fw-bold rss-badge-preview" id="badge_preview_food" onclick="applyEvaluatedValue('food')" title="Klik untuk menerapkan hasil kalkulasi ke cell" style="cursor: pointer; min-width: 48px; justify-content: center;">M</span>
                                 </div>
 
-                                <!-- Wood -->
                                 <div class="input-group">
                                     <span class="input-group-text bg-light fw-bold" style="width: 105px;">🪵 Wood</span>
                                     <input type="text" inputmode="text" autocomplete="off" class="form-control rss-input font-monospace fw-bold" name="wood" id="input_wood" placeholder="0 (contoh: 10+10+10)" value="{{ old('wood', session('results.wood.raw', session('results.wood.input', ''))) }}" oninput="calculateRealtime()" onkeydown="handleEnterCalculate(event, this)">
                                     <span class="input-group-text bg-light fw-bold rss-badge-preview" id="badge_preview_wood" onclick="applyEvaluatedValue('wood')" title="Klik untuk menerapkan hasil kalkulasi ke cell" style="cursor: pointer; min-width: 48px; justify-content: center;">M</span>
                                 </div>
 
-                                <!-- Stone -->
                                 <div class="input-group">
                                     <span class="input-group-text bg-light fw-bold" style="width: 105px;">🪨 Stone</span>
                                     <input type="text" inputmode="text" autocomplete="off" class="form-control rss-input font-monospace fw-bold" name="stone" id="input_stone" placeholder="0 (contoh: 10+10+10)" value="{{ old('stone', session('results.stone.raw', session('results.stone.input', ''))) }}" oninput="calculateRealtime()" onkeydown="handleEnterCalculate(event, this)">
                                     <span class="input-group-text bg-light fw-bold rss-badge-preview" id="badge_preview_stone" onclick="applyEvaluatedValue('stone')" title="Klik untuk menerapkan hasil kalkulasi ke cell" style="cursor: pointer; min-width: 48px; justify-content: center;">M</span>
                                 </div>
 
-                                <!-- Gold -->
                                 <div class="input-group">
                                     <span class="input-group-text bg-light fw-bold" style="width: 105px;">🪙 Gold</span>
                                     <input type="text" inputmode="text" autocomplete="off" class="form-control rss-input font-monospace fw-bold" name="gold" id="input_gold" placeholder="0 (contoh: 10+10+10)" value="{{ old('gold', session('results.gold.raw', session('results.gold.input', ''))) }}" oninput="calculateRealtime()" onkeydown="handleEnterCalculate(event, this)">
@@ -176,11 +86,10 @@
                                 </div>
                             </div>
                             <div class="form-text small text-muted mt-1" style="font-size: 11px;">
-                                💡 <i>Ketik rumus/penjumlahan langsung di kotak cell (misal <code>10+10+10</code>). Sistem otomatis menghitung totalnya <b>30M</b> sebelum dipotong pajak! Tekan <b>Enter</b> untuk otomatis menyederhanakan cell jadi angka total.</i>
+                                💡 <i>Ketik rumus/penjumlahan langsung di kotak cell (misal <code>10+10+10</code>). Tekan <b>Enter</b> untuk menyederhanakan cell jadi angka total.</i>
                             </div>
                         </div>
 
-                        <!-- 3. Pajak TP (%) & Harga per 1M (Rp) -->
                         <div class="row g-2 mb-3">
                             <div class="col-6">
                                 <label class="form-label text-muted small fw-bold">PAJAK TP (%)</label>
@@ -198,8 +107,7 @@
                             </div>
                         </div>
 
-                        <!-- 4. Kategori Kingdom / KD (Opsional -> Masuk ke Dashboard Stok) -->
-                        <div class="p-3 bg-light rounded border mb-3">
+                        <div class="p-3 bg-light rounded-3 border border-dashed mb-3">
                             <div class="mb-2">
                                 <label class="form-label text-dark small fw-bold mb-1">
                                     <i class="bi bi-geo-alt-fill text-danger me-1"></i> NOMOR KINGDOM / KD (OPSIONAL)
@@ -209,11 +117,10 @@
                                     <input type="number" class="form-control bg-white" name="kd_number" id="input_kd" placeholder="Contoh: 2359" value="{{ old('kd_number', session('kd_number', '')) }}" oninput="toggleKdActionUI()">
                                 </div>
                                 <div class="form-text small text-muted mt-1" style="font-size: 11px;">
-                                    <i class="bi bi-info-circle text-primary"></i> <b>Logika Sistem:</b> Jika KD diisi (contoh: <code>2359</code>), hasil bersih RSS <b>langsung masuk ke Dashboard Stok</b>. Jika dikosongkan, hanya hitung di layar tanpa masuk ke dashboard manapun.
+                                    <i class="bi bi-info-circle text-primary"></i> Jika KD diisi (contoh: <code>2359</code>), hasil bersih RSS <b>langsung masuk ke Dashboard Stok</b>.
                                 </div>
                             </div>
 
-                            <!-- Opsi Aksi Stok KD -->
                             <div class="mt-2" id="box_stock_action">
                                 <label class="form-label text-muted small fw-bold mb-1" style="font-size: 11px;">AKSI KE STOK KD</label>
                                 @php $selectedAction = old('stock_action', session('stock_action', 'add')); @endphp
@@ -225,7 +132,7 @@
                             </div>
                         </div>
 
-                        <button type="submit" class="btn btn-primary w-100 fw-bold py-2 shadow-sm">
+                        <button type="submit" class="btn btn-primary w-100 fw-bold py-2">
                             <i class="bi bi-calculator-fill me-2"></i> Hitung Sekarang
                         </button>
                     </form>
@@ -237,10 +144,9 @@
         <div class="col-lg-7">
             @php
                 $hasSessionResult = session('result');
-                $isTargetMode = (session('calc_mode') === 'target_net');
             @endphp
 
-            <div class="card shadow-sm border-top border-4 {{ $hasSessionResult && session('saved_to_dashboard') ? 'border-success' : 'border-primary' }}">
+            <div class="card border-top border-4 {{ $hasSessionResult && session('saved_to_dashboard') ? 'border-success' : 'border-primary' }}">
                 <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
                     <h5 class="fw-bold m-0 text-dark">
                         <i class="bi bi-receipt text-primary me-2"></i>Hasil Kalkulasi & Tagihan
@@ -250,7 +156,7 @@
                             @if(session('calc_mode') === 'deduct_tax')
                                 <span class="badge bg-primary-subtle text-primary border">Mode: Total RSS - Pajak</span>
                             @else
-                                <span class="badge bg-info-subtle text-info border">Mode: Target Diterima Bersih</span>
+                                <span class="badge bg-info-subtle text-info-emphasis border">Mode: Target Diterima Bersih</span>
                             @endif
                         @else
                             <span class="badge bg-secondary-subtle text-secondary border" id="js_badge_mode">Live Preview</span>
@@ -258,8 +164,7 @@
                     </div>
                 </div>
 
-                <div class="card-body p-4">
-                    <!-- Status Notifikasi Dashboard Stok -->
+                <div class="card-body p-3 p-md-4">
                     <div id="stock_status_alert">
                         @if($hasSessionResult)
                             @if(session('saved_to_dashboard'))
@@ -291,10 +196,9 @@
                         @endif
                     </div>
 
-                    <!-- 4 Ringkasan Angka Utama -->
                     <div class="row g-2 mb-4 text-center">
                         <div class="col-6 col-md-3">
-                            <div class="bg-light p-3 rounded border">
+                            <div class="bg-light p-3 rounded-3 border">
                                 <div class="text-muted small fw-bold" id="lbl_stat_input">TOTAL INPUT</div>
                                 <div class="fs-4 fw-bold text-dark mt-1" id="res_total_input">
                                     {{ $hasSessionResult ? session('total_gross') : '0' }}<span class="fs-6 text-muted fw-normal">M</span>
@@ -302,7 +206,7 @@
                             </div>
                         </div>
                         <div class="col-6 col-md-3">
-                            <div class="bg-light p-3 rounded border">
+                            <div class="bg-light p-3 rounded-3 border">
                                 <div class="text-muted small fw-bold">POTONGAN PAJAK</div>
                                 <div class="fs-4 fw-bold text-danger mt-1" id="res_total_tax">
                                     {{ $hasSessionResult ? session('total_tax') : '0' }}<span class="fs-6 text-muted fw-normal">M</span>
@@ -310,7 +214,7 @@
                             </div>
                         </div>
                         <div class="col-6 col-md-3">
-                            <div class="bg-light p-3 rounded border">
+                            <div class="bg-light p-3 rounded-3 border">
                                 <div class="text-muted small fw-bold" id="lbl_stat_net">TOTAL BERSIH</div>
                                 <div class="fs-4 fw-bold text-success mt-1" id="res_total_net">
                                     {{ $hasSessionResult ? session('total_net') : '0' }}<span class="fs-6 text-muted fw-normal">M</span>
@@ -318,7 +222,7 @@
                             </div>
                         </div>
                         <div class="col-6 col-md-3">
-                            <div class="bg-light p-3 rounded border">
+                            <div class="bg-light p-3 rounded-3 border">
                                 <div class="text-muted small fw-bold">TOTAL TAGIHAN</div>
                                 <div class="fs-5 fw-bold text-primary mt-1" id="res_total_price">
                                     Rp {{ $hasSessionResult ? number_format(session('total_price'), 0, ',', '.') : '0' }}
@@ -327,9 +231,8 @@
                         </div>
                     </div>
 
-                    <!-- Tabel Rincian F, W, S, G -->
                     <div class="table-responsive mb-4">
-                        <table class="table table-bordered table-hover align-middle mb-0" style="font-size: 13px;">
+                        <table class="table table-bordered table-hover table-centered mb-0" style="font-size: 13px;">
                             <thead class="table-light">
                                 <tr>
                                     <th>TIPE RSS</th>
@@ -385,15 +288,13 @@
                         </table>
                     </div>
 
-                    <!-- Tombol Cepat: Salin Format WhatsApp -->
                     <div class="mb-3">
-                        <button type="button" class="btn btn-success w-100 fw-bold py-2 shadow-sm d-flex align-items-center justify-content-center gap-2" onclick="copyWhatsAppFormat()">
+                        <button type="button" class="btn btn-success w-100 fw-bold py-2 d-flex align-items-center justify-content-center gap-2" onclick="copyWhatsAppFormat()">
                             <i class="bi bi-whatsapp fs-5"></i>
                             <span>Salin Format Chat WhatsApp (Siap Kirim)</span>
                         </button>
                     </div>
 
-                    <!-- Form Opsional: Catat ke Buku Kas -->
                     @if($hasSessionResult && session('total_net') > 0)
                         <div class="card bg-light border p-3">
                             <h6 class="fw-bold text-dark mb-2"><i class="bi bi-journal-plus me-1 text-primary"></i> Opsional: Catat Transaksi ke Buku Kas</h6>
@@ -423,12 +324,10 @@
             </div>
         </div>
     </div>
-</div>
+@endsection
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-
+@push('scripts')
 <script>
-    // Update tampilan Radio Card Mode
     function updateModeUI() {
         const isDeduct = document.getElementById('mode_deduct').checked;
         document.querySelectorAll('.mode-card').forEach(el => el.classList.remove('active'));
@@ -450,14 +349,13 @@
         calculateRealtime();
     }
 
-    // Toggle info aksi KD
     function toggleKdActionUI() {
         const kdVal = document.getElementById('input_kd').value.trim();
         const kdNote = document.getElementById('js_kd_preview_note');
         if (kdNote) {
             if (kdVal) {
                 kdNote.innerHTML = `<i class="bi bi-check-circle text-success me-2"></i> Nomor KD <b>#${kdVal}</b> terisi. Saat diklik 'Hitung', hasil bersih otomatis <b>MASUK ke Dashboard Stok KD #${kdVal}</b>.`;
-                kdNote.className = "alert alert-success-subtle border border-success-subtle d-flex align-items-center mb-4 text-dark small";
+                kdNote.className = "alert alert-success border border-success-subtle d-flex align-items-center mb-4 small";
             } else {
                 kdNote.innerHTML = `<i class="bi bi-info-circle text-primary me-2"></i> Mode simulasi: KD kosong, hasil <b>tidak akan masuk ke dashboard manapun</b>.`;
                 kdNote.className = "alert alert-light border d-flex align-items-center mb-4 text-muted small";
@@ -465,31 +363,12 @@
         }
     }
 
-    // Helper fungsi aman parsing ekspresi matematika di cell RSS (contoh: 10+10+10 -> 30)
     function parseMathExpression(val) {
-        if (!val) return 0;
-        if (typeof val === 'number') return val;
-        let str = String(val).trim().replace(/^=\s*/, '').replace(/,/g, '.');
-        str = str.replace(/[^0-9+\-*/.()]/g, '');
-        if (!str) return 0;
-        // Hapus operator di ujung jika user masih dalam proses mengetik
-        str = str.replace(/[+\-*/]+$/, '').trim();
-        if (!str) return 0;
-        try {
-            const evaluated = Function('"use strict"; return (' + str + ')')();
-            return (typeof evaluated === 'number' && isFinite(evaluated)) ? Math.max(0, evaluated) : 0;
-        } catch (e) {
-            const parts = str.split('+');
-            let sum = 0;
-            for (const p of parts) {
-                const n = parseFloat(p.trim());
-                if (!isNaN(n)) sum += n;
-            }
-            return Math.max(0, sum);
-        }
+        if (window.parseRssMath) return window.parseRssMath(val);
+        const n = parseFloat(val);
+        return isNaN(n) ? 0 : Math.max(0, n);
     }
 
-    // Terapkan hasil evaluasi ekspresi ke input cell jika user klik badge preview
     function applyEvaluatedValue(res) {
         const inputEl = document.getElementById('input_' + res);
         if (!inputEl) return;
@@ -503,7 +382,6 @@
         }
     }
 
-    // Tekan Enter di cell untuk langsung menyederhanakan ekspresi matematika jadi total
     function handleEnterCalculate(event, inputEl) {
         if (event.key === 'Enter') {
             event.preventDefault();
@@ -518,7 +396,6 @@
         }
     }
 
-    // Kalkulasi Realtime di Browser saat user mengetik
     function calculateRealtime() {
         const isDeduct = document.getElementById('mode_deduct').checked;
         const taxVal = parseFloat(document.getElementById('input_tax').value) || 0;
@@ -528,7 +405,6 @@
         document.querySelectorAll('.tax-rate-display').forEach(el => el.innerText = taxVal);
 
         const resources = ['food', 'wood', 'stone', 'gold'];
-        let totalInput = 0;
         let totalGross = 0;
         let totalTax = 0;
         let totalNet = 0;
@@ -538,15 +414,13 @@
             const rawVal = inputEl ? (inputEl.value || '').trim() : '';
             const hasFormula = /[\+\-\*\/]/.test(rawVal);
             const val = parseMathExpression(rawVal);
-            totalInput += val;
 
-            // Update badge preview di sebelah kanan input box
             const badge = document.getElementById('badge_preview_' + res);
             if (badge) {
                 if (hasFormula && val > 0) {
                     const disp = (Math.round(val * 100) / 100);
                     badge.innerText = '= ' + disp + 'M';
-                    badge.className = 'input-group-text bg-success text-white fw-bold rss-badge-preview shadow-sm';
+                    badge.className = 'input-group-text bg-success text-white fw-bold rss-badge-preview shadow-xs';
                     badge.title = 'Hasil: ' + disp + 'M (Klik atau tekan Enter untuk menyederhanakan)';
                 } else {
                     badge.innerText = 'M';
@@ -555,10 +429,7 @@
                 }
             }
 
-            let gross = 0;
-            let tax = 0;
-            let net = 0;
-
+            let gross = 0, tax = 0, net = 0;
             if (val > 0) {
                 if (isDeduct) {
                     gross = val;
@@ -574,10 +445,8 @@
             totalGross += gross;
             totalTax += tax;
             totalNet += net;
-
             const subPrice = net * pricePerM;
 
-            // Update row di tabel
             const tdInput = document.getElementById('td_' + res + '_input');
             const tdTax = document.getElementById('td_' + res + '_tax');
             const tdNet = document.getElementById('td_' + res + '_net');
@@ -602,19 +471,16 @@
         });
 
         const totalPrice = Math.round(totalNet * pricePerM);
-
-        // Update 4 Ringkasan Angka
         const resInput = document.getElementById('res_total_input');
         const resTax = document.getElementById('res_total_tax');
         const resNet = document.getElementById('res_total_net');
         const resPrice = document.getElementById('res_total_price');
 
-        if (resInput) resInput.innerHTML = (isDeduct ? totalGross.toFixed(2) : totalGross.toFixed(2)) + '<span class="fs-6 text-muted fw-normal">M</span>';
+        if (resInput) resInput.innerHTML = totalGross.toFixed(2) + '<span class="fs-6 text-muted fw-normal">M</span>';
         if (resTax) resTax.innerHTML = totalTax.toFixed(2) + '<span class="fs-6 text-muted fw-normal">M</span>';
         if (resNet) resNet.innerHTML = totalNet.toFixed(2) + '<span class="fs-6 text-muted fw-normal">M</span>';
         if (resPrice) resPrice.innerText = 'Rp ' + totalPrice.toLocaleString('id-ID');
 
-        // Update Tabel Footer
         const tfInput = document.getElementById('tf_total_input');
         const tfTax = document.getElementById('tf_total_tax');
         const tfNet = document.getElementById('tf_total_net');
@@ -626,12 +492,9 @@
         if (tfPrice) tfPrice.innerText = totalPrice > 0 ? 'Rp ' + totalPrice.toLocaleString('id-ID') : '-';
     }
 
-    // Jalankan sekali saat load
     document.addEventListener('DOMContentLoaded', function() {
         updateModeUI();
         toggleKdActionUI();
     });
 </script>
-<script src="/js/satset.js"></script>
-</body>
-</html>
+@endpush
