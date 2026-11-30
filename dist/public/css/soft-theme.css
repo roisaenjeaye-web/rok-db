@@ -23,8 +23,8 @@
     --bs-danger-bg-subtle: #f9ecee;
     --bs-danger-border-subtle: #eac3c7;
 
-    --bs-warning: #d49a3a;
-    --bs-warning-rgb: 212, 154, 58;
+    --bs-warning: #e0ae54;
+    --bs-warning-rgb: 224, 174, 84;
     --bs-warning-text-emphasis: #734e11;
     --bs-warning-bg-subtle: #fbf4e4;
     --bs-warning-border-subtle: #edd5a3;
@@ -145,36 +145,6 @@ body {
 
 .text-info {
     color: #3a7082 !important;
-}
-
-.bg-primary {
-    --bs-bg-opacity: 1;
-    background-color: rgba(72, 111, 168, var(--bs-bg-opacity)) !important;
-}
-
-.bg-success {
-    --bs-bg-opacity: 1;
-    background-color: rgba(56, 129, 101, var(--bs-bg-opacity)) !important;
-}
-
-.bg-danger {
-    --bs-bg-opacity: 1;
-    background-color: rgba(184, 75, 86, var(--bs-bg-opacity)) !important;
-}
-
-.bg-warning {
-    --bs-bg-opacity: 1;
-    background-color: rgba(224, 174, 84, var(--bs-bg-opacity)) !important;
-}
-
-.bg-info {
-    --bs-bg-opacity: 1;
-    background-color: rgba(71, 130, 150, var(--bs-bg-opacity)) !important;
-}
-
-.bg-dark {
-    --bs-bg-opacity: 1;
-    background-color: rgba(43, 54, 72, var(--bs-bg-opacity)) !important;
 }
 
 .border-danger {
