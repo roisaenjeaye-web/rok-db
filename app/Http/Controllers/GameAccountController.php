@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Models\ActivityLog;
 use App\Models\GameAccount;
 use App\Models\Character;
 use App\Models\KdFarmerStat;
@@ -61,8 +62,18 @@ class GameAccountController extends Controller
             return back()->with('error', $msg);
         }
 
+        $previousWorker = session('active_worker');
         // Simpan ke session
         session(['active_worker' => $worker]);
+
+        ActivityLog::record([
+            'credited_worker' => $worker,
+            'category' => 'Cooldown & Anti-Cheat',
+            'action' => 'switch_worker',
+            'target' => $worker,
+            'summary' => "Mengganti worker aktif: " . ($previousWorker ?: '-') . " -> {$worker}",
+            'details' => ['before' => $previousWorker, 'after' => $worker],
+        ]);
 
         // Simpan ke list worker jika nama baru
         $customWorkers = session('custom_workers', []);
@@ -141,10 +152,18 @@ class GameAccountController extends Controller
     {
         $email = $this->validateAndNormalizeEmail($request);
 
-        GameAccount::create([
+        $account = GameAccount::create([
             'email' => $email,
             'password' => $request->password,
             'notes' => $request->notes,
+        ]);
+
+        ActivityLog::record([
+            'category' => 'Akun & Char',
+            'action' => 'tambah_akun',
+            'target' => $account->email,
+            'summary' => "Menambah akun Gmail {$account->email}",
+            'details' => ['notes' => $account->notes],
         ]);
 
         return back()->with('success', 'Akun Gmail ' . $email . ' berhasil dicatat!');
@@ -154,12 +173,22 @@ class GameAccountController extends Controller
     public function updateAccount(Request $request, $id)
     {
         $account = GameAccount::findOrFail($id);
+        $oldEmail = $account->email;
+        $oldNotes = $account->notes;
         $email = $this->validateAndNormalizeEmail($request, (int) $id);
 
         $account->update([
             'email' => $email,
             'password' => $request->password,
             'notes' => $request->notes,
+        ]);
+
+        ActivityLog::record([
+            'category' => 'Akun & Char',
+            'action' => 'edit_akun',
+            'target' => $account->email,
+            'summary' => "Mengubah akun {$oldEmail} -> {$account->email}",
+            'details' => ['before_email' => $oldEmail, 'after_email' => $account->email, 'before_notes' => $oldNotes, 'after_notes' => $account->notes],
         ]);
 
         return back()->with('success', 'Akun Gmail ' . $account->email . ' berhasil diperbarui!');
@@ -176,6 +205,14 @@ class GameAccountController extends Controller
             $account->characters()->delete();
             $account->delete();
         });
+
+        ActivityLog::record([
+            'category' => 'Akun & Char',
+            'action' => 'hapus_akun',
+            'target' => $email,
+            'summary' => "Menghapus permanen akun {$email} beserta {$charCount} karakter",
+            'details' => ['deleted_chars' => $charCount],
+        ]);
 
         return back()->with('success', "Akun {$email} beserta {$charCount} karakternya berhasil dihapus permanen!");
     }
@@ -205,6 +242,16 @@ class GameAccountController extends Controller
             ['food' => 0, 'wood' => 0, 'stone' => 0, 'gold' => 0, 'cooldown_hours' => 4.0]
         );
 
+        $accEmail = GameAccount::whereKey($request->game_account_id)->value('email') ?? ('#' . $request->game_account_id);
+        ActivityLog::record([
+            'category' => 'Akun & Char',
+            'action' => 'suntik_char',
+            'kd_number' => (int) $request->kd_number,
+            'target' => $accEmail,
+            'summary' => "Menambahkan {$request->jumlah} char ke akun {$accEmail} di KD #{$request->kd_number}",
+            'details' => ['jumlah' => (int) $request->jumlah, 'ign' => $request->ign ?: ('Farm KD ' . $request->kd_number)],
+        ]);
+
         return back()->with('success', $request->jumlah . ' Karakter berhasil dimasukkan ke KD #' . $request->kd_number . '!');
     }
 
@@ -217,6 +264,8 @@ class GameAccountController extends Controller
             'kd_number' => 'required|numeric',
         ]);
 
+        $before = ['ign' => $char->ign, 'kd_number' => (int) $char->kd_number];
+
         $char->update([
             'ign' => $request->ign,
             'kd_number' => $request->kd_number,
@@ -226,6 +275,15 @@ class GameAccountController extends Controller
             ['kd_number' => $request->kd_number],
             ['food' => 0, 'wood' => 0, 'stone' => 0, 'gold' => 0, 'cooldown_hours' => 4.0]
         );
+
+        ActivityLog::record([
+            'category' => 'Akun & Char',
+            'action' => 'edit_char',
+            'kd_number' => (int) $char->kd_number,
+            'target' => "{$char->ign} (Char #{$char->id})",
+            'summary' => "Edit char #{$char->id}: {$before['ign']} (KD #{$before['kd_number']}) -> {$char->ign} (KD #{$char->kd_number})",
+            'details' => ['before' => $before, 'after' => ['ign' => $char->ign, 'kd_number' => (int) $char->kd_number]],
+        ]);
 
         return back()->with('success', "Karakter {$char->ign} di KD #{$char->kd_number} berhasil diperbarui!");
     }
@@ -243,7 +301,18 @@ class GameAccountController extends Controller
 
         $char = Character::findOrFail($id);
         $ign = $char->ign;
+        $kdNum = $char->kd_number;
+        $farmCount = (int) $char->farm_count;
         $char->delete();
+
+        ActivityLog::record([
+            'category' => 'Akun & Char',
+            'action' => 'hapus_char',
+            'kd_number' => (int) $kdNum,
+            'target' => "{$ign} (Char #{$id})",
+            'summary' => "Menghapus permanen char {$ign} di KD #{$kdNum} (riwayat macul: {$farmCount}x)",
+            'details' => ['farm_count' => $farmCount],
+        ]);
 
         return back()->with('success', "Karakter {$ign} berhasil dihapus permanen!");
     }
@@ -281,6 +350,16 @@ class GameAccountController extends Controller
         });
 
         $msg = "Char {$char->ign} selesai difarm oleh {$worker}! Jeda {$cooldownHours} jam dimulai.";
+
+        ActivityLog::record([
+            'credited_worker' => $worker,
+            'category' => 'Panen',
+            'action' => 'panen_char',
+            'kd_number' => (int) $char->kd_number,
+            'target' => "{$char->ign} (Char #{$char->id})",
+            'summary' => "Panen 1 char {$char->ign} di KD #{$char->kd_number} atas nama {$worker}",
+            'details' => ['after_farm_count' => (int) $char->farm_count, 'cooldown_hours' => $cooldownHours],
+        ]);
 
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
@@ -352,6 +431,18 @@ class GameAccountController extends Controller
             }
 
             $msg = "{$updatedCount} Char di KD #{$request->kd_number} selesai difarm oleh {$worker}! Jeda {$cooldownHours} jam dimulai.";
+
+            $accEmail = GameAccount::whereKey($request->game_account_id)->value('email') ?? ('#' . $request->game_account_id);
+            ActivityLog::record([
+                'credited_worker' => $worker,
+                'category' => 'Panen',
+                'action' => 'panen_bulk_akun',
+                'kd_number' => (int) $request->kd_number,
+                'target' => $accEmail,
+                'summary' => "Panen {$updatedCount} char akun {$accEmail} di KD #{$request->kd_number} atas nama {$worker}",
+                'details' => ['updated_chars' => $updatedCount, 'cooldown_hours' => $cooldownHours],
+            ]);
+
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json(['success' => true, 'message' => $msg, 'count' => $updatedCount]);
             }
@@ -509,6 +600,17 @@ class GameAccountController extends Controller
         }
 
         $msg = "⚡ BOMBASTIS! {$result['count']} Char di KD #{$kd} dipanen serentak oleh {$worker}! Jeda {$cooldownHours} jam dimulai. (Total KD: {$result['stat']->farm_count}x)";
+
+        ActivityLog::record([
+            'credited_worker' => $worker,
+            'category' => 'Panen',
+            'action' => 'panen_serentak_kd',
+            'kd_number' => (int) $kd,
+            'target' => "KD #{$kd}",
+            'summary' => "Panen serentak {$result['count']} char di KD #{$kd} atas nama {$worker} (Total KD: {$result['stat']->farm_count}x)",
+            'details' => ['panen_chars' => $result['count'], 'total_kd_after' => (int) $result['stat']->farm_count, 'cooldown_hours' => $cooldownHours],
+        ]);
+
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
                 'success' => true,
@@ -549,6 +651,15 @@ class GameAccountController extends Controller
 
         $msg = "⏱️ Waktu jeda macul KD #{$kd} berhasil diatur menjadi {$cooldownHours} Jam sekali!";
 
+        ActivityLog::record([
+            'category' => 'Cooldown & Anti-Cheat',
+            'action' => 'set_cooldown_kd',
+            'kd_number' => (int) $kd,
+            'target' => "KD #{$kd}",
+            'summary' => "Mengatur siklus cooldown KD #{$kd} menjadi {$cooldownHours} jam",
+            'details' => ['cooldown_hours' => $cooldownHours, 'is_kd_muted' => BotSetting::getBoolean("kd_mute_{$kd}", false)],
+        ]);
+
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
                 'success' => true,
@@ -576,6 +687,15 @@ class GameAccountController extends Controller
         $role = auth()->user()->isAdmin() ? 'Admin' : 'Operator';
         $statusStr = $newStatus ? 'dimatikan (Mode Tidur)' : 'diaktifkan kembali';
         $msg = "😴 Pengingat/CD KD #{$kd} berhasil {$statusStr} oleh {$role} {$user}!";
+
+        ActivityLog::record([
+            'category' => 'Cooldown & Anti-Cheat',
+            'action' => 'toggle_tidur_kd',
+            'kd_number' => (int) $kd,
+            'target' => "KD #{$kd}",
+            'summary' => $newStatus ? "Mengaktifkan Mode Tidur Bot CD untuk KD #{$kd}" : "Membangunkan Bot CD untuk KD #{$kd}",
+            'details' => ['before_muted' => $current, 'after_muted' => $newStatus],
+        ]);
 
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
@@ -762,6 +882,8 @@ class GameAccountController extends Controller
             \Illuminate\Support\Facades\Cache::put($debounceKey, true, now()->addMilliseconds(600));
         }
 
+        $beforeKdCount = (int) (KdFarmerStat::where('kd_number', $kd)->where('worker_name', $worker)->value('farm_count') ?? 0);
+
         $stat = DB::transaction(function () use ($kd, $worker, $action, $customCount, $request) {
             if ($action === 'decrement') {
                 $s = KdFarmerStat::decrementCount((int)$kd, $worker, 1);
@@ -783,6 +905,22 @@ class GameAccountController extends Controller
 
             return $s;
         });
+
+        $afterKdCount = $stat ? (int) $stat->farm_count : 0;
+        ActivityLog::record([
+            'credited_worker' => $worker,
+            'category' => 'Adjust Log',
+            'action' => 'adjust_kd_log',
+            'kd_number' => (int) $kd,
+            'target' => "KD #{$kd} ({$worker})",
+            'summary' => "Adjust log macul {$worker} di KD #{$kd} ({$action}): {$beforeKdCount}x -> {$afterKdCount}x",
+            'details' => [
+                'mode' => $action,
+                'before' => $beforeKdCount,
+                'after' => $afterKdCount,
+                'apply_to_chars' => $request->boolean('apply_to_chars'),
+            ],
+        ]);
 
         if ($action === 'decrement') {
             $msg = "Log farm {$worker} di KD #{$kd} dikurangi 1. Sekarang: {$stat->farm_count}x.";
@@ -831,14 +969,36 @@ class GameAccountController extends Controller
         $customCount = (int) $request->input('custom_count', 0);
 
         if ($action === 'reset_cooldown') {
+            $wasCooldown = $char->last_farmed_at !== null;
             $char->last_farmed_at = null;
             $char->save();
             $msg = "Cooldown untuk char {$char->ign} berhasil di-reset (status: Siap Panen)!";
+
+            ActivityLog::record([
+                'category' => 'Cooldown & Anti-Cheat',
+                'action' => 'reset_cooldown_char',
+                'kd_number' => (int) $char->kd_number,
+                'target' => "{$char->ign} (Char #{$char->id})",
+                'summary' => "Reset cooldown char {$char->ign} di KD #{$char->kd_number} menjadi Siap Panen",
+                'details' => ['was_on_cooldown' => $wasCooldown],
+            ]);
         } else {
+            $beforeWorkerCount = (int) (($char->farmer_stats ?? [])[$worker] ?? 0);
             DB::transaction(function () use ($char, $worker, $action, $customCount) {
                 $char->adjustFarmLog($worker, $action, $customCount);
             });
+            $afterWorkerCount = (int) (($char->farmer_stats ?? [])[$worker] ?? 0);
             $msg = "Log {$worker} untuk char {$char->ign} berhasil diubah! (Total: {$char->farm_count}x)";
+
+            ActivityLog::record([
+                'credited_worker' => $worker,
+                'category' => 'Adjust Log',
+                'action' => 'adjust_char_log',
+                'kd_number' => (int) $char->kd_number,
+                'target' => "{$char->ign} (Char #{$char->id})",
+                'summary' => "Adjust log char {$char->ign} milik {$worker} ({$action}): {$beforeWorkerCount}x -> {$afterWorkerCount}x",
+                'details' => ['mode' => $action, 'before' => $beforeWorkerCount, 'after' => $afterWorkerCount],
+            ]);
         }
 
         if ($request->ajax() || $request->wantsJson()) {
@@ -883,6 +1043,15 @@ class GameAccountController extends Controller
 
         $msg = "✅ {$charsCount} Char di KD #{$kd} berhasil di-Get Ready (cooldown direset, siap panen sekarang)!";
 
+        ActivityLog::record([
+            'category' => 'Cooldown & Anti-Cheat',
+            'action' => 'get_ready_kd',
+            'kd_number' => (int) $kd,
+            'target' => "KD #{$kd}",
+            'summary' => "Klik Get Ready KD #{$kd} — mereset cooldown {$charsCount} char jadi siap panen sekarang",
+            'details' => ['reset_count' => $charsCount],
+        ]);
+
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
                 'success' => true,
@@ -903,6 +1072,14 @@ class GameAccountController extends Controller
         $char->save();
 
         $msg = "✅ Char {$char->ign} berhasil di-Get Ready (siap panen sekarang)!";
+
+        ActivityLog::record([
+            'category' => 'Cooldown & Anti-Cheat',
+            'action' => 'get_ready_char',
+            'kd_number' => (int) $char->kd_number,
+            'target' => "{$char->ign} (Char #{$char->id})",
+            'summary' => "Klik Get Ready char {$char->ign} di KD #{$char->kd_number}",
+        ]);
 
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
@@ -957,6 +1134,15 @@ class GameAccountController extends Controller
         $user = auth()->user() ? auth()->user()->name : 'Operator';
         $msg = "⏱️ Cooldown KD #{$kd} berhasil ditambah {$minutes} Menit oleh {$user}! Hanya berlaku untuk siklus ini.";
 
+        ActivityLog::record([
+            'category' => 'Cooldown & Anti-Cheat',
+            'action' => 'extend_cooldown_kd',
+            'kd_number' => (int) $kd,
+            'target' => "KD #{$kd}",
+            'summary' => "Menambah +CD {$minutes} menit untuk KD #{$kd} ({$charsCount} char)",
+            'details' => ['added_minutes' => $minutes, 'chars_count' => $charsCount],
+        ]);
+
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
                 'success' => true,
@@ -992,6 +1178,15 @@ class GameAccountController extends Controller
 
         $user = auth()->user() ? auth()->user()->name : 'Operator';
         $msg = "⏱️ Cooldown char {$char->ign} berhasil ditambah {$minutes} Menit oleh {$user}!";
+
+        ActivityLog::record([
+            'category' => 'Cooldown & Anti-Cheat',
+            'action' => 'extend_cooldown_char',
+            'kd_number' => (int) $char->kd_number,
+            'target' => "{$char->ign} (Char #{$char->id})",
+            'summary' => "Menambah +CD {$minutes} menit untuk char {$char->ign} di KD #{$char->kd_number}",
+            'details' => ['added_minutes' => $minutes],
+        ]);
 
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
@@ -1040,6 +1235,16 @@ class GameAccountController extends Controller
             $kingdom->locked_at = null;
             $kingdom->save();
 
+            ActivityLog::record([
+                'credited_worker' => $worker,
+                'category' => 'Cooldown & Anti-Cheat',
+                'action' => 'lepas_kunci_kd',
+                'kd_number' => (int) $kd,
+                'target' => "KD #{$kd}",
+                'summary' => "Melepas kunci sesi KD #{$kd} (pengunci sebelumnya: " . ($currentLocker ?: '-') . ")",
+                'details' => ['previous_locker' => $currentLocker],
+            ]);
+
             $msg = "🔓 Kunci KD #{$kd} berhasil dilepas. Sekarang bebas dikerjakan siapa saja!";
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
@@ -1058,6 +1263,15 @@ class GameAccountController extends Controller
         $kingdom->locked_by = $worker;
         $kingdom->locked_at = now();
         $kingdom->save();
+
+        ActivityLog::record([
+            'credited_worker' => $worker,
+            'category' => 'Cooldown & Anti-Cheat',
+            'action' => 'kunci_kd',
+            'kd_number' => (int) $kd,
+            'target' => "KD #{$kd}",
+            'summary' => "Mengunci sesi KD #{$kd} atas nama {$worker}",
+        ]);
 
         $msg = "🔒 KD #{$kd} berhasil Anda kunci (Operator: {$worker}). Joki lain akan melihat tanda bahwa Anda sedang macul!";
         if ($request->ajax() || $request->wantsJson()) {

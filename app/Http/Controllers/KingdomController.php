@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Models\ActivityLog;
 use App\Models\Kingdom;
 use App\Models\KdFarmerStat;
 use App\Models\Character;
@@ -126,11 +127,20 @@ class KingdomController extends Controller
             return back()->with('error', '❌ Gaji hanya dapat dicatat untuk Operator Joki, bukan Admin!');
         }
 
-        Salary::create([
+        $salary = Salary::create([
             'worker_name' => $request->worker_name,
             'amount' => $request->amount,
             'notes' => $request->notes,
             'date' => $request->date ?: now()->toDateString(),
+        ]);
+
+        ActivityLog::record([
+            'credited_worker' => $salary->worker_name,
+            'category' => 'Gaji',
+            'action' => 'tambah_gaji',
+            'target' => $salary->worker_name,
+            'summary' => "Input gaji Rp " . number_format($salary->amount, 0, ',', '.') . " untuk {$salary->worker_name}",
+            'details' => ['amount' => (float) $salary->amount, 'date' => $salary->date, 'notes' => $salary->notes],
         ]);
 
         return back()->with('success', 'Catatan gaji Rp ' . number_format($request->amount, 0, ',', '.') . ' untuk ' . $request->worker_name . ' berhasil dicatat!');
@@ -156,11 +166,23 @@ class KingdomController extends Controller
             return back()->with('error', '❌ Gaji hanya dapat dicatat untuk Operator Joki, bukan Admin!');
         }
 
+        $oldAmount = (float) $salary->amount;
+        $oldWorker = $salary->worker_name;
+
         $salary->update([
             'worker_name' => $request->worker_name,
             'amount' => $request->amount,
             'notes' => $request->notes,
             'date' => $request->date ?: $salary->date,
+        ]);
+
+        ActivityLog::record([
+            'credited_worker' => $salary->worker_name,
+            'category' => 'Gaji',
+            'action' => 'edit_gaji',
+            'target' => $salary->worker_name,
+            'summary' => "Edit gaji {$oldWorker} Rp " . number_format($oldAmount, 0, ',', '.') . " -> {$salary->worker_name} Rp " . number_format($salary->amount, 0, ',', '.'),
+            'details' => ['before_amount' => $oldAmount, 'after_amount' => (float) $salary->amount, 'notes' => $salary->notes],
         ]);
 
         return back()->with('success', 'Data gaji ' . $salary->worker_name . ' berhasil diperbarui!');
@@ -175,7 +197,17 @@ class KingdomController extends Controller
 
         $salary = Salary::findOrFail($id);
         $worker = $salary->worker_name;
+        $amount = (float) $salary->amount;
         $salary->delete();
+
+        ActivityLog::record([
+            'credited_worker' => $worker,
+            'category' => 'Gaji',
+            'action' => 'hapus_gaji',
+            'target' => $worker,
+            'summary' => "Menghapus catatan gaji {$worker} sebesar Rp " . number_format($amount, 0, ',', '.'),
+            'details' => ['deleted_amount' => $amount],
+        ]);
 
         return back()->with('success', 'Catatan gaji ' . $worker . ' berhasil dihapus!');
     }
@@ -187,13 +219,21 @@ class KingdomController extends Controller
             'cooldown_hours' => 'nullable|numeric|min:0.1|max:48',
         ]);
 
-        Kingdom::create([
+        $kd = Kingdom::create([
             'kd_number' => $request->kd_number,
             'cooldown_hours' => $request->cooldown_hours ?? 4.0,
             'food' => $request->food ?? 0,
             'wood' => $request->wood ?? 0,
             'stone' => $request->stone ?? 0,
             'gold' => $request->gold ?? 0,
+        ]);
+
+        ActivityLog::record([
+            'category' => 'Stok & KD',
+            'action' => 'tambah_stok_kd',
+            'kd_number' => $kd->kd_number,
+            'target' => "KD #{$kd->kd_number}",
+            'summary' => "Menambah KD #{$kd->kd_number} (F:{$kd->food}M W:{$kd->wood}M S:{$kd->stone}M G:{$kd->gold}M, Jeda:{$kd->cooldown_hours}j)",
         ]);
 
         return back()->with('success', 'Kingdom & Stok KD #' . $request->kd_number . ' berhasil ditambahkan!');
@@ -213,12 +253,38 @@ class KingdomController extends Controller
             'cooldown_hours' => 'nullable|numeric|min:0.1|max:48',
         ]);
 
+        $before = [
+            'food' => (float) $kingdom->food,
+            'wood' => (float) $kingdom->wood,
+            'stone' => (float) $kingdom->stone,
+            'gold' => (float) $kingdom->gold,
+            'cd' => (float) ($kingdom->cooldown_hours ?? 4),
+        ];
+
         $kingdom->update([
             'cooldown_hours' => $request->cooldown_hours ?? $kingdom->cooldown_hours ?? 4.0,
             'food' => $request->food ?? 0,
             'wood' => $request->wood ?? 0,
             'stone' => $request->stone ?? 0,
             'gold' => $request->gold ?? 0,
+        ]);
+
+        ActivityLog::record([
+            'category' => 'Stok & KD',
+            'action' => 'edit_stok_kd',
+            'kd_number' => $kingdom->kd_number,
+            'target' => "KD #{$kingdom->kd_number}",
+            'summary' => "Update stok KD #{$kingdom->kd_number}: F {$before['food']}->{$kingdom->food}M, W {$before['wood']}->{$kingdom->wood}M, S {$before['stone']}->{$kingdom->stone}M, G {$before['gold']}->{$kingdom->gold}M",
+            'details' => [
+                'before' => $before,
+                'after' => [
+                    'food' => (float) $kingdom->food,
+                    'wood' => (float) $kingdom->wood,
+                    'stone' => (float) $kingdom->stone,
+                    'gold' => (float) $kingdom->gold,
+                    'cd' => (float) $kingdom->cooldown_hours,
+                ],
+            ],
         ]);
 
         return redirect('/stok')->with('success', 'Stok & Pengaturan KD #' . $kingdom->kd_number . ' berhasil diupdate!');
@@ -228,7 +294,17 @@ class KingdomController extends Controller
     {
         $kingdom = Kingdom::findOrFail($id);
         $kd_number = $kingdom->kd_number;
+        $snapshot = ['food' => $kingdom->food, 'wood' => $kingdom->wood, 'stone' => $kingdom->stone, 'gold' => $kingdom->gold];
         $kingdom->delete();
+
+        ActivityLog::record([
+            'category' => 'Stok & KD',
+            'action' => 'hapus_stok_kd',
+            'kd_number' => $kd_number,
+            'target' => "KD #{$kd_number}",
+            'summary' => "Menghapus data KD #{$kd_number} & stoknya",
+            'details' => $snapshot,
+        ]);
 
         return redirect('/stok')->with('success', 'KD #' . $kd_number . ' beserta stoknya berhasil dihapus permanen!');
     }

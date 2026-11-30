@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Models\ActivityLog;
 use App\Models\BotSetting;
 use App\Models\Kingdom;
 use App\Models\Character;
@@ -92,6 +93,14 @@ class BotNotificationController extends Controller
             ? "🔔 Bot Pengingat CD berhasil diaktifkan kembali oleh {$roleName} {$actorName}!"
             : "😴 Bot Pengingat CD dimatikan (Mode Tidur) oleh {$roleName} {$actorName}! Pengingat & spam dinonaktifkan.";
 
+        ActivityLog::record([
+            'category' => 'Bot WA',
+            'action' => 'toggle_bot_cd',
+            'target' => 'Global Bot CD',
+            'summary' => $newStatus ? "Mengaktifkan Bot Pengingat CD (Global)" : "Mematikan Bot Pengingat CD (Mode Tidur Global)",
+            'details' => ['before' => $current, 'after' => $newStatus],
+        ]);
+
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
                 'success' => true,
@@ -161,6 +170,21 @@ class BotNotificationController extends Controller
         if (!empty($fonnteToken)) {
             FonnteService::updateDeviceWebhook($webhookUrl, $fonnteToken);
         }
+
+        ActivityLog::record([
+            'category' => 'Bot WA',
+            'action' => 'update_setting_bot',
+            'target' => 'Setting Bot Fonnte',
+            'summary' => 'Memperbarui konfigurasi Bot WhatsApp Fonnte',
+            'details' => [
+                'target_phone' => BotSetting::get('target_phone', ''),
+                'is_auto_notify' => BotSetting::getBoolean('is_auto_notify', true),
+                'spam_unreplied_interval' => (int) BotSetting::get('spam_unreplied_interval', 30),
+                'max_work_minutes' => (int) BotSetting::get('max_work_minutes', 30),
+                'spam_overdue_interval' => (int) BotSetting::get('spam_overdue_interval', 15),
+                'quiet_hours_enabled' => BotSetting::getBoolean('quiet_hours_enabled', true),
+            ],
+        ]);
 
         return response()->json([
             'success' => true,
@@ -285,6 +309,15 @@ class BotNotificationController extends Controller
         $kingdom->replied_at = now();
         $kingdom->replied_by = $worker;
         $kingdom->save();
+
+        ActivityLog::record([
+            'credited_worker' => $worker,
+            'category' => 'Bot WA',
+            'action' => 'ack_otw_kd',
+            'kd_number' => (int) $kd,
+            'target' => "KD #{$kd}",
+            'summary' => "{$worker} menandai KD #{$kd} sedang dikerjakan (OTW)",
+        ]);
 
         $maxWorkMinutes = (int) BotSetting::get('max_work_minutes', 30);
         $spamOverdueInterval = (int) BotSetting::get('spam_overdue_interval', 15);

@@ -212,6 +212,269 @@
         </div>
     </div>
 
+    <!-- CARD AUDIT & EXPORT (Anti-Kecurangan: Operator + Admin) -->
+    @php
+        $baseExportParams = array_filter([
+            'from' => $auditFilters['from'] ?? '',
+            'to' => $auditFilters['to'] ?? '',
+            'actor' => ($auditFilters['actor'] ?? 'ALL') !== 'ALL' ? $auditFilters['actor'] : '',
+            'category' => ($auditFilters['category'] ?? 'ALL') !== 'ALL' ? $auditFilters['category'] : '',
+            'only_anomaly' => !empty($auditFilters['only_anomaly']) ? '1' : '',
+        ]);
+    @endphp
+    <div class="card mb-3" id="auditSection">
+        <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2 py-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="fw-bold text-dark">
+                    <i class="bi bi-file-earmark-spreadsheet-fill text-success me-1"></i> Audit Aktivitas & Export Data
+                </span>
+                <span class="badge bg-secondary-subtle text-secondary border">{{ $auditLogsTotal }} Log</span>
+            </div>
+            <div class="d-flex align-items-center gap-1 flex-wrap">
+                <a href="{{ route('admin.export', array_merge(['format' => 'xlsx'], $baseExportParams)) }}"
+                   class="btn btn-sm btn-success fw-semibold d-inline-flex align-items-center gap-1"
+                   id="btnExportXlsx"
+                   title="Download Excel 7-Sheet (Log Aktivitas, Ringkasan Semua Orang, Rekap Macul KD, Detail Char, Stok KD, Gaji, Order)">
+                    <i class="bi bi-file-earmark-excel-fill"></i>
+                    <span>Export Excel (.xlsx)</span>
+                </a>
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-outline-primary dropdown-toggle fw-semibold d-inline-flex align-items-center gap-1"
+                            type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="bi bi-filetype-csv"></i>
+                        <span>Export CSV</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border small">
+                        <li><a class="dropdown-item btn-export-csv" data-dataset="activity" href="{{ route('admin.export', array_merge(['format' => 'csv', 'dataset' => 'activity'], $baseExportParams)) }}"><i class="bi bi-list-check me-2 text-primary"></i>Log Aktivitas Kronologis</a></li>
+                        <li><a class="dropdown-item btn-export-csv" data-dataset="summary" href="{{ route('admin.export', array_merge(['format' => 'csv', 'dataset' => 'summary'], $baseExportParams)) }}"><i class="bi bi-people me-2 text-success"></i>Ringkasan Operator & Admin</a></li>
+                        <li><a class="dropdown-item btn-export-csv" data-dataset="kd_stats" href="{{ route('admin.export', array_merge(['format' => 'csv', 'dataset' => 'kd_stats'], $baseExportParams)) }}"><i class="bi bi-hammer me-2 text-warning"></i>Rekap Macul per KD</a></li>
+                        <li><a class="dropdown-item btn-export-csv" data-dataset="characters" href="{{ route('admin.export', array_merge(['format' => 'csv', 'dataset' => 'characters'], $baseExportParams)) }}"><i class="bi bi-person-badge me-2 text-info"></i>Detail Karakter (Raw DB)</a></li>
+                        <li><a class="dropdown-item btn-export-csv" data-dataset="kingdoms" href="{{ route('admin.export', array_merge(['format' => 'csv', 'dataset' => 'kingdoms'], $baseExportParams)) }}"><i class="bi bi-box-seam me-2 text-secondary"></i>Stok & Status KD</a></li>
+                        <li><a class="dropdown-item btn-export-csv" data-dataset="salaries" href="{{ route('admin.export', array_merge(['format' => 'csv', 'dataset' => 'salaries'], $baseExportParams)) }}"><i class="bi bi-wallet2 me-2 text-success"></i>Catatan Gaji</a></li>
+                        <li><a class="dropdown-item btn-export-csv" data-dataset="orders" href="{{ route('admin.export', array_merge(['format' => 'csv', 'dataset' => 'orders'], $baseExportParams)) }}"><i class="bi bi-journal-text me-2 text-danger"></i>Order Kas</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item fw-semibold btn-export-csv" data-dataset="all" href="{{ route('admin.export', array_merge(['format' => 'csv', 'dataset' => 'all'], $baseExportParams)) }}"><i class="bi bi-collection me-2 text-dark"></i>Semua Data (1 File CSV)</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-body p-3">
+            <!-- Filter Audit -->
+            <form method="GET" action="{{ route('admin.index') }}#auditSection" id="auditFilterForm" class="row g-2 align-items-end mb-3 pb-3 border-bottom">
+                <div class="col-6 col-md-2">
+                    <label class="form-label fw-bold text-muted mb-1">DARI TANGGAL</label>
+                    <input type="date" name="from" id="auditFilterFrom" value="{{ $auditFilters['from'] ?? '' }}" class="form-control form-control-sm">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label fw-bold text-muted mb-1">SAMPAI</label>
+                    <input type="date" name="to" id="auditFilterTo" value="{{ $auditFilters['to'] ?? '' }}" class="form-control form-control-sm">
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label fw-bold text-muted mb-1">PELAKU (OPERATOR / ADMIN)</label>
+                    <select name="actor" id="auditFilterActor" class="form-select form-select-sm">
+                        <option value="ALL">Semua Orang (Operator + Admin)</option>
+                        @foreach($auditActors as $actorOpt)
+                            <option value="{{ $actorOpt }}" {{ ($auditFilters['actor'] ?? 'ALL') === $actorOpt ? 'selected' : '' }}>{{ $actorOpt }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label fw-bold text-muted mb-1">KATEGORI</label>
+                    <select name="category" id="auditFilterCategory" class="form-select form-select-sm">
+                        <option value="ALL">Semua Kategori</option>
+                        @foreach($auditCategories as $catOpt)
+                            <option value="{{ $catOpt }}" {{ ($auditFilters['category'] ?? 'ALL') === $catOpt ? 'selected' : '' }}>{{ $catOpt }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-12 col-md-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div class="form-check m-0">
+                        <input class="form-check-input" type="checkbox" name="only_anomaly" value="1" id="auditFilterAnomaly" {{ !empty($auditFilters['only_anomaly']) ? 'checked' : '' }}>
+                        <label class="form-check-label small fw-semibold text-danger" for="auditFilterAnomaly" title="Tampilkan aksi sensitif: Get Ready / Reset Cooldown, Adjust Manual, Hapus Data, Admin Panen, atau Beda Worker">
+                            Hanya Anomali
+                        </label>
+                    </div>
+                    <div class="d-flex gap-1 ms-auto">
+                        <button type="submit" class="btn btn-sm btn-primary fw-semibold px-3">
+                            <i class="bi bi-funnel me-1"></i>Filter
+                        </button>
+                        <a href="{{ route('admin.index') }}#auditSection" class="btn btn-sm btn-outline-secondary" title="Reset Filter">
+                            <i class="bi bi-arrow-counterclockwise"></i>
+                        </a>
+                    </div>
+                </div>
+            </form>
+
+            <!-- Tabs Audit: Log Aktivitas & Ringkasan per Orang -->
+            <ul class="nav nav-pills nav-sm mb-3 gap-1" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active py-1 px-3 small fw-semibold" id="tab-audit-logs-btn" data-bs-toggle="pill" data-bs-target="#tab-audit-logs" type="button" role="tab">
+                        <i class="bi bi-clock-history me-1"></i>Log Aktivitas Terbaru ({{ $auditLogs->count() }}{{ $auditLogsTotal > 100 ? ' / ' . $auditLogsTotal : '' }})
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link py-1 px-3 small fw-semibold" id="tab-audit-summary-btn" data-bs-toggle="pill" data-bs-target="#tab-audit-summary" type="button" role="tab">
+                        <i class="bi bi-person-lines-fill me-1"></i>Ringkasan Operator & Admin ({{ count($auditUserSummary) }})
+                    </button>
+                </li>
+            </ul>
+
+            <div class="tab-content">
+                <!-- TAB 1: LOG AKTIVITAS -->
+                <div class="tab-pane fade show active" id="tab-audit-logs" role="tabpanel">
+                    <!-- Desktop Table -->
+                    <div class="table-responsive d-none d-md-block border rounded" style="max-height: 390px; overflow-y: auto;">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light sticky-top">
+                                <tr>
+                                    <th class="ps-3">WAKTU (WIB)</th>
+                                    <th>PELAKU LOGIN</th>
+                                    <th>ATAS NAMA</th>
+                                    <th>KATEGORI & KD</th>
+                                    <th>RINGKASAN AKSI</th>
+                                    <th>INDIKASI / FLAG</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($auditLogs as $log)
+                                    <tr class="{{ $log->anomaly_flag ? 'table-warning bg-opacity-25' : '' }}">
+                                        <td class="ps-3 text-muted text-nowrap" style="font-size: 11.5px;">
+                                            {{ $log->created_at->copy()->setTimezone('Asia/Jakarta')->format('d M Y H:i:s') }}
+                                        </td>
+                                        <td>
+                                            <span class="fw-semibold text-dark">{{ $log->actor_name }}</span>
+                                            @if($log->actor_role === 'Admin')
+                                                <span class="badge-role badge-role-admin ms-1">Admin</span>
+                                            @else
+                                                <span class="badge-role badge-role-operator ms-1">{{ $log->actor_role }}</span>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            @if($log->credited_worker)
+                                                <span class="fw-semibold {{ strcasecmp($log->credited_worker, $log->actor_name) !== 0 ? 'text-danger' : 'text-primary' }}">
+                                                    {{ $log->credited_worker }}
+                                                </span>
+                                            @else
+                                                <span class="text-muted">-</span>
+                                            @endif
+                                        </td>
+                                        <td class="text-nowrap">
+                                            <span class="badge bg-secondary-subtle text-secondary border">{{ $log->category }}</span>
+                                            @if($log->kd_number)
+                                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1">KD #{{ $log->kd_number }}</span>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            <div class="text-dark">{{ $log->summary }}</div>
+                                            @if($log->ip_address)
+                                                <div class="text-muted" style="font-size: 11px;">IP: {{ $log->ip_address }}</div>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            @if($log->anomaly_flag)
+                                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                                                    <i class="bi bi-exclamation-triangle-fill me-1"></i>{{ $log->anomaly_flag }}
+                                                </span>
+                                            @else
+                                                <span class="text-muted" style="font-size: 11px;">Normal</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="6" class="text-center py-4 text-muted">
+                                            <i class="bi bi-clipboard-check d-block fs-4 mb-1 opacity-50"></i>
+                                            Belum ada log aktivitas baru sejak fitur audit diaktifkan (silakan cek tab <b>Ringkasan</b> atau <b>Export Excel/CSV</b> untuk data macul, karakter, stok, gaji, & order historis).
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Mobile Log Cards -->
+                    <div class="d-md-none" style="max-height: 390px; overflow-y: auto;">
+                        @forelse($auditLogs as $log)
+                            <div class="mobile-card {{ $log->anomaly_flag ? 'border-warning' : '' }}">
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                    <div>
+                                        <span class="fw-bold text-dark">{{ $log->actor_name }}</span>
+                                        <span class="badge-role {{ $log->actor_role === 'Admin' ? 'badge-role-admin' : 'badge-role-operator' }} ms-1">{{ $log->actor_role }}</span>
+                                    </div>
+                                    <span class="text-muted text-nowrap" style="font-size: 11px;">{{ $log->created_at->copy()->setTimezone('Asia/Jakarta')->format('d/m H:i') }}</span>
+                                </div>
+                                <div class="small text-dark mb-1">{{ $log->summary }}</div>
+                                <div class="d-flex flex-wrap gap-1 align-items-center">
+                                    <span class="badge bg-secondary-subtle text-secondary border">{{ $log->category }}</span>
+                                    @if($log->kd_number)
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">KD #{{ $log->kd_number }}</span>
+                                    @endif
+                                    @if($log->anomaly_flag)
+                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">{{ $log->anomaly_flag }}</span>
+                                    @endif
+                                </div>
+                            </div>
+                        @empty
+                            <div class="text-center py-3 text-muted small">
+                                Belum ada log aktivitas baru; gunakan tombol <b>Export Excel / CSV</b> di atas untuk melihat seluruh rekap database historis.
+                            </div>
+                        @endforelse
+                    </div>
+                </div>
+
+                <!-- TAB 2: RINGKASAN SEMUA ORANG (OPERATOR + ADMIN) -->
+                <div class="tab-pane fade" id="tab-audit-summary" role="tabpanel">
+                    <div class="table-responsive border rounded">
+                        <table class="table table-hover align-middle mb-0 text-nowrap">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-3">NAMA & ROLE</th>
+                                    <th class="text-center">AKSI LOG</th>
+                                    <th class="text-center">PANEN</th>
+                                    <th class="text-center" title="Get Ready / Reset Cooldown">RESET CD</th>
+                                    <th class="text-center">ADJUST +/-</th>
+                                    <th class="text-center">HAPUS</th>
+                                    <th class="text-center">ANOMALI</th>
+                                    <th class="text-center">MACUL KD (DB)</th>
+                                    <th class="text-center">MACUL CHAR (RAW)</th>
+                                    <th class="text-end pe-3">TOTAL GAJI</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($auditUserSummary as $uSum)
+                                    <tr>
+                                        <td class="ps-3">
+                                            <span class="fw-bold text-dark">{{ $uSum['name'] }}</span>
+                                            <span class="badge-role {{ $uSum['role'] === 'Admin' ? 'badge-role-admin' : 'badge-role-operator' }} ms-1">{{ $uSum['role'] }}</span>
+                                        </td>
+                                        <td class="text-center fw-semibold">{{ $uSum['total_actions'] }}</td>
+                                        <td class="text-center text-success fw-semibold">{{ $uSum['panen_actions'] }}</td>
+                                        <td class="text-center {{ $uSum['reset_cd_actions'] > 0 ? 'text-danger fw-bold' : 'text-muted' }}">{{ $uSum['reset_cd_actions'] }}</td>
+                                        <td class="text-center {{ $uSum['adjust_actions'] > 0 ? 'text-warning fw-bold' : 'text-muted' }}">{{ $uSum['adjust_actions'] }}</td>
+                                        <td class="text-center {{ $uSum['delete_actions'] > 0 ? 'text-danger fw-bold' : 'text-muted' }}">{{ $uSum['delete_actions'] }}</td>
+                                        <td class="text-center">
+                                            @if($uSum['anomaly_actions'] > 0)
+                                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">{{ $uSum['anomaly_actions'] }}</span>
+                                            @else
+                                                <span class="text-muted">0</span>
+                                            @endif
+                                        </td>
+                                        <td class="text-center fw-bold text-primary">{{ $uSum['kd_stat_total'] }}x</td>
+                                        <td class="text-center fw-bold text-secondary">{{ $uSum['char_stat_raw_total'] }}x</td>
+                                        <td class="text-end pe-3 fw-bold text-success">Rp {{ number_format($uSum['salary_total'], 0, ',', '.') }}</td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="10" class="text-center py-3 text-muted">Belum ada data</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- CARD 1: Manajemen Pengguna -->
     <div class="card mb-3">
         <div class="card-header d-flex align-items-center justify-content-between py-2">
@@ -665,6 +928,42 @@ function filterCharacters(keyword) {
         }
     });
 }
+
+// Sinkronkan filter tanggal/pelaku/kategori/anomali dengan tombol Export Excel & CSV tanpa submit form
+function syncAuditExportUrls() {
+    const params = new URLSearchParams();
+    const fromVal = document.getElementById('auditFilterFrom')?.value || '';
+    const toVal = document.getElementById('auditFilterTo')?.value || '';
+    const actorVal = document.getElementById('auditFilterActor')?.value || 'ALL';
+    const catVal = document.getElementById('auditFilterCategory')?.value || 'ALL';
+    const anomalyChecked = document.getElementById('auditFilterAnomaly')?.checked;
+
+    if (fromVal) params.set('from', fromVal);
+    if (toVal) params.set('to', toVal);
+    if (actorVal && actorVal !== 'ALL') params.set('actor', actorVal);
+    if (catVal && catVal !== 'ALL') params.set('category', catVal);
+    if (anomalyChecked) params.set('only_anomaly', '1');
+
+    const baseUrl = '{{ route("admin.export") }}';
+    const xlsxBtn = document.getElementById('btnExportXlsx');
+    if (xlsxBtn) {
+        const p = new URLSearchParams(params);
+        p.set('format', 'xlsx');
+        xlsxBtn.href = baseUrl + '?' + p.toString();
+    }
+    document.querySelectorAll('.btn-export-csv').forEach(link => {
+        const p = new URLSearchParams(params);
+        p.set('format', 'csv');
+        p.set('dataset', link.getAttribute('data-dataset') || 'activity');
+        link.href = baseUrl + '?' + p.toString();
+    });
+}
+
+['auditFilterFrom', 'auditFilterTo', 'auditFilterActor', 'auditFilterCategory', 'auditFilterAnomaly'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', syncAuditExportUrls);
+});
+syncAuditExportUrls();
 </script>
 </body>
 </html>
