@@ -478,16 +478,20 @@
         </div>
     </div>
 
-    <!-- CARD TARGET & PENGATURAN REKAP OTOMATIS JAM 12 MALAM -->
+    <!-- CARD JATAH KD OPERATOR, TARIF GAJI/MACUL & PENGATURAN REKAP JAM 12 MALAM -->
     @php
         $rSettings = $recapStats['settings'] ?? [];
-        $kdRecapsList = $recapStats['kd_recaps'] ?? [];
+        $allKdNumbers = $recapStats['all_kd_numbers'] ?? [];
+        $operatorsList = $recapStats['operators'] ?? [];
+        $kdMetaByNum = collect($recapStats['kd_recaps'] ?? [])->keyBy('kd_number');
+        $payPerMaculVal = (int) ($rSettings['pay_per_macul'] ?? 0);
+        $defaultDailyVal = (int) ($rSettings['daily_target_macul'] ?? 6);
     @endphp
     <div class="card mb-3" id="recapSettingsCard">
         <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2 py-2">
             <div class="d-flex align-items-center gap-2">
                 <span class="fw-bold text-dark">
-                    <i class="bi bi-bullseye text-primary me-1"></i> Target per KD &amp; Pengaturan Rekap Jam 12 Malam
+                    <i class="bi bi-bullseye text-primary me-1"></i> Jatah KD Operator, Gaji &amp; Rekap Jam 12 Malam
                 </span>
                 <span class="badge {{ !empty($rSettings['daily_recap_enabled']) ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-secondary-subtle text-secondary border' }}">
                     {{ !empty($rSettings['daily_recap_enabled']) ? 'Auto WA 00:00 AKTIF' : 'Auto WA MATI' }}
@@ -497,7 +501,7 @@
                 <button type="button" class="btn btn-xs btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#collapseRecapPreview">
                     <i class="bi bi-eye me-1"></i>Preview Pesan WA
                 </button>
-                <form action="{{ route('admin.recapSendNow') }}" method="POST" class="m-0 d-inline" onsubmit="return confirm('Kirim rekap pengerjaan per KD & target hari ini ke grup WhatsApp sekarang?');">
+                <form action="{{ route('admin.recapSendNow') }}" method="POST" class="m-0 d-inline" onsubmit="return confirm('Kirim rekap pengerjaan operator per jatah KD & estimasi gaji hari ini ke grup WhatsApp sekarang?');">
                     @csrf
                     <button type="submit" class="btn btn-xs btn-success fw-semibold">
                         <i class="bi bi-whatsapp me-1"></i>Kirim Rekap Sekarang
@@ -507,20 +511,23 @@
         </div>
 
         <div class="card-body p-3">
-            <form action="{{ route('admin.recapSettings') }}" method="POST">
+            <form action="{{ route('admin.recapSettings') }}" method="POST" id="formRecapSettings">
                 @csrf
-                <div class="row g-2 align-items-end mb-3">
-                    <div class="col-6 col-md-2">
-                        <label class="form-label fw-bold text-muted mb-1">DEFAULT / HARI (KD)</label>
-                        <input type="number" name="daily_target_macul" class="form-control form-control-sm fw-bold" min="0" max="500" required value="{{ $rSettings['daily_target_macul'] ?? 6 }}">
+                <div class="row g-2 align-items-start mb-3">
+                    <div class="col-6 col-md-3">
+                        <label class="form-label fw-bold text-muted mb-1">GAJI / 1x MACUL (RP)</label>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text fw-bold bg-light">Rp</span>
+                            <input type="number" id="inputPayPerMacul" name="pay_per_macul" class="form-control form-control-sm fw-bold text-success" min="0" max="10000000" step="1" required value="{{ $payPerMaculVal }}">
+                        </div>
+                        <div class="text-muted mt-1" style="font-size: 11px;">Dihitung otomatis sebagai est. gaji "kalau laku" di rekap</div>
                     </div>
                     <div class="col-6 col-md-2">
-                        <label class="form-label fw-bold text-muted mb-1">DEFAULT / MINGGU</label>
-                        <input type="number" name="weekly_target_macul" class="form-control form-control-sm fw-bold" min="0" max="3000" required value="{{ $rSettings['weekly_target_macul'] ?? 42 }}">
-                    </div>
-                    <div class="col-6 col-md-2">
-                        <label class="form-label fw-bold text-muted mb-1">DEFAULT / BULAN</label>
-                        <input type="number" name="monthly_target_macul" class="form-control form-control-sm fw-bold" min="0" max="15000" required value="{{ $rSettings['monthly_target_macul'] ?? 180 }}">
+                        <label class="form-label fw-bold text-muted mb-1">DEFAULT MIN / HARI</label>
+                        <input type="number" id="inputDefaultDaily" name="daily_target_macul" class="form-control form-control-sm fw-bold" min="0" max="500" required value="{{ $defaultDailyVal }}">
+                        <div class="text-muted mt-1" style="font-size: 11px;">
+                            Auto: <b id="defaultWeeklyLabel">{{ $defaultDailyVal * 7 }}</b>/mgg · <b id="defaultMonthlyLabel">{{ $defaultDailyVal * 30 }}</b>/bln
+                        </div>
                     </div>
                     <div class="col-6 col-md-2">
                         <label class="form-label fw-bold text-muted mb-1">JAM KIRIM (WIB)</label>
@@ -532,7 +539,7 @@
                             @endfor
                         </select>
                     </div>
-                    <div class="col-12 col-md-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div class="col-6 col-md-5 d-flex flex-wrap align-items-center justify-content-between gap-2 pt-md-3">
                         <div class="d-flex flex-column gap-1">
                             <div class="form-check form-switch m-0">
                                 <input class="form-check-input" type="checkbox" name="daily_recap_enabled" value="1" id="chkDailyRecapEnabled" {{ !empty($rSettings['daily_recap_enabled']) ? 'checked' : '' }}>
@@ -540,10 +547,10 @@
                             </div>
                             <div class="d-flex gap-3 small">
                                 <label class="form-check-label">
-                                    <input class="form-check-input me-1" type="checkbox" name="recap_include_weekly" value="1" {{ !empty($rSettings['recap_include_weekly']) ? 'checked' : '' }}>+ Mingguan
+                                    <input class="form-check-input me-1" type="checkbox" name="recap_include_weekly" value="1" {{ !empty($rSettings['recap_include_weekly']) ? 'checked' : '' }}>+ Mingguan (&times;7)
                                 </label>
                                 <label class="form-check-label">
-                                    <input class="form-check-input me-1" type="checkbox" name="recap_include_monthly" value="1" {{ !empty($rSettings['recap_include_monthly']) ? 'checked' : '' }}>+ Bulanan
+                                    <input class="form-check-input me-1" type="checkbox" name="recap_include_monthly" value="1" {{ !empty($rSettings['recap_include_monthly']) ? 'checked' : '' }}>+ Bulanan (&times;30)
                                 </label>
                             </div>
                         </div>
@@ -553,71 +560,80 @@
                     </div>
                 </div>
 
-                <!-- Target Khusus per KD -->
+                <!-- Atur Jatah KD & Minimal Macul Harian Per Operator -->
                 <div class="border rounded bg-light p-2">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 px-1">
                         <span class="fw-bold text-dark small">
-                            <i class="bi bi-sliders text-primary me-1"></i>Target Khusus Per KD (Kosong = Ikut Default / 0 jika Tidur, Isi 0 = Tanpa Target)
+                            <i class="bi bi-person-gear text-primary me-1"></i>Jatah KD &amp; Minimal Macul/Hari Per Operator
                         </span>
-                        <span class="text-muted" style="font-size: 11px;">Jika Minggu/Bulan dikosongkan, otomatis = Harian &times; 7 / &times; 30</span>
+                        <span class="text-muted" style="font-size: 11px;">
+                            Isi minimal macul/hari di KD yg dipegang (<b>0</b> = tdk dipegang). Seminggu (&times;7), Sebulan (&times;30) &amp; Gaji dihitung otomatis!
+                        </span>
                     </div>
-                    <div class="table-responsive bg-white rounded border">
-                        <table class="table table-sm table-hover align-middle mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th class="ps-3">KINGDOM</th>
-                                    <th>CHAR / JEDA</th>
-                                    <th style="width: 135px;">TARGET / HARI</th>
-                                    <th style="width: 145px;">TARGET / MINGGU</th>
-                                    <th style="width: 145px;">TARGET / BULAN</th>
-                                    <th class="pe-3">EFEKTIF SAAT INI</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach($kdRecapsList as $kr)
-                                    <tr>
-                                        <td class="ps-3 fw-bold text-dark text-nowrap">
-                                            KD #{{ $kr['kd_number'] }}
-                                            @if($kr['is_muted'])
-                                                <span class="badge bg-dark text-warning ms-1">Tidur</span>
-                                            @endif
-                                        </td>
-                                        <td class="text-muted text-nowrap">
-                                            {{ $kr['char_count'] }} Char · {{ $kr['cooldown_hours'] }}j
-                                        </td>
-                                        <td>
-                                            <input type="number"
-                                                   name="kd_targets[{{ $kr['kd_number'] }}][daily]"
-                                                   value="{{ $kr['raw_daily_target'] !== null ? $kr['raw_daily_target'] : '' }}"
-                                                   placeholder="{{ $kr['daily_target'] }}"
-                                                   min="0" max="500"
-                                                   class="form-control form-control-sm text-center fw-semibold">
-                                        </td>
-                                        <td>
-                                            <input type="number"
-                                                   name="kd_targets[{{ $kr['kd_number'] }}][weekly]"
-                                                   value="{{ $kr['raw_weekly_target'] !== null ? $kr['raw_weekly_target'] : '' }}"
-                                                   placeholder="{{ $kr['weekly_target'] }}"
-                                                   min="0" max="3000"
-                                                   class="form-control form-control-sm text-center">
-                                        </td>
-                                        <td>
-                                            <input type="number"
-                                                   name="kd_targets[{{ $kr['kd_number'] }}][monthly]"
-                                                   value="{{ $kr['raw_monthly_target'] !== null ? $kr['raw_monthly_target'] : '' }}"
-                                                   placeholder="{{ $kr['monthly_target'] }}"
-                                                   min="0" max="15000"
-                                                   class="form-control form-control-sm text-center">
-                                        </td>
-                                        <td class="pe-3 text-nowrap" style="font-size: 11.5px;">
-                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ $kr['daily_target'] }}x/hr</span>
-                                            <span class="text-muted ms-1">{{ $kr['weekly_target'] }}x/mgg · {{ $kr['monthly_target'] }}x/bln</span>
-                                        </td>
-                                    </tr>
+
+                    @forelse($operatorsList as $op)
+                        @php
+                            $opName = $op['name'];
+                            $assignedMap = $op['assigned_kd_map'] ?? [];
+                            $hasCustom = !empty($op['has_custom_assignments']);
+                            $opDailyTarget = (int) ($op['daily_target'] ?? 0);
+                            $opWeeklyTarget = (int) ($op['weekly_target'] ?? ($opDailyTarget * 7));
+                            $opMonthlyTarget = (int) ($op['monthly_target'] ?? ($opDailyTarget * 30));
+                            $opSalaryTarget = (int) ($op['daily_target_salary'] ?? 0);
+                        @endphp
+                        <div class="bg-white border rounded mb-2 p-2 op-matrix-card" data-op-name="{{ $opName }}">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-2 mb-2 border-bottom">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="fw-bold text-dark">
+                                        <i class="bi bi-person-badge text-primary me-1"></i>{{ $opName }}
+                                    </span>
+                                    <span class="badge op-mode-badge {{ $hasCustom ? 'bg-primary-subtle text-primary border border-primary-subtle' : 'bg-secondary-subtle text-secondary border' }}">
+                                        {{ $hasCustom ? count($assignedMap) . ' KD Khusus' : 'Ikut Default' }}
+                                    </span>
+                                </div>
+                                <div class="d-flex flex-wrap align-items-center gap-2" style="font-size: 11.5px;">
+                                    <span class="badge bg-light text-dark border">
+                                        Min/Hari: <b class="op-calc-daily">{{ $opDailyTarget }}x</b>
+                                    </span>
+                                    <span class="badge bg-light text-dark border">
+                                        Minggu (&times;7): <b class="op-calc-weekly text-primary">{{ $opWeeklyTarget }}x</b>
+                                    </span>
+                                    <span class="badge bg-light text-dark border">
+                                        Bulan (&times;30): <b class="op-calc-monthly text-primary">{{ $opMonthlyTarget }}x</b>
+                                    </span>
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                        Potensi Gaji/Hr: <b class="op-calc-salary">Rp {{ number_format($opSalaryTarget, 0, ',', '.') }}</b>
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="d-flex flex-wrap gap-2">
+                                @foreach($allKdNumbers as $kdN)
+                                    @php
+                                        $val = (int) ($assignedMap[$kdN] ?? 0);
+                                        $kMeta = $kdMetaByNum->get($kdN);
+                                        $isKdMuted = !empty($kMeta['is_muted']);
+                                    @endphp
+                                    <div class="border rounded p-1 text-center op-kd-box {{ $val > 0 ? 'border-primary bg-primary-subtle' : 'bg-light' }}" style="width: 92px;">
+                                        <div class="fw-bold text-nowrap {{ $val > 0 ? 'text-primary' : 'text-muted' }}" style="font-size: 11px;">
+                                            KD #{{ $kdN }}@if($isKdMuted) <span class="text-warning" title="Bot sedang Tidur">&#9679;</span>@endif
+                                        </div>
+                                        <input type="number"
+                                               name="op_kd_targets[{{ $opName }}][{{ $kdN }}]"
+                                               value="{{ $val }}"
+                                               min="0" max="500"
+                                               class="form-control form-control-sm text-center fw-bold mt-1 py-0 op-kd-input"
+                                               style="height: 26px; font-size: 12px;"
+                                               title="Target minimal harian {{ $opName }} di KD #{{ $kdN }} (0 = tidak dipegang)">
+                                    </div>
                                 @endforeach
-                            </tbody>
-                        </table>
-                    </div>
+                            </div>
+                        </div>
+                    @empty
+                        <div class="text-center py-3 text-muted small">
+                            Belum ada akun Operator terdaftar. Tambahkan user Operator terlebih dahulu untuk mengatur jatah KD.
+                        </div>
+                    @endforelse
                 </div>
             </form>
 
@@ -1122,6 +1138,83 @@ function syncAuditExportUrls() {
     if (el) el.addEventListener('change', syncAuditExportUrls);
 });
 syncAuditExportUrls();
+
+// Kalkulasi real-time target mingguan (x7), bulanan (x30) & potensi gaji/hari saat admin mengubah input
+function formatRp(num) {
+    return 'Rp ' + Math.max(0, Math.round(num || 0)).toLocaleString('id-ID');
+}
+
+function syncOperatorRecapProjections() {
+    const rate = Math.max(0, parseInt(document.getElementById('inputPayPerMacul')?.value || '0', 10) || 0);
+    const defaultDaily = Math.max(0, parseInt(document.getElementById('inputDefaultDaily')?.value || '0', 10) || 0);
+
+    const wDef = document.getElementById('defaultWeeklyLabel');
+    const mDef = document.getElementById('defaultMonthlyLabel');
+    if (wDef) wDef.textContent = (defaultDaily * 7).toLocaleString('id-ID');
+    if (mDef) mDef.textContent = (defaultDaily * 30).toLocaleString('id-ID');
+
+    document.querySelectorAll('.op-matrix-card').forEach(card => {
+        let sumDaily = 0;
+        let activeKdCount = 0;
+
+        card.querySelectorAll('.op-kd-input').forEach(inp => {
+            const val = Math.max(0, parseInt(inp.value || '0', 10) || 0);
+            const box = inp.closest('.op-kd-box');
+            const label = box ? box.querySelector('div') : null;
+            if (val > 0) {
+                sumDaily += val;
+                activeKdCount++;
+                if (box) {
+                    box.classList.add('border-primary', 'bg-primary-subtle');
+                    box.classList.remove('bg-light');
+                }
+                if (label) {
+                    label.classList.add('text-primary');
+                    label.classList.remove('text-muted');
+                }
+            } else {
+                if (box) {
+                    box.classList.remove('border-primary', 'bg-primary-subtle');
+                    box.classList.add('bg-light');
+                }
+                if (label) {
+                    label.classList.remove('text-primary');
+                    label.classList.add('text-muted');
+                }
+            }
+        });
+
+        const hasCustom = activeKdCount > 0;
+        const effectiveDaily = hasCustom ? sumDaily : defaultDaily;
+        const effectiveWeekly = effectiveDaily * 7;
+        const effectiveMonthly = effectiveDaily * 30;
+        const salaryTarget = effectiveDaily * rate;
+
+        const modeBadge = card.querySelector('.op-mode-badge');
+        if (modeBadge) {
+            modeBadge.textContent = hasCustom ? `${activeKdCount} KD Khusus` : 'Ikut Default';
+            modeBadge.className = 'badge op-mode-badge ' + (hasCustom
+                ? 'bg-primary-subtle text-primary border border-primary-subtle'
+                : 'bg-secondary-subtle text-secondary border');
+        }
+
+        const elDaily = card.querySelector('.op-calc-daily');
+        const elWeekly = card.querySelector('.op-calc-weekly');
+        const elMonthly = card.querySelector('.op-calc-monthly');
+        const elSalary = card.querySelector('.op-calc-salary');
+
+        if (elDaily) elDaily.textContent = effectiveDaily + 'x';
+        if (elWeekly) elWeekly.textContent = effectiveWeekly + 'x';
+        if (elMonthly) elMonthly.textContent = effectiveMonthly + 'x';
+        if (elSalary) elSalary.textContent = formatRp(salaryTarget);
+    });
+}
+
+document.getElementById('inputPayPerMacul')?.addEventListener('input', syncOperatorRecapProjections);
+document.getElementById('inputDefaultDaily')?.addEventListener('input', syncOperatorRecapProjections);
+document.querySelectorAll('.op-kd-input').forEach(inp => {
+    inp.addEventListener('input', syncOperatorRecapProjections);
+});
 </script>
 </body>
 </html>

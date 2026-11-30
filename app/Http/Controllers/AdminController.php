@@ -6,10 +6,12 @@ use App\Models\ActivityLog;
 use App\Models\BotSetting;
 use App\Models\Character;
 use App\Models\Kingdom;
+use App\Models\OperatorKdTarget;
 use App\Models\User;
 use App\Services\AuditExportService;
 use App\Services\OperatorRecapService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class AdminController extends Controller
 {
@@ -95,19 +97,18 @@ class AdminController extends Controller
         $request->validate([
             'daily_recap_hour' => 'required|integer|min:0|max:23',
             'daily_target_macul' => 'required|integer|min:0|max:500',
-            'weekly_target_macul' => 'required|integer|min:0|max:3000',
-            'monthly_target_macul' => 'required|integer|min:0|max:15000',
-            'kd_targets' => 'nullable|array',
-            'kd_targets.*.daily' => 'nullable|integer|min:0|max:500',
-            'kd_targets.*.weekly' => 'nullable|integer|min:0|max:3000',
-            'kd_targets.*.monthly' => 'nullable|integer|min:0|max:15000',
+            'pay_per_macul' => 'required|integer|min:0|max:10000000',
+            'op_kd_targets' => 'nullable|array',
+            'op_kd_targets.*' => 'nullable|array',
+            'op_kd_targets.*.*' => 'nullable|integer|min:0|max:500',
         ]);
 
         $enabled = $request->boolean('daily_recap_enabled');
         $hour = (int) $request->input('daily_recap_hour');
         $dailyTarget = (int) $request->input('daily_target_macul');
-        $weeklyTarget = (int) $request->input('weekly_target_macul');
-        $monthlyTarget = (int) $request->input('monthly_target_macul');
+        $weeklyTarget = $dailyTarget * 7;
+        $monthlyTarget = $dailyTarget * 30;
+        $payPerMacul = (int) $request->input('pay_per_macul');
         $includeWeekly = $request->boolean('recap_include_weekly');
         $includeMonthly = $request->boolean('recap_include_monthly');
 
@@ -116,52 +117,60 @@ class AdminController extends Controller
         BotSetting::set('daily_target_macul', (string) $dailyTarget);
         BotSetting::set('weekly_target_macul', (string) $weeklyTarget);
         BotSetting::set('monthly_target_macul', (string) $monthlyTarget);
+        BotSetting::set('pay_per_macul', (string) $payPerMacul);
         BotSetting::set('recap_include_weekly', $includeWeekly ? '1' : '0');
         BotSetting::set('recap_include_monthly', $includeMonthly ? '1' : '0');
 
-        $kdTargetsInput = $request->input('kd_targets', []);
-        $savedKdTargets = [];
-        if (is_array($kdTargetsInput)) {
-            foreach ($kdTargetsInput as $kdNum => $vals) {
-                $kdInt = (int) $kdNum;
-                if ($kdInt <= 0 || !is_array($vals)) {
-                    continue;
-                }
-                $dVal = (isset($vals['daily']) && $vals['daily'] !== '' && $vals['daily'] !== null) ? (int) $vals['daily'] : null;
-                $wVal = (isset($vals['weekly']) && $vals['weekly'] !== '' && $vals['weekly'] !== null) ? (int) $vals['weekly'] : null;
-                $mVal = (isset($vals['monthly']) && $vals['monthly'] !== '' && $vals['monthly'] !== null) ? (int) $vals['monthly'] : null;
+        $opKdInput = $request->input('op_kd_targets', []);
+        $savedAssignments = [];
 
-                $kingdom = Kingdom::firstOrCreate(
-                    ['kd_number' => $kdInt],
-                    ['food' => 0, 'wood' => 0, 'stone' => 0, 'gold' => 0, 'cooldown_hours' => 4.0]
-                );
-                $kingdom->daily_target = $dVal;
-                $kingdom->weekly_target = $wVal;
-                $kingdom->monthly_target = $mVal;
-                $kingdom->save();
-
-                if ($dVal !== null || $wVal !== null || $mVal !== null) {
-                    $savedKdTargets[$kdInt] = ['daily' => $dVal, 'weekly' => $wVal, 'monthly' => $mVal];
+        if (is_array($opKdInput)) {
+            DB::transaction(function () use ($opKdInput, &$savedAssignments) {
+                foreach ($opKdInput as $workerName => $kdMap) {
+                    $worker = trim((string) $workerName);
+                    if ($worker === '' || !is_array($kdMap)) {
+                        continue;
+                    }
+                    foreach ($kdMap as $kdNum => $val) {
+                        $kdInt = (int) $kdNum;
+                        if ($kdInt <= 0) {
+                            continue;
+                        }
+                        $dailyVal = ($val !== '' && $val !== null) ? max(0, (int) $val) : 0;
+                        if ($dailyVal > 0) {
+                            OperatorKdTarget::updateOrCreate(
+                                ['worker_name' => $worker, 'kd_number' => $kdInt],
+                                ['daily_target' => $dailyVal]
+                            );
+                            $savedAssignments[$worker][$kdInt] = $dailyVal;
+                        } else {
+                            OperatorKdTarget::where('worker_name', $worker)
+                                ->where('kd_number', $kdInt)
+                                ->delete();
+                        }
+                    }
                 }
-            }
+            });
         }
 
+        $gajiFmt = 'Rp ' . number_format($payPerMacul, 0, ',', '.');
         ActivityLog::record([
             'category' => 'Bot WA',
             'action' => 'update_setting_recap',
-            'target' => 'Target per KD & Rekap Malam',
-            'summary' => "Update Target per KD & Rekap Malam: Default {$dailyTarget}x/hr, Jam " . sprintf('%02d:00', $hour) . ' WIB (' . ($enabled ? 'AKTIF' : 'MATI') . '), Custom KD: ' . count($savedKdTargets) . ' KD',
+            'target' => 'Jatah KD Operator, Tarif Macul & Rekap Malam',
+            'summary' => "Update Rekap: Tarif {$gajiFmt}/macul, Default {$dailyTarget}x/hr (mgg {$weeklyTarget}x, bln {$monthlyTarget}x), Jam " . sprintf('%02d:00', $hour) . ' WIB (' . ($enabled ? 'AKTIF' : 'MATI') . '), Operator diatur: ' . count($savedAssignments),
             'details' => [
                 'enabled' => $enabled,
                 'hour' => $hour,
+                'pay_per_macul' => $payPerMacul,
                 'default_daily' => $dailyTarget,
                 'default_weekly' => $weeklyTarget,
                 'default_monthly' => $monthlyTarget,
-                'custom_kd_targets' => $savedKdTargets,
+                'operator_kd_targets' => $savedAssignments,
             ],
         ]);
 
-        return back()->with('success', '✅ Pengaturan Target per KD & Rekap Jam 12 Malam berhasil disimpan!');
+        return back()->with('success', '✅ Pengaturan Jatah KD Operator, Tarif Gaji/Macul & Rekap Jam 12 Malam berhasil disimpan!');
     }
 
     /**
