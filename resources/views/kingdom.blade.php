@@ -73,7 +73,12 @@
             <h3 class="fw-bold text-dark m-0">Dashboard Stok & Resume Gaji</h3>
             <p class="text-muted small mb-0">Semua KD otomatis sinkron dengan data akun ternak & pencatatan gaji joki manual</p>
         </div>
-        <span class="badge bg-primary px-3 py-2"><i class="bi bi-globe me-1"></i> Total: {{ $kingdoms->count() }} KD Aktif</span>
+        <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm btn-satset-refresh" title="Refresh Data Terbaru">
+                <i class="bi bi-arrow-clockwise me-1"></i><span class="d-none d-sm-inline">Refresh</span>
+            </button>
+            <span class="badge bg-primary px-3 py-2"><i class="bi bi-globe me-1"></i> Total: {{ $kingdoms->count() }} KD Aktif</span>
+        </div>
     </div>
 
     @if(session('success'))

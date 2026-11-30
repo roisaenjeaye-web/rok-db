@@ -142,6 +142,9 @@
             <span class="badge bg-primary px-2 py-1" style="font-size: 11px;">
                 <i class="bi bi-people me-1"></i> {{ $users->count() }} User
             </span>
+            <button type="button" class="btn btn-outline-secondary btn-sm btn-satset-refresh" title="Refresh Data Terbaru">
+                <i class="bi bi-arrow-clockwise me-1"></i><span class="d-none d-sm-inline">Refresh</span>
+            </button>
             <a href="/stok" class="btn btn-outline-primary btn-sm">
                 <i class="bi bi-box-seam me-1"></i> Dashboard Stok
             </a>

@@ -76,6 +76,9 @@
             <p class="text-muted small mb-0">Kelola order penjualan RSS, perhitungan pajak trading post, dan pemotongan stok otomatis</p>
         </div>
         <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm btn-satset-refresh d-flex align-items-center" title="Refresh Data Terbaru">
+                <i class="bi bi-arrow-clockwise me-1"></i><span class="d-none d-sm-inline">Refresh</span>
+            </button>
             <button type="button" class="btn btn-primary fw-bold shadow-sm d-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#modalTambahPesanan">
                 <i class="bi bi-plus-circle-fill"></i> <span>Catat Order RSS</span>
             </button>

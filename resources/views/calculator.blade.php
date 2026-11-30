@@ -73,9 +73,14 @@
             <h3 class="fw-bold text-dark m-0">Kalkulator Pajak Trading Post</h3>
             <p class="text-muted small mb-0">Hitung potongan pajak RSS (Food, Wood, Stone, Gold) dan sinkronisasi ke Dashboard Stok</p>
         </div>
-        <a href="/stok" class="btn btn-outline-primary btn-sm">
-            <i class="bi bi-box-seam me-1"></i> Buka Dashboard Stok
-        </a>
+        <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm btn-satset-refresh" title="Refresh Halaman">
+                <i class="bi bi-arrow-clockwise me-1"></i><span class="d-none d-sm-inline">Refresh</span>
+            </button>
+            <a href="/stok" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-box-seam me-1"></i> Buka Dashboard Stok
+            </a>
+        </div>
     </div>
 
     @if(session('success'))

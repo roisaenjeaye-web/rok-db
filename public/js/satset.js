@@ -30,6 +30,7 @@
         init1ClickCopyEngine();
         initActiveSessionLock();
         initPwaInstallation();
+        initRefreshEngine();
     });
 
     // Inisialisasi Tampilan Mobile Responsif (HP-Friendly)
@@ -56,9 +57,14 @@
                 <div class="brand m-0">
                     <i class="bi bi-shield-shaded text-primary me-1"></i>RoK<span>Joki</span>
                 </div>
-                <button class="btn btn-sm text-white p-1 px-2 border-0" id="btnToggleMobileSidebar" type="button" aria-label="Toggle menu">
-                    <i class="bi bi-list fs-3"></i>
-                </button>
+                <div class="d-flex align-items-center gap-1">
+                    <button class="btn btn-sm text-white p-1 px-2 border-0 btn-satset-refresh" type="button" aria-label="Refresh halaman" title="Refresh Data Terbaru">
+                        <i class="bi bi-arrow-clockwise fs-5"></i>
+                    </button>
+                    <button class="btn btn-sm text-white p-1 px-2 border-0" id="btnToggleMobileSidebar" type="button" aria-label="Toggle menu">
+                        <i class="bi bi-list fs-3"></i>
+                    </button>
+                </div>
             `;
             document.body.insertBefore(header, document.body.firstChild);
 
@@ -167,6 +173,14 @@
             @keyframes satsetFadeIn {
                 from { opacity: 0; transform: translateY(-10px); }
                 to { opacity: 1; transform: translateY(0); }
+            }
+            @keyframes satsetSpin {
+                from { transform: rotate(0deg); }
+                to { transform: rotate(360deg); }
+            }
+            .satset-spin {
+                display: inline-block;
+                animation: satsetSpin 0.65s linear infinite;
             }
             .btn-satset-loading {
                 opacity: 0.75 !important;
@@ -1902,6 +1916,100 @@
         });
     }
 
+    // ==========================================
+    // 11. Fitur Refresh Halaman & Auto-Refresh Cerdas
+    // ==========================================
+    function performSatsetRefresh(triggerBtn) {
+        if (triggerBtn) {
+            triggerBtn.disabled = true;
+            const icon = triggerBtn.querySelector('i.bi-arrow-clockwise');
+            if (icon) icon.classList.add('satset-spin');
+        }
+
+        // Simpan posisi scroll & collapse statistik yang terbuka (jika ada)
+        sessionStorage.setItem('satset_scroll_pos', window.scrollY);
+        const openCollapse = document.querySelector('#collapseJadwalRecapStats.show');
+        if (openCollapse) {
+            sessionStorage.setItem('satset_restore_recap_open', '1');
+        } else {
+            sessionStorage.removeItem('satset_restore_recap_open');
+        }
+
+        const activeTab = document.querySelector('#auditSection .nav-link.active, #operatorRecapCard .nav-link.active');
+        if (activeTab && activeTab.getAttribute('data-bs-target')) {
+            sessionStorage.setItem('satset_restore_tab', activeTab.getAttribute('data-bs-target'));
+        }
+
+        window.location.reload();
+    }
+
+    function initRefreshEngine() {
+        // Pulihkan collapse / tab aktif setelah refresh
+        if (sessionStorage.getItem('satset_restore_recap_open') === '1') {
+            sessionStorage.removeItem('satset_restore_recap_open');
+            const el = document.getElementById('collapseJadwalRecapStats');
+            if (el) el.classList.add('show');
+        }
+        const savedTab = sessionStorage.getItem('satset_restore_tab');
+        if (savedTab) {
+            sessionStorage.removeItem('satset_restore_tab');
+            const tabBtn = document.querySelector(`[data-bs-target="${savedTab}"]`);
+            if (tabBtn && typeof bootstrap !== 'undefined' && bootstrap.Tab) {
+                new bootstrap.Tab(tabBtn).show();
+            }
+        }
+
+        // Klik tombol .btn-satset-refresh di mana saja
+        document.addEventListener('click', function (e) {
+            const btn = e.target.closest('.btn-satset-refresh');
+            if (!btn) return;
+            e.preventDefault();
+            performSatsetRefresh(btn);
+        });
+
+        // Auto-Refresh Opsional (60 detik) — aman, pause otomatis saat modal terbuka atau sedang mengetik
+        const autoToggleBtn = document.getElementById('btnToggleAutoRefresh');
+        const autoLabelEl = document.getElementById('labelAutoRefresh');
+        let autoTimer = null;
+
+        function syncAutoRefreshUI() {
+            const enabled = localStorage.getItem('rok_auto_refresh') === '1';
+            if (autoLabelEl) {
+                autoLabelEl.textContent = enabled ? 'Auto Refresh 60d: ON' : 'Auto Refresh 60d: OFF';
+            }
+            if (autoToggleBtn) {
+                const icon = autoToggleBtn.querySelector('i');
+                if (icon) {
+                    icon.className = enabled ? 'bi bi-arrow-repeat text-success me-1' : 'bi bi-arrow-repeat text-secondary me-1';
+                }
+            }
+            if (autoTimer) {
+                clearInterval(autoTimer);
+                autoTimer = null;
+            }
+            if (enabled) {
+                autoTimer = setInterval(function () {
+                    if (document.hidden) return;
+                    if (document.querySelector('.modal.show')) return;
+                    const activeEl = document.activeElement;
+                    if (activeEl && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName)) return;
+                    performSatsetRefresh(document.querySelector('.btn-satset-refresh'));
+                }, 60000);
+            }
+        }
+
+        if (autoToggleBtn) {
+            autoToggleBtn.addEventListener('click', function () {
+                const currently = localStorage.getItem('rok_auto_refresh') === '1';
+                localStorage.setItem('rok_auto_refresh', currently ? '0' : '1');
+                syncAutoRefreshUI();
+                showSatsetToast(currently ? '⏸️ Auto Refresh 60 detik dimatikan.' : '🔄 Auto Refresh tiap 60 detik diaktifkan!', 'success');
+            });
+        }
+
+        syncAutoRefreshUI();
+    }
+
     // Ekspor helper global jika dipanggil manual
     window.Satset = {
         toast: showSatsetToast,
@@ -1929,8 +2037,7 @@
             if (btn) btn.click();
         },
         refresh: function () {
-            sessionStorage.setItem('satset_scroll_pos', window.scrollY);
-            window.location.reload();
+            performSatsetRefresh(document.querySelector('.btn-satset-refresh'));
         }
     };
 })();

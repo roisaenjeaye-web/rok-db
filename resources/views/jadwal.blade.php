@@ -85,6 +85,9 @@
                     <i class="bi bi-shield-lock-fill me-1"></i>Admin
                 </span>
             @endif
+            <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2 btn-satset-refresh" title="Refresh Data Terbaru">
+                <i class="bi bi-arrow-clockwise me-1"></i><span class="d-none d-sm-inline">Refresh</span>
+            </button>
             <a href="/akun" class="btn btn-outline-primary btn-sm py-1 px-2" style="font-size: 12px;">
                 <i class="bi bi-gear-fill me-1"></i> <span class="d-none d-sm-inline">Kelola </span>Char
             </a>
@@ -150,6 +153,11 @@
                         <li>
                             <button type="button" class="dropdown-item d-flex align-items-center gap-2" id="btnTestAudioAlarm">
                                 <i class="bi bi-play-circle text-primary"></i> Tes Bunyi Alarm
+                            </button>
+                        </li>
+                        <li>
+                            <button type="button" class="dropdown-item d-flex align-items-center gap-2" id="btnToggleAutoRefresh">
+                                <i class="bi bi-arrow-repeat text-secondary me-1"></i> <span id="labelAutoRefresh">Auto Refresh 60d: OFF</span>
                             </button>
                         </li>
                         <li>

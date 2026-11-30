@@ -79,6 +79,9 @@
                     <i class="bi bi-shield-lock-fill me-1"></i>Admin
                 </span>
             @endif
+            <button type="button" class="btn btn-outline-secondary btn-sm btn-satset-refresh" title="Refresh Data Terbaru">
+                <i class="bi bi-arrow-clockwise me-1"></i><span class="d-none d-sm-inline">Refresh</span>
+            </button>
             <button type="button" class="btn btn-dark btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalAllCreds" title="Cari & 1-Click Copy Gmail + Password">
                 <i class="bi bi-key-fill text-warning me-1"></i> Copy Akun
             </button>
