@@ -37,8 +37,8 @@ class OperatorRecapService
     }
 
     /**
-     * Hitung statistik pengerjaan PER OPERATOR × PER KD (1 Hari, Otomatis Mingguan x7 & Bulanan x30, Total DB)
-     * beserta kalkulasi estimasi gaji dari tarif per 1x macul.
+     * Hitung statistik pengerjaan PER OPERATOR × PER KD (1 Hari, Kemarin, Minggu Ini vs Minggu Kemarin,
+     * Bulan Ini vs Bulan Kemarin, Tren Harian 30 Hari, Total DB) beserta kalkulasi estimasi gaji.
      */
     public function buildRecapData(?string $reportDateWib = null): array
     {
@@ -52,19 +52,31 @@ class OperatorRecapService
 
         $dayStartWib = $anchor->copy()->startOfDay();
         $dayEndWib = $anchor->copy()->endOfDay();
+
+        $yesterdayStartWib = $dayStartWib->copy()->subDay();
+        $yesterdayEndWib = $yesterdayStartWib->copy()->endOfDay();
+
         $weekStartWib = $anchor->copy()->startOfWeek(Carbon::MONDAY)->startOfDay();
-        $weekEndWib = $anchor->copy()->endOfDay();
+        $weekEndWib = $dayEndWib->copy();
+        $lastWeekStartWib = $weekStartWib->copy()->subWeek();
+        $lastWeekEndWib = $weekStartWib->copy()->subSecond();
+
         $monthStartWib = $anchor->copy()->startOfMonth()->startOfDay();
+        $lastMonthStartWib = $monthStartWib->copy()->subMonth()->startOfMonth();
+        $lastMonthEndWib = $monthStartWib->copy()->subSecond();
+
+        $trendStartWib = $dayStartWib->copy()->subDays(29)->startOfDay();
+
+        $earliestWib = $lastMonthStartWib->lt($lastWeekStartWib)
+            ? $lastMonthStartWib
+            : $lastWeekStartWib;
+        if ($trendStartWib->lt($earliestWib)) {
+            $earliestWib = $trendStartWib;
+        }
 
         $appTz = config('app.timezone', 'UTC');
-        $earliestUtc = $monthStartWib->lt($weekStartWib)
-            ? $monthStartWib->copy()->setTimezone($appTz)
-            : $weekStartWib->copy()->setTimezone($appTz);
+        $earliestUtc = $earliestWib->copy()->setTimezone($appTz);
         $latestUtc = $dayEndWib->copy()->setTimezone($appTz);
-
-        $dayStartUtc = $dayStartWib->copy()->setTimezone($appTz);
-        $weekStartUtc = $weekStartWib->copy()->setTimezone($appTz);
-        $monthStartUtc = $monthStartWib->copy()->setTimezone($appTz);
 
         $adminNames = User::where('is_admin', true)->pluck('name')->toArray();
         $operatorUsers = User::where('is_admin', false)->orderBy('name')->pluck('name')->toArray();
@@ -81,7 +93,7 @@ class OperatorRecapService
         $targetsByWorker = $allOpKdTargets->groupBy('worker_name');
         $targetsByKd = $allOpKdTargets->groupBy('kd_number');
 
-        // Ambil seluruh log panen + adjust_kd_log pada periode terkait
+        // Ambil seluruh log panen + adjust_kd_log pada rentang periode perbandingan + tren 30 hari
         $relevantLogs = ActivityLog::query()
             ->whereBetween('created_at', [$earliestUtc, $latestUtc])
             ->whereIn('action', ['panen_char', 'panen_bulk_akun', 'panen_serentak_kd', 'adjust_kd_log'])
@@ -109,13 +121,35 @@ class OperatorRecapService
             ->unique()
             ->values();
 
-        // Akumulasi per operator & per KD
+        // Akumulasi per operator & per KD untuk setiap periode (sekarang vs pembanding)
         $opDay = [];
+        $opYesterday = [];
         $opWeek = [];
+        $opLastWeek = [];
         $opMonth = [];
+        $opLastMonth = [];
+
         $kdDay = [];
+        $kdYesterday = [];
         $kdWeek = [];
+        $kdLastWeek = [];
         $kdMonth = [];
+        $kdLastMonth = [];
+
+        // Bucket tren harian 30 hari terakhir (WIB)
+        $trendBuckets = [];
+        for ($i = 0; $i < 30; $i++) {
+            $dObj = $trendStartWib->copy()->addDays($i);
+            $dKey = $dObj->toDateString();
+            $trendBuckets[$dKey] = [
+                'date' => $dKey,
+                'label' => $dObj->copy()->locale('id')->translatedFormat('d M'),
+                'short_label' => $dObj->format('d/m'),
+                'total' => 0,
+                'ops' => [],
+                'kds' => [],
+            ];
+        }
 
         foreach ($relevantLogs as $log) {
             $worker = $log->credited_worker;
@@ -139,50 +173,85 @@ class OperatorRecapService
             }
 
             $kd = $log->kd_number ? (int) $log->kd_number : 0;
-            $created = $log->created_at;
+            $createdWib = $log->created_at->copy()->setTimezone(self::TZ);
 
-            if ($created->gte($monthStartUtc)) {
-                $this->accumulateOperator($opMonth, $worker, $kd, $delta, $charsDelta);
-                if ($kd > 0) {
-                    $this->accumulateKd($kdMonth, $kd, $worker, $delta, $charsDelta);
-                }
-            }
-            if ($created->gte($weekStartUtc)) {
-                $this->accumulateOperator($opWeek, $worker, $kd, $delta, $charsDelta);
-                if ($kd > 0) {
-                    $this->accumulateKd($kdWeek, $kd, $worker, $delta, $charsDelta);
-                }
-            }
-            if ($created->gte($dayStartUtc)) {
+            if ($createdWib->gte($dayStartWib) && $createdWib->lte($dayEndWib)) {
                 $this->accumulateOperator($opDay, $worker, $kd, $delta, $charsDelta);
                 if ($kd > 0) {
                     $this->accumulateKd($kdDay, $kd, $worker, $delta, $charsDelta);
                 }
             }
+            if ($createdWib->gte($yesterdayStartWib) && $createdWib->lte($yesterdayEndWib)) {
+                $this->accumulateOperator($opYesterday, $worker, $kd, $delta, $charsDelta);
+                if ($kd > 0) {
+                    $this->accumulateKd($kdYesterday, $kd, $worker, $delta, $charsDelta);
+                }
+            }
+            if ($createdWib->gte($weekStartWib) && $createdWib->lte($weekEndWib)) {
+                $this->accumulateOperator($opWeek, $worker, $kd, $delta, $charsDelta);
+                if ($kd > 0) {
+                    $this->accumulateKd($kdWeek, $kd, $worker, $delta, $charsDelta);
+                }
+            }
+            if ($createdWib->gte($lastWeekStartWib) && $createdWib->lte($lastWeekEndWib)) {
+                $this->accumulateOperator($opLastWeek, $worker, $kd, $delta, $charsDelta);
+                if ($kd > 0) {
+                    $this->accumulateKd($kdLastWeek, $kd, $worker, $delta, $charsDelta);
+                }
+            }
+            if ($createdWib->gte($monthStartWib) && $createdWib->lte($dayEndWib)) {
+                $this->accumulateOperator($opMonth, $worker, $kd, $delta, $charsDelta);
+                if ($kd > 0) {
+                    $this->accumulateKd($kdMonth, $kd, $worker, $delta, $charsDelta);
+                }
+            }
+            if ($createdWib->gte($lastMonthStartWib) && $createdWib->lte($lastMonthEndWib)) {
+                $this->accumulateOperator($opLastMonth, $worker, $kd, $delta, $charsDelta);
+                if ($kd > 0) {
+                    $this->accumulateKd($kdLastMonth, $kd, $worker, $delta, $charsDelta);
+                }
+            }
+
+            $dKey = $createdWib->toDateString();
+            if (isset($trendBuckets[$dKey])) {
+                $trendBuckets[$dKey]['total'] += $delta;
+                $trendBuckets[$dKey]['ops'][$worker] = ($trendBuckets[$dKey]['ops'][$worker] ?? 0) + $delta;
+                if ($kd > 0) {
+                    $trendBuckets[$dKey]['kds'][$kd] = ($trendBuckets[$dKey]['kds'][$kd] ?? 0) + $delta;
+                }
+            }
         }
 
-        // Bangun Rekap Per Operator (dengan rincian jatah KD + kalkulasi otomatis seminggu x7, sebulan x30, & estimasi gaji)
+        // Bangun Rekap Per Operator (dengan rincian jatah KD + kalkulasi otomatis seminggu x7, sebulan x30, pembanding & estimasi gaji)
         $operators = [];
         $dailyByKdTeam = [];
         $totals = [
             'daily_macul' => 0,
+            'yesterday_macul' => 0,
             'daily_chars' => 0,
             'weekly_macul' => 0,
+            'last_week_macul' => 0,
             'monthly_macul' => 0,
+            'last_month_macul' => 0,
             'alltime_macul' => 0,
             'daily_target_team' => 0,
             'weekly_target_team' => 0,
             'monthly_target_team' => 0,
             'daily_salary' => 0,
+            'yesterday_salary' => 0,
             'daily_target_salary' => 0,
             'weekly_salary' => 0,
+            'last_week_salary' => 0,
             'monthly_salary' => 0,
+            'last_month_salary' => 0,
         ];
 
         foreach ($workers as $w) {
             $dTotal = max(0, (int) ($opDay[$w]['total'] ?? 0));
+            $yTotal = max(0, (int) ($opYesterday[$w]['total'] ?? 0));
             $dChars = max(0, (int) ($opDay[$w]['chars'] ?? 0));
             $dKds = $this->cleanPositiveMap($opDay[$w]['kds'] ?? []);
+            $yKds = $this->cleanPositiveMap($opYesterday[$w]['kds'] ?? []);
             ksort($dKds);
 
             foreach ($dKds as $kdNum => $cnt) {
@@ -190,9 +259,15 @@ class OperatorRecapService
             }
 
             $wTotal = max(0, (int) ($opWeek[$w]['total'] ?? 0));
+            $lwTotal = max(0, (int) ($opLastWeek[$w]['total'] ?? 0));
             $wKds = $this->cleanPositiveMap($opWeek[$w]['kds'] ?? []);
+            $lwKds = $this->cleanPositiveMap($opLastWeek[$w]['kds'] ?? []);
+
             $mTotal = max(0, (int) ($opMonth[$w]['total'] ?? 0));
+            $lmTotal = max(0, (int) ($opLastMonth[$w]['total'] ?? 0));
             $mKds = $this->cleanPositiveMap($opMonth[$w]['kds'] ?? []);
+            $lmKds = $this->cleanPositiveMap($opLastMonth[$w]['kds'] ?? []);
+
             $allTimeTotal = (int) $allKdStats->where('worker_name', $w)->sum('farm_count');
 
             // Cek assignment KD milik operator ini dari tabel operator_kd_targets
@@ -218,10 +293,13 @@ class OperatorRecapService
                 $kdItems[] = [
                     'kd_number' => $kdNum,
                     'daily_actual' => $kdActual,
+                    'yesterday_actual' => (int) ($yKds[$kdNum] ?? 0),
                     'daily_target' => $kdDailyTarget,
                     'weekly_actual' => $kdWeeklyActual,
+                    'last_week_actual' => (int) ($lwKds[$kdNum] ?? 0),
                     'weekly_target' => $kdDailyTarget * 7,
                     'monthly_actual' => $kdMonthlyActual,
+                    'last_month_actual' => (int) ($lmKds[$kdNum] ?? 0),
                     'monthly_target' => $kdDailyTarget * 30,
                     'achieved' => $kdActual >= $kdDailyTarget,
                     'is_extra' => false,
@@ -234,10 +312,13 @@ class OperatorRecapService
                     $kdItems[] = [
                         'kd_number' => (int) $kdNum,
                         'daily_actual' => (int) $kdActual,
+                        'yesterday_actual' => (int) ($yKds[$kdNum] ?? 0),
                         'daily_target' => 0,
                         'weekly_actual' => (int) ($wKds[$kdNum] ?? 0),
+                        'last_week_actual' => (int) ($lwKds[$kdNum] ?? 0),
                         'weekly_target' => 0,
                         'monthly_actual' => (int) ($mKds[$kdNum] ?? 0),
+                        'last_month_actual' => (int) ($lmKds[$kdNum] ?? 0),
                         'monthly_target' => 0,
                         'achieved' => true,
                         'is_extra' => $hasCustomAssignments,
@@ -253,9 +334,12 @@ class OperatorRecapService
             $opMonthlyTarget = $opDailyTarget * 30;
 
             $dailySalary = $dTotal * $rate;
+            $yesterdaySalary = $yTotal * $rate;
             $dailyTargetSalary = $opDailyTarget * $rate;
             $weeklySalary = $wTotal * $rate;
+            $lastWeekSalary = $lwTotal * $rate;
             $monthlySalary = $mTotal * $rate;
+            $lastMonthSalary = $lmTotal * $rate;
 
             $operators[] = [
                 'name' => $w,
@@ -263,41 +347,56 @@ class OperatorRecapService
                 'assigned_kd_map' => $assignedKdMap,
                 'kd_items' => $kdItems,
                 'daily_macul' => $dTotal,
+                'yesterday_macul' => $yTotal,
                 'daily_chars' => $dChars,
                 'daily_kds' => $dKds,
                 'daily_target' => $opDailyTarget,
                 'daily_pct' => $opDailyTarget > 0 ? round(($dTotal / $opDailyTarget) * 100, 1) : ($dTotal > 0 ? 100.0 : 0.0),
                 'daily_achieved' => $opDailyTarget > 0 ? ($dTotal >= $opDailyTarget) : false,
                 'weekly_macul' => $wTotal,
+                'last_week_macul' => $lwTotal,
                 'weekly_target' => $opWeeklyTarget,
                 'weekly_pct' => $opWeeklyTarget > 0 ? round(($wTotal / $opWeeklyTarget) * 100, 1) : 0.0,
                 'weekly_achieved' => $opWeeklyTarget > 0 ? ($wTotal >= $opWeeklyTarget) : false,
                 'monthly_macul' => $mTotal,
+                'last_month_macul' => $lmTotal,
                 'monthly_target' => $opMonthlyTarget,
                 'monthly_pct' => $opMonthlyTarget > 0 ? round(($mTotal / $opMonthlyTarget) * 100, 1) : 0.0,
                 'monthly_achieved' => $opMonthlyTarget > 0 ? ($mTotal >= $opMonthlyTarget) : false,
                 'alltime_macul' => $allTimeTotal,
                 'daily_salary' => $dailySalary,
+                'yesterday_salary' => $yesterdaySalary,
                 'daily_target_salary' => $dailyTargetSalary,
                 'weekly_salary' => $weeklySalary,
+                'last_week_salary' => $lastWeekSalary,
                 'monthly_salary' => $monthlySalary,
+                'last_month_salary' => $lastMonthSalary,
+                'day_comp' => $this->buildComparison($dTotal, $yTotal, $rate),
+                'week_comp' => $this->buildComparison($wTotal, $lwTotal, $rate),
+                'month_comp' => $this->buildComparison($mTotal, $lmTotal, $rate),
             ];
 
             $totals['daily_macul'] += $dTotal;
+            $totals['yesterday_macul'] += $yTotal;
             $totals['daily_chars'] += $dChars;
             $totals['weekly_macul'] += $wTotal;
+            $totals['last_week_macul'] += $lwTotal;
             $totals['monthly_macul'] += $mTotal;
+            $totals['last_month_macul'] += $lmTotal;
             $totals['alltime_macul'] += $allTimeTotal;
             $totals['daily_target_team'] += $opDailyTarget;
             $totals['weekly_target_team'] += $opWeeklyTarget;
             $totals['monthly_target_team'] += $opMonthlyTarget;
             $totals['daily_salary'] += $dailySalary;
+            $totals['yesterday_salary'] += $yesterdaySalary;
             $totals['daily_target_salary'] += $dailyTargetSalary;
             $totals['weekly_salary'] += $weeklySalary;
+            $totals['last_week_salary'] += $lastWeekSalary;
             $totals['monthly_salary'] += $monthlySalary;
+            $totals['last_month_salary'] += $lastMonthSalary;
         }
 
-        // Bangun Rekap Per KD (untuk tab Per KD & ringkasan KD)
+        // Bangun Rekap Per KD (untuk tab Per KD, diagram & perbandingan periode)
         $kdRecaps = [];
         $charCountsByKd = Character::selectRaw('kd_number, COUNT(*) as cnt')
             ->groupBy('kd_number')
@@ -321,13 +420,16 @@ class OperatorRecapService
             $mTarget = $dTarget * 30;
 
             $dMacul = max(0, (int) ($kdDay[$kdNum]['total'] ?? 0));
+            $yMacul = max(0, (int) ($kdYesterday[$kdNum]['total'] ?? 0));
             $dChars = max(0, (int) ($kdDay[$kdNum]['chars'] ?? 0));
             $dOps = $this->cleanPositiveMap($kdDay[$kdNum]['ops'] ?? []);
 
             $wMacul = max(0, (int) ($kdWeek[$kdNum]['total'] ?? 0));
+            $lwMacul = max(0, (int) ($kdLastWeek[$kdNum]['total'] ?? 0));
             $wOps = $this->cleanPositiveMap($kdWeek[$kdNum]['ops'] ?? []);
 
             $mMacul = max(0, (int) ($kdMonth[$kdNum]['total'] ?? 0));
+            $lmMacul = max(0, (int) ($kdLastMonth[$kdNum]['total'] ?? 0));
             $mOps = $this->cleanPositiveMap($kdMonth[$kdNum]['ops'] ?? []);
 
             $kdAllTimeRows = $allKdStats->where('kd_number', $kdNum);
@@ -339,23 +441,34 @@ class OperatorRecapService
                 'cooldown_hours' => $cdHours,
                 'is_muted' => $isMuted,
                 'daily_macul' => $dMacul,
+                'yesterday_macul' => $yMacul,
                 'daily_chars' => $dChars,
                 'daily_target' => $dTarget,
                 'daily_pct' => $dTarget > 0 ? round(($dMacul / $dTarget) * 100, 1) : ($dMacul > 0 ? 100.0 : 0.0),
                 'daily_achieved' => $dTarget > 0 ? ($dMacul >= $dTarget) : ($isMuted && $dMacul === 0),
                 'daily_by_operator' => $dOps,
                 'weekly_macul' => $wMacul,
+                'last_week_macul' => $lwMacul,
                 'weekly_target' => $wTarget,
                 'weekly_pct' => $wTarget > 0 ? round(($wMacul / $wTarget) * 100, 1) : ($wMacul > 0 ? 100.0 : 0.0),
                 'weekly_achieved' => $wTarget > 0 ? ($wMacul >= $wTarget) : false,
                 'weekly_by_operator' => $wOps,
                 'monthly_macul' => $mMacul,
+                'last_month_macul' => $lmMacul,
                 'monthly_target' => $mTarget,
                 'monthly_pct' => $mTarget > 0 ? round(($mMacul / $mTarget) * 100, 1) : ($mMacul > 0 ? 100.0 : 0.0),
                 'monthly_achieved' => $mTarget > 0 ? ($mMacul >= $mTarget) : false,
                 'monthly_by_operator' => $mOps,
                 'alltime_macul' => $allTimeKd,
                 'daily_salary' => $dMacul * $rate,
+                'yesterday_salary' => $yMacul * $rate,
+                'weekly_salary' => $wMacul * $rate,
+                'last_week_salary' => $lwMacul * $rate,
+                'monthly_salary' => $mMacul * $rate,
+                'last_month_salary' => $lmMacul * $rate,
+                'day_comp' => $this->buildComparison($dMacul, $yMacul, $rate),
+                'week_comp' => $this->buildComparison($wMacul, $lwMacul, $rate),
+                'month_comp' => $this->buildComparison($mMacul, $lmMacul, $rate),
             ];
         }
 
@@ -366,14 +479,56 @@ class OperatorRecapService
         $totals['weekly_pct'] = $totals['weekly_target_team'] > 0 ? round(($totals['weekly_macul'] / $totals['weekly_target_team']) * 100, 1) : 0;
         $totals['monthly_pct'] = $totals['monthly_target_team'] > 0 ? round(($totals['monthly_macul'] / $totals['monthly_target_team']) * 100, 1) : 0;
 
+        $dayLabel = $anchor->copy()->locale('id')->translatedFormat('d M Y');
+        $yesterdayLabel = $yesterdayStartWib->copy()->locale('id')->translatedFormat('d M Y');
+        $weekLabel = $weekStartWib->format('d M') . ' - ' . $weekEndWib->format('d M Y');
+        $lastWeekLabel = $lastWeekStartWib->format('d M') . ' - ' . $lastWeekEndWib->format('d M Y');
+        $monthLabel = $monthStartWib->copy()->locale('id')->translatedFormat('F Y');
+        $lastMonthLabel = $lastMonthStartWib->copy()->locale('id')->translatedFormat('F Y');
+
+        $comparisons = [
+            'day' => array_merge(
+                $this->buildComparison($totals['daily_macul'], $totals['yesterday_macul'], $rate),
+                ['current_label' => 'Hari Ini (' . $dayLabel . ')', 'previous_label' => 'Kemarin (' . $yesterdayLabel . ')']
+            ),
+            'week' => array_merge(
+                $this->buildComparison($totals['weekly_macul'], $totals['last_week_macul'], $rate),
+                ['current_label' => 'Minggu Ini (' . $weekLabel . ')', 'previous_label' => 'Minggu Kemarin (' . $lastWeekLabel . ')']
+            ),
+            'month' => array_merge(
+                $this->buildComparison($totals['monthly_macul'], $totals['last_month_macul'], $rate),
+                ['current_label' => 'Bulan Ini (' . $monthLabel . ')', 'previous_label' => 'Bulan Kemarin (' . $lastMonthLabel . ')']
+            ),
+        ];
+
+        $trendDaily = [];
+        foreach ($trendBuckets as $b) {
+            $tot = max(0, (int) $b['total']);
+            $trendDaily[] = [
+                'date' => $b['date'],
+                'label' => $b['label'],
+                'short_label' => $b['short_label'],
+                'total' => $tot,
+                'target' => $totals['daily_target_team'],
+                'salary' => $tot * $rate,
+                'by_operator' => $this->cleanPositiveMap($b['ops']),
+                'by_kd' => $this->cleanPositiveMap($b['kds']),
+            ];
+        }
+
         return [
             'settings' => $settings,
             'periods' => [
                 'report_date' => $anchor->toDateString(),
-                'day_label' => $anchor->copy()->locale('id')->translatedFormat('d M Y'),
-                'week_label' => $weekStartWib->format('d M') . ' - ' . $weekEndWib->format('d M Y'),
-                'month_label' => $monthStartWib->locale('id')->translatedFormat('F Y'),
+                'day_label' => $dayLabel,
+                'yesterday_label' => $yesterdayLabel,
+                'week_label' => $weekLabel,
+                'last_week_label' => $lastWeekLabel,
+                'month_label' => $monthLabel,
+                'last_month_label' => $lastMonthLabel,
             ],
+            'comparisons' => $comparisons,
+            'trend_daily' => $trendDaily,
             'all_kd_numbers' => $allKdNumbers->toArray(),
             'kd_recaps' => $kdRecaps,
             'operators' => $operators,
@@ -504,6 +659,27 @@ class OperatorRecapService
         $buckets[$kd]['total'] += $delta;
         $buckets[$kd]['chars'] += $charsDelta;
         $buckets[$kd]['ops'][$worker] = ($buckets[$kd]['ops'][$worker] ?? 0) + $delta;
+    }
+
+    private function buildComparison(int $current, int $previous, int $rate): array
+    {
+        $current = max(0, $current);
+        $previous = max(0, $previous);
+        $delta = $current - $previous;
+        $deltaPct = $previous > 0
+            ? round(($delta / $previous) * 100, 1)
+            : ($current > 0 ? 100.0 : 0.0);
+
+        return [
+            'current' => $current,
+            'previous' => $previous,
+            'delta' => $delta,
+            'delta_pct' => $deltaPct,
+            'trend' => $delta > 0 ? 'up' : ($delta < 0 ? 'down' : 'same'),
+            'current_salary' => $current * $rate,
+            'previous_salary' => $previous * $rate,
+            'delta_salary' => $delta * $rate,
+        ];
     }
 
     private function cleanPositiveMap(array $map): array
