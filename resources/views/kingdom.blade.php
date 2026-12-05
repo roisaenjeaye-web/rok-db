@@ -37,7 +37,7 @@
         <a href="/stok" class="active"><i class="bi bi-box-seam"></i> Dashboard Stok</a>
         <a href="/kalkulator"><i class="bi bi-calculator"></i> Kalkulator Pajak</a>
         <a href="/riwayat"><i class="bi bi-journal-text"></i> Buku Kas</a>
-        <a href="/akun"><i class="bi bi-people"></i> Manajemen Ternak</a>
+        <a href="/akun"><i class="bi bi-people"></i> Database Akun</a>
         <a href="/jadwal"><i class="bi bi-alarm"></i> Jadwal Farm (KD)</a>
         @if(auth()->check() && auth()->user()->isAdmin())
         <a href="/admin" style="color:#ffc107;"><i class="bi bi-shield-lock"></i> Panel Admin</a>
@@ -71,7 +71,7 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
             <h3 class="fw-bold text-dark m-0">Dashboard Stok & Resume Gaji</h3>
-            <p class="text-muted small mb-0">Semua KD otomatis sinkron dengan data akun ternak & pencatatan gaji joki manual</p>
+            <p class="text-muted small mb-0">Semua KD otomatis sinkron dengan Database Akun &amp; pencatatan gaji joki manual</p>
         </div>
         <div class="d-flex align-items-center gap-2">
             <button type="button" class="btn btn-outline-secondary btn-sm btn-satset-refresh" title="Refresh Data Terbaru">
@@ -485,7 +485,7 @@
                 </div>
                 <div class="card-body p-3 p-md-4">
                     <div class="alert alert-info border-0 p-2 mb-3 small" style="font-size: 11px;">
-                        <i class="bi bi-info-circle-fill me-1"></i> <b>Info:</b> Semua KD dari akun ternak otomatis tampil di daftar tanpa perlu input manual. Gunakan form ini hanya jika ingin menambah KD baru secara manual.
+                        <i class="bi bi-info-circle-fill me-1"></i> <b>Info:</b> Semua KD dari Database Akun otomatis tampil di daftar tanpa perlu input manual. Gunakan form ini hanya jika ingin menambah KD baru secara manual.
                     </div>
                     <form action="/stok/tambah" method="POST">
                         @csrf

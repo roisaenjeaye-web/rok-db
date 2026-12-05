@@ -106,7 +106,7 @@
         <a href="/stok"><i class="bi bi-box-seam"></i> Dashboard Stok</a>
         <a href="/kalkulator"><i class="bi bi-calculator"></i> Kalkulator Pajak</a>
         <a href="/riwayat"><i class="bi bi-journal-text"></i> Buku Kas</a>
-        <a href="/akun"><i class="bi bi-people"></i> Manajemen Ternak</a>
+        <a href="/akun"><i class="bi bi-people"></i> Database Akun</a>
         <a href="/jadwal"><i class="bi bi-alarm"></i> Jadwal Farm (KD)</a>
         <a href="/admin" class="active" style="color:#dfb15b;"><i class="bi bi-shield-lock"></i> Panel Admin</a>
     </div>

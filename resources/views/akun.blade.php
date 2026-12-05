@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Ternak Farm - RoK Joki Admin</title>
+    <title>Database Akun - RoK Joki</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
     <link rel="stylesheet" href="/css/mobile.css">
@@ -37,7 +37,7 @@
         <a href="/stok"><i class="bi bi-box-seam"></i> Dashboard Stok</a>
         <a href="/kalkulator"><i class="bi bi-calculator"></i> Kalkulator Pajak</a>
         <a href="/riwayat"><i class="bi bi-journal-text"></i> Buku Kas</a>
-        <a href="/akun" class="active"><i class="bi bi-people"></i> Manajemen Ternak</a>
+        <a href="/akun" class="active"><i class="bi bi-people"></i> Database Akun</a>
         <a href="/jadwal"><i class="bi bi-alarm"></i> Jadwal Farm (KD)</a>
         @if(auth()->check() && auth()->user()->isAdmin())
         <a href="/admin" style="color:#ffc107;"><i class="bi bi-shield-lock"></i> Panel Admin</a>
@@ -70,7 +70,7 @@
 <div class="content" id="akunContentRoot" data-existing-emails="{{ json_encode($accounts->mapWithKeys(fn($a) => [strtolower(trim($a->email)) => $a->id])) }}">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
-            <h3 class="fw-bold text-dark m-0">Manajemen Akun & Karakter (Ternak)</h3>
+            <h3 class="fw-bold text-dark m-0">Database Akun &amp; Karakter</h3>
             <p class="text-muted small mb-0">Kelola akun Gmail, suntik karakter massal, dan monitoring per Kingdom</p>
         </div>
         <div class="d-flex align-items-center gap-2">
