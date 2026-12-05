@@ -24,10 +24,22 @@ class OrderController extends Controller
             'kd_number' => 'required|numeric',
         ]);
 
+        $rawBreakdown = $request->input('rss_breakdown');
+        $breakdown = null;
+        if (is_string($rawBreakdown) && $rawBreakdown !== '') {
+            $decoded = json_decode($rawBreakdown, true);
+            if (is_array($decoded)) {
+                $breakdown = $decoded;
+            }
+        } elseif (is_array($rawBreakdown)) {
+            $breakdown = $rawBreakdown;
+        }
+
         $order = Order::create([
             'buyer_name' => $request->buyer_name,
             'kd_number' => $request->kd_number,
             'rss_type' => $request->rss_type,
+            'rss_breakdown' => $breakdown,
             'amount_requested' => $request->amount_requested,
             'amount_to_send' => $request->amount_to_send,
             'tax_percentage' => $request->tax_percentage,
@@ -40,14 +52,14 @@ class OrderController extends Controller
             'action' => 'buat_order',
             'kd_number' => $order->kd_number,
             'target' => "Order #{$order->id} ({$order->buyer_name})",
-            'summary' => "Catat order {$order->buyer_name} di KD #{$order->kd_number}: {$order->amount_requested}M " . strtoupper((string) $order->rss_type) . " (Kirim {$order->amount_to_send}M, Rp " . number_format((float) $order->total_price, 0, ',', '.') . ")",
+            'summary' => "Catat order {$order->buyer_name} di KD #{$order->kd_number}: {$order->amount_requested}M {$order->rss_type} (Kirim {$order->amount_to_send}M, Rp " . number_format((float) $order->total_price, 0, ',', '.') . ")",
         ]);
 
         return redirect('/riwayat')->with('success', 'Pesanan atas nama ' . $request->buyer_name . ' berhasil dicatat!');
     }
 
     /**
-     * Tandai lunas + kurangi stok KD secara atomik (anti-double-potong saat klik bersamaan).
+     * Tandai lunas + kurangi stok KD secara atomik (mendukung single RSS maupun Paket FWSG rss_breakdown).
      */
     public function complete($id)
     {
@@ -60,13 +72,30 @@ class OrderController extends Controller
             $kingdom = Kingdom::where('kd_number', $order->kd_number)->lockForUpdate()->first();
             $beforeStock = null;
             $afterStock = null;
-            $type = strtolower((string) $order->rss_type);
 
-            if ($kingdom && in_array($type, ['food', 'wood', 'stone', 'gold'], true)) {
-                $beforeStock = (float) $kingdom->$type;
-                $kingdom->$type -= (float) $order->amount_to_send;
-                $kingdom->save();
-                $afterStock = (float) $kingdom->$type;
+            if ($kingdom) {
+                $breakdown = is_array($order->rss_breakdown) ? $order->rss_breakdown : null;
+                if ($breakdown && (isset($breakdown['food']) || isset($breakdown['wood']) || isset($breakdown['stone']) || isset($breakdown['gold']))) {
+                    $beforeStock = [];
+                    $afterStock = [];
+                    foreach (['food', 'wood', 'stone', 'gold'] as $res) {
+                        $qty = (float) ($breakdown[$res] ?? 0);
+                        if ($qty > 0) {
+                            $beforeStock[$res] = (float) $kingdom->$res;
+                            $kingdom->$res -= $qty;
+                            $afterStock[$res] = (float) $kingdom->$res;
+                        }
+                    }
+                    $kingdom->save();
+                } else {
+                    $type = strtolower((string) $order->rss_type);
+                    if (in_array($type, ['food', 'wood', 'stone', 'gold'], true)) {
+                        $beforeStock = (float) $kingdom->$type;
+                        $kingdom->$type -= (float) $order->amount_to_send;
+                        $kingdom->save();
+                        $afterStock = (float) $kingdom->$type;
+                    }
+                }
             }
 
             $order->status = 'completed';
@@ -96,9 +125,10 @@ class OrderController extends Controller
             'action' => 'lunas_potong_stok',
             'kd_number' => $order->kd_number,
             'target' => "Order #{$order->id} ({$order->buyer_name})",
-            'summary' => "Tandai lunas order {$order->buyer_name} ({$order->amount_to_send}M " . strtoupper((string) $order->rss_type) . ") di KD #{$order->kd_number}",
+            'summary' => "Tandai lunas order {$order->buyer_name} ({$order->amount_to_send}M {$order->rss_type}) di KD #{$order->kd_number}",
             'details' => [
                 'rss_type' => $order->rss_type,
+                'rss_breakdown' => $order->rss_breakdown,
                 'before_stock' => $outcome['before_stock'],
                 'after_stock' => $outcome['after_stock'],
                 'total_price' => (float) $order->total_price,
@@ -109,7 +139,7 @@ class OrderController extends Controller
     }
 
     /**
-     * Batalkan status lunas & kembalikan stok KD secara atomik (jika salah klik Lunas).
+     * Batalkan status lunas & kembalikan stok KD secara atomik (mendukung single RSS & Paket FWSG).
      */
     public function revertComplete($id)
     {
@@ -122,13 +152,30 @@ class OrderController extends Controller
             $kingdom = Kingdom::where('kd_number', $order->kd_number)->lockForUpdate()->first();
             $beforeStock = null;
             $afterStock = null;
-            $type = strtolower((string) $order->rss_type);
 
-            if ($kingdom && in_array($type, ['food', 'wood', 'stone', 'gold'], true)) {
-                $beforeStock = (float) $kingdom->$type;
-                $kingdom->$type += (float) $order->amount_to_send;
-                $kingdom->save();
-                $afterStock = (float) $kingdom->$type;
+            if ($kingdom) {
+                $breakdown = is_array($order->rss_breakdown) ? $order->rss_breakdown : null;
+                if ($breakdown && (isset($breakdown['food']) || isset($breakdown['wood']) || isset($breakdown['stone']) || isset($breakdown['gold']))) {
+                    $beforeStock = [];
+                    $afterStock = [];
+                    foreach (['food', 'wood', 'stone', 'gold'] as $res) {
+                        $qty = (float) ($breakdown[$res] ?? 0);
+                        if ($qty > 0) {
+                            $beforeStock[$res] = (float) $kingdom->$res;
+                            $kingdom->$res += $qty;
+                            $afterStock[$res] = (float) $kingdom->$res;
+                        }
+                    }
+                    $kingdom->save();
+                } else {
+                    $type = strtolower((string) $order->rss_type);
+                    if (in_array($type, ['food', 'wood', 'stone', 'gold'], true)) {
+                        $beforeStock = (float) $kingdom->$type;
+                        $kingdom->$type += (float) $order->amount_to_send;
+                        $kingdom->save();
+                        $afterStock = (float) $kingdom->$type;
+                    }
+                }
             }
 
             $order->status = 'pending';
@@ -158,9 +205,10 @@ class OrderController extends Controller
             'action' => 'batal_lunas_order',
             'kd_number' => $order->kd_number,
             'target' => "Order #{$order->id} ({$order->buyer_name})",
-            'summary' => "Membatalkan status lunas order {$order->buyer_name} (+{$order->amount_to_send}M " . strtoupper((string) $order->rss_type) . " dikembalikan ke KD #{$order->kd_number})",
+            'summary' => "Membatalkan status lunas order {$order->buyer_name} (+{$order->amount_to_send}M {$order->rss_type} dikembalikan ke KD #{$order->kd_number})",
             'details' => [
                 'rss_type' => $order->rss_type,
+                'rss_breakdown' => $order->rss_breakdown,
                 'before_stock' => $outcome['before_stock'],
                 'after_stock' => $outcome['after_stock'],
                 'total_price' => (float) $order->total_price,

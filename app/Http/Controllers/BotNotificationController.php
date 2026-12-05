@@ -441,6 +441,10 @@ class BotNotificationController extends Controller
             'BOT CD GLOBAL',
             'JEDA SIKLUS KD',
             'Auto-Failover: Bot beralih',
+            'HITUNG RSS FORMAT WA',
+            'KIRIM RSS KD #',
+            'ORDER RSS KD #',
+            'STOK RSS MASUK KD #',
         ];
         foreach ($botSignatures as $sig) {
             if (str_contains($message, $sig)) {

@@ -10,6 +10,7 @@ use App\Models\GameAccount;
 use App\Models\KdFarmerStat;
 use App\Models\Kingdom;
 use App\Models\OperatorKdTarget;
+use App\Models\Order;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -37,6 +38,13 @@ class WhatsAppCommandService
         // 2. BIND / SET NAMA OPERATOR UNTUK NOMOR WA INI (!saya Therta / !nama Therta)
         if (preg_match('/^[!\/]?(?:saya|nama|aku|link|bind)\s+(.+)$/i', $clean, $m)) {
             return $this->cmdBindSender($senderPhone, trim($m[1]));
+        }
+
+        // 2.5 HITUNG / KIRIM / ORDER / STOK RSS FORMAT WA (f 2+2+3...\nw 2 +4\ns 1+3\ng 3+5)
+        $rssCalc = app(RssCalculatorService::class);
+        $rssParsed = $rssCalc->parseWhatsAppRssMessage($message);
+        if ($rssParsed !== null) {
+            return $this->executeWhatsAppRss($rssParsed, $senderName, $rssCalc);
         }
 
         // 3. REKAP PENGERJAAN & GAJI (!rekap / cek rekap / rekap hari ini)
@@ -882,6 +890,9 @@ class WhatsAppCommandService
             . "🌾 *Selesai Macul / Panen:*\n"
             . "• *selesai 4180* _(atau *panen 4180*, *selesai 4180 4190*)_\n"
             . "• *selesai 4180 Therta* _(atas nama operator)_\n\n"
+            . "📦 *Hitung & Kirim RSS (Format WA):*\n"
+            . "• Kirim blok *f 2+2+3* / *w 2+4* / *s 1+3* / *g 3+5* untuk hitung instan\n"
+            . "• Tambah baris atas *kirim 4180 NamaPembeli* _(atau *order 4180 Nama*, *stok 4180*, opsional *pajak 20%*, *harga 2500*)_ agar langsung masuk ke Kirim RSS / Buku Kas!\n\n"
             . "⏱️ *Cooldown & Jeda:*\n"
             . "• *tambah cd 4180 60m* _(atau *+cd 4180 1.5j*)_\n"
             . "• *set cd 4180 4* _(ubah siklus dasar jadi 4 jam)_\n"
@@ -896,5 +907,169 @@ class WhatsAppCommandService
             . "• *!akun 4180* _(daftar Gmail & status di KD)_\n"
             . "• *!lapor sventh captcha* / *!aman sventh*\n"
             . "• *!saya NamaOperator* _(tautkan nomor WA Anda)_";
+    }
+
+    private function executeWhatsAppRss(array $parsed, string $senderName, RssCalculatorService $rssCalc): array
+    {
+        $intent = $parsed['intent'];
+        $kdNum = $parsed['kd_number'];
+        $calc = $parsed['calc'];
+        $res = $calc['results'];
+
+        $icons = ['food' => '🌽 Food', 'wood' => '🪵 Wood', 'stone' => '🪨 Stone', 'gold' => '🪙 Gold'];
+        $lines = [];
+        foreach (RssCalculatorService::RES_KEYS as $k) {
+            if ($res[$k]['input'] > 0) {
+                $formulaPart = preg_match('/[\+\-\*\/]/', $res[$k]['raw']) ? " _({$res[$k]['raw']})_" : '';
+                $valShown = $rssCalc->fmtNum($res[$k]['gross']) . 'M';
+                $netShown = $rssCalc->fmtNum($res[$k]['net']) . 'M';
+                $lines[] = "• {$icons[$k]}: *{$valShown}*{$formulaPart} ➔ Bersih *{$netShown}*";
+            }
+        }
+        $detailBlock = implode("\n", $lines);
+        $grossStr = $rssCalc->fmtNum($calc['total_gross']) . 'M';
+        $taxStr = $rssCalc->fmtNum($calc['total_tax']) . 'M';
+        $netStr = $rssCalc->fmtNum($calc['total_net']) . 'M';
+        $taxPctStr = $rssCalc->fmtNum($calc['tax']) . '%';
+        $priceLine = $calc['total_price'] > 0
+            ? "\n💰 *Total Tagihan:* *Rp " . number_format($calc['total_price'], 0, ',', '.') . "* (@ Rp " . number_format($calc['price_per_m'], 0, ',', '.') . '/M)'
+            : '';
+
+        if ($intent === 'calc') {
+            $msg = "🧮 *HITUNG RSS FORMAT WA* 🧮\n"
+                . "━━━━━━━━━━━━━━━━━\n"
+                . "{$detailBlock}\n"
+                . "━━━━━━━━━━━━━━━━━\n"
+                . "📦 *Total Kotor:* *{$grossStr}*\n"
+                . "💸 *Pajak TP ({$taxPctStr}):* -{$taxStr}\n"
+                . "✅ *Diterima Bersih:* *{$netStr}*{$priceLine}\n\n"
+                . "_💡 Mau langsung masuk Kirim RSS & Buku Kas? Tambahkan baris atas: *kirim 4180 NamaPembeli* (atau *order 4180 Nama*, *stok 4180*)_";
+
+            return ['action' => 'rss_calc', 'reply' => $msg];
+        }
+
+        if (!$kdNum || $kdNum <= 0) {
+            return [
+                'action' => 'rss_missing_kd',
+                'reply' => "⚠️ Sebutkan nomor *KD tujuan* di baris atas!\nContoh:\n*kirim 4180 Sultan*\nf 2+2+3+5\nw 2+4\ns 1+3\ng 3+5",
+            ];
+        }
+
+        // Mode TAMBAH STOK KD (masuk net ke tabel kingdoms)
+        if ($intent === 'stok') {
+            $kingdom = DB::transaction(function () use ($kdNum, $calc) {
+                $k = Kingdom::where('kd_number', $kdNum)->lockForUpdate()->first();
+                if (!$k) {
+                    $k = Kingdom::create(['kd_number' => $kdNum, 'food' => 0, 'wood' => 0, 'stone' => 0, 'gold' => 0, 'cooldown_hours' => 4.0]);
+                }
+                foreach (RssCalculatorService::RES_KEYS as $rKey) {
+                    $k->$rKey += (float) ($calc['breakdown_net'][$rKey] ?? 0);
+                }
+                $k->save();
+                return $k;
+            });
+
+            ActivityLog::record([
+                'actor_name' => $senderName,
+                'category' => 'Stok & KD',
+                'action' => 'stok_rss_wa',
+                'kd_number' => $kdNum,
+                'target' => "Stok KD #{$kdNum} (Via WA)",
+                'summary' => "Tambah stok RSS ke KD #{$kdNum} via Bot WA ({$calc['rss_type_label']}, Bersih {$netStr})",
+                'details' => ['breakdown_net' => $calc['breakdown_net'], 'total_net' => $calc['total_net'], 'source' => 'whatsapp_bot'],
+            ]);
+
+            $stockSummary = "F: {$rssCalc->fmtNum((float)$kingdom->food)}M | W: {$rssCalc->fmtNum((float)$kingdom->wood)}M | S: {$rssCalc->fmtNum((float)$kingdom->stone)}M | G: {$rssCalc->fmtNum((float)$kingdom->gold)}M";
+            $msg = "📥 *STOK RSS MASUK KD #{$kdNum} (Via WA)*\n"
+                . "━━━━━━━━━━━━━━━━━\n"
+                . "{$detailBlock}\n"
+                . "━━━━━━━━━━━━━━━━━\n"
+                . "✅ *Total Net Masuk:* *+{$netStr}*\n"
+                . "📊 *Stok KD #{$kdNum} Kini:* {$stockSummary}";
+
+            return ['action' => 'rss_stok', 'reply' => $msg];
+        }
+
+        // Mode KIRIM RSS (Completed + Potong Stok) atau ORDER (Pending)
+        $isDirectSend = ($intent === 'kirim');
+        $buyer = $parsed['buyer_name'] !== '' ? $parsed['buyer_name'] : "Kirim WA ({$senderName})";
+
+        $saved = DB::transaction(function () use ($kdNum, $buyer, $calc, $isDirectSend) {
+            $kingdom = null;
+            if ($isDirectSend) {
+                $kingdom = Kingdom::where('kd_number', $kdNum)->lockForUpdate()->first();
+                if (!$kingdom) {
+                    $kingdom = Kingdom::create(['kd_number' => $kdNum, 'food' => 0, 'wood' => 0, 'stone' => 0, 'gold' => 0, 'cooldown_hours' => 4.0]);
+                }
+                foreach (RssCalculatorService::RES_KEYS as $rKey) {
+                    $qty = (float) ($calc['breakdown_gross'][$rKey] ?? 0);
+                    if ($qty > 0) {
+                        $kingdom->$rKey -= $qty;
+                    }
+                }
+                $kingdom->save();
+            }
+
+            $order = Order::create([
+                'buyer_name' => $buyer,
+                'kd_number' => $kdNum,
+                'rss_type' => $calc['rss_type_label'],
+                'rss_breakdown' => $calc['breakdown_gross'],
+                'amount_requested' => $calc['total_net'],
+                'amount_to_send' => $calc['total_gross'],
+                'tax_percentage' => (int) round($calc['tax']),
+                'total_price' => $calc['total_price'],
+                'status' => $isDirectSend ? 'completed' : 'pending',
+            ]);
+
+            return ['order' => $order, 'kingdom' => $kingdom];
+        });
+
+        /** @var Order $order */
+        $order = $saved['order'];
+        $kingdom = $saved['kingdom'];
+
+        ActivityLog::record([
+            'actor_name' => $senderName,
+            'category' => 'Order Kas',
+            'action' => $isDirectSend ? 'kirim_rss_wa' : 'buat_order',
+            'kd_number' => $kdNum,
+            'target' => "Order #{$order->id} ({$buyer})",
+            'summary' => ($isDirectSend ? 'Catat Kirim RSS & potong stok' : 'Catat Order Pending') . " {$buyer} di KD #{$kdNum} via WA ({$calc['rss_type_label']}, Kirim {$grossStr}, Bersih {$netStr})",
+            'details' => [
+                'order_id' => $order->id,
+                'rss_breakdown' => $calc['breakdown_gross'],
+                'total_gross' => $calc['total_gross'],
+                'total_net' => $calc['total_net'],
+                'total_price' => $calc['total_price'],
+                'source' => 'whatsapp_bot',
+            ],
+        ]);
+
+        $dashUrl = str_replace('/jadwal', '/riwayat', BotNotificationController::resolveDashboardUrl());
+        if ($isDirectSend && $kingdom) {
+            $stockSummary = "F: {$rssCalc->fmtNum((float)$kingdom->food)}M | W: {$rssCalc->fmtNum((float)$kingdom->wood)}M | S: {$rssCalc->fmtNum((float)$kingdom->stone)}M | G: {$rssCalc->fmtNum((float)$kingdom->gold)}M";
+            $msg = "🚚 *KIRIM RSS KD #{$kdNum} TERCATAT (LUNAS)!*\n"
+                . "━━━━━━━━━━━━━━━━━\n"
+                . "🧾 *Order:* #{$order->id} · 👤 *Pembeli:* {$buyer}\n"
+                . "{$detailBlock}\n"
+                . "━━━━━━━━━━━━━━━━━\n"
+                . "📦 *Kirim Kotor:* *{$grossStr}* (Potong Stok Otomatis)\n"
+                . "✅ *Diterima Bersih:* *{$netStr}* (TP {$taxPctStr}){$priceLine}\n"
+                . "📊 *Sisa Stok KD #{$kdNum}:* {$stockSummary}\n"
+                . "🔗 *Buku Kas:* {$dashUrl}";
+            return ['action' => 'rss_kirim', 'reply' => $msg, 'order_id' => $order->id];
+        }
+
+        $msg = "📝 *ORDER RSS KD #{$kdNum} DICATAT (PENDING)!*\n"
+            . "━━━━━━━━━━━━━━━━━\n"
+            . "🧾 *Order:* #{$order->id} · 👤 *Pembeli:* {$buyer}\n"
+            . "{$detailBlock}\n"
+            . "━━━━━━━━━━━━━━━━━\n"
+            . "📦 *Wajib Kirim:* *{$grossStr}* | ✅ *Bersih:* *{$netStr}* (TP {$taxPctStr}){$priceLine}\n"
+            . "⏳ *Status:* Pending — tandai Lunas di Buku Kas saat pengiriman selesai.\n"
+            . "🔗 *Buku Kas:* {$dashUrl}";
+
+        return ['action' => 'rss_order', 'reply' => $msg, 'order_id' => $order->id];
     }
 }

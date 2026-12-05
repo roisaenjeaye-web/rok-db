@@ -143,6 +143,17 @@
                             </div>
                         </div>
 
+                        <!-- Quick Paste Format WA -->
+                        <div class="mb-3 p-2 bg-light rounded border">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="form-label text-dark small fw-bold m-0" style="font-size: 11px;">
+                                    <i class="bi bi-whatsapp text-success me-1"></i>PASTE FORMAT HITUNG WA (OPSIONAL)
+                                </label>
+                                <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 10px;">Auto Isi F/W/S/G</span>
+                            </div>
+                            <textarea id="waPasteCalcBox" rows="3" class="form-control form-control-sm font-monospace bg-white" placeholder="f 2+2+3+5+6+8+9&#10;w 2 +4&#10;s 1+3&#10;g 3+5" style="font-size: 12px;" oninput="applyWaPasteToCalc(this.value)"></textarea>
+                        </div>
+
                         <!-- 2. Input RSS ke bawah (F, W, S, G) -->
                         <div class="mb-3">
                             <div class="d-flex justify-content-between align-items-center mb-1">
@@ -405,7 +416,8 @@
                             <h6 class="fw-bold text-dark mb-2"><i class="bi bi-journal-plus me-1 text-primary"></i> Opsional: Catat Transaksi ke Buku Kas</h6>
                             <form action="/kalkulator/simpan" method="POST" class="row g-2 align-items-center">
                                 @csrf
-                                <input type="hidden" name="rss_type" value="Paket FWSG">
+                                <input type="hidden" name="rss_type" value="{{ session('rss_type_label', 'Paket FWSG') }}">
+                                <input type="hidden" name="rss_breakdown" value='@json(session("breakdown_gross"))'>
                                 <input type="hidden" name="amount_requested" value="{{ session('total_net') }}">
                                 <input type="hidden" name="amount_to_send" value="{{ session('total_gross') }}">
                                 <input type="hidden" name="tax_percentage" value="{{ session('tax') }}">
@@ -630,6 +642,34 @@
         if (tfTax) tfTax.innerText = totalTax > 0 ? totalTax.toFixed(2) + 'M' : '-';
         if (tfNet) tfNet.innerText = totalNet > 0 ? totalNet.toFixed(2) + 'M' : '-';
         if (tfPrice) tfPrice.innerText = totalPrice > 0 ? 'Rp ' + totalPrice.toLocaleString('id-ID') : '-';
+    }
+
+    function applyWaPasteToCalc(text) {
+        const aliasMap = { f: 'food', food: 'food', w: 'wood', wood: 'wood', s: 'stone', stone: 'stone', g: 'gold', gold: 'gold' };
+        const found = { food: [], wood: [], stone: [], gold: [] };
+        const normalized = String(text || '').replace(/\s+(?=(?:f|food|w|wood|s|stone|g|gold)\s*[:=]?\s*\d)/gi, '\n');
+
+        normalized.split(/\r?\n/).forEach(rawLine => {
+            const line = rawLine.trim();
+            const m = line.match(/^(f|food|w|wood|s|stone|g|gold)\s*[:=]?\s*([0-9]+(?:[.,][0-9]+)?(?:\s*[\+\-\*\/]\s*[0-9]+(?:[.,][0-9]+)?)*)\s*m?$/i);
+            if (m) {
+                const key = aliasMap[m[1].toLowerCase()];
+                if (key) found[key].push(m[2].replace(/\s+/g, ''));
+            }
+        });
+
+        let anyMatch = false;
+        ['food', 'wood', 'stone', 'gold'].forEach(k => {
+            if (found[k].length > 0) {
+                anyMatch = true;
+                const el = document.getElementById('input_' + k);
+                if (el) el.value = found[k].join('+');
+            } else if ((found.food.length + found.wood.length + found.stone.length + found.gold.length) > 0) {
+                const el = document.getElementById('input_' + k);
+                if (el) el.value = '';
+            }
+        });
+        if (anyMatch) calculateRealtime();
     }
 
     // Jalankan sekali saat load

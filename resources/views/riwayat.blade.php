@@ -244,7 +244,34 @@
                             </select>
                         </div>
 
-                        <div class="col-md-6">
+                        <div class="col-12">
+                            <div class="btn-group btn-group-sm w-100" role="group">
+                                <input type="radio" class="btn-check" name="order_input_mode" id="modeOrderSingle" value="single" checked>
+                                <label class="btn btn-outline-primary fw-semibold" for="modeOrderSingle">1 Tipe RSS Biasa</label>
+                                <input type="radio" class="btn-check" name="order_input_mode" id="modeOrderPaket" value="paket">
+                                <label class="btn btn-outline-success fw-semibold" for="modeOrderPaket">
+                                    <i class="bi bi-whatsapp me-1"></i>Paste Format WA (f / w / s / g)
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="col-12 d-none" id="boxOrderWaPaste">
+                            <div class="p-3 bg-light rounded border">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                                    <label class="form-label fw-bold small m-0 text-dark">Paste Hitungan Pengiriman WA</label>
+                                    <div class="form-check form-switch m-0 small">
+                                        <input class="form-check-input" type="checkbox" id="chkWaGrossMode" checked>
+                                        <label class="form-check-label text-muted" for="chkWaGrossMode" style="font-size: 11px;">Angka = Kirim Kotor (Potong Pajak)</label>
+                                    </div>
+                                </div>
+                                <textarea id="orderWaPasteBox" rows="4" class="form-control form-control-sm font-monospace bg-white mb-2" placeholder="f 2+2+3+5+6+8+9&#10;w 2 +4&#10;s 1+3&#10;g 3+5" style="font-size: 12px;"></textarea>
+                                <div class="d-flex flex-wrap gap-1" id="orderWaPreviewBadges" style="font-size: 11px;">
+                                    <span class="badge bg-white text-muted border">Belum ada angka F/W/S/G</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6" id="wrapSingleRssType">
                             <label class="form-label fw-bold small">Tipe Resource (RSS)</label>
                             <select name="rss_type" id="order_rss_type" class="form-select" required>
                                 <option value="Food">🌾 Food (Makanan)</option>
@@ -287,6 +314,8 @@
                         <!-- Hidden fields to submit calculation -->
                         <input type="hidden" name="amount_to_send" id="hidden_amount_to_send" value="0">
                         <input type="hidden" name="total_price" id="hidden_total_price" value="0">
+                        <input type="hidden" name="rss_type" id="hidden_paket_rss_type" value="Paket FWSG" disabled>
+                        <input type="hidden" name="rss_breakdown" id="hidden_rss_breakdown" value="" disabled>
 
                         <!-- Kalkulasi Real-time Card -->
                         <div class="col-12 mt-3">
@@ -333,23 +362,109 @@
         const priceInput = document.getElementById('order_price_per_m');
         const hiddenToSend = document.getElementById('hidden_amount_to_send');
         const hiddenPrice = document.getElementById('hidden_total_price');
+        const singleRssSelect = document.getElementById('order_rss_type');
+        const wrapSingleRss = document.getElementById('wrapSingleRssType');
+        const boxWaPaste = document.getElementById('boxOrderWaPaste');
+        const waPasteBox = document.getElementById('orderWaPasteBox');
+        const chkWaGross = document.getElementById('chkWaGrossMode');
+        const waBadges = document.getElementById('orderWaPreviewBadges');
+        const hiddenPaketType = document.getElementById('hidden_paket_rss_type');
+        const hiddenBreakdown = document.getElementById('hidden_rss_breakdown');
+        const modeSingleRadio = document.getElementById('modeOrderSingle');
+        const modePaketRadio = document.getElementById('modeOrderPaket');
 
         const calcNet = document.getElementById('calc_net_rss');
         const calcGross = document.getElementById('calc_gross_rss');
         const calcBill = document.getElementById('calc_total_bill');
 
+        function evalMathText(str) {
+            let s = String(str || '').trim().replace(/^=\s*/, '').replace(/,/g, '.').replace(/\s+/g, '').replace(/[^0-9+\-*/.()]/g, '').replace(/[+\-*/]+$/, '');
+            if (!s) return 0;
+            try {
+                const v = Function('"use strict"; return (' + s + ')')();
+                return (typeof v === 'number' && isFinite(v)) ? Math.max(0, Math.round(v * 100) / 100) : 0;
+            } catch (e) { return 0; }
+        }
+
+        function parseWaBox() {
+            const aliasMap = { f: 'food', food: 'food', w: 'wood', wood: 'wood', s: 'stone', stone: 'stone', g: 'gold', gold: 'gold' };
+            const sums = { food: 0, wood: 0, stone: 0, gold: 0 };
+            const norm = String(waPasteBox?.value || '').replace(/\s+(?=(?:f|food|w|wood|s|stone|g|gold)\s*[:=]?\s*\d)/gi, '\n');
+            norm.split(/\r?\n/).forEach(raw => {
+                const m = raw.trim().match(/^(f|food|w|wood|s|stone|g|gold)\s*[:=]?\s*([0-9]+(?:[.,][0-9]+)?(?:\s*[\+\-\*\/]\s*[0-9]+(?:[.,][0-9]+)?)*)\s*m?$/i);
+                if (m) {
+                    const k = aliasMap[m[1].toLowerCase()];
+                    if (k) sums[k] = Math.round((sums[k] + evalMathText(m[2])) * 100) / 100;
+                }
+            });
+            return sums;
+        }
+
+        function toggleInputMode() {
+            const isPaket = modePaketRadio && modePaketRadio.checked;
+            if (boxWaPaste) boxWaPaste.classList.toggle('d-none', !isPaket);
+            if (wrapSingleRss) wrapSingleRss.classList.toggle('d-none', isPaket);
+            if (singleRssSelect) singleRssSelect.disabled = isPaket;
+            if (hiddenPaketType) hiddenPaketType.disabled = !isPaket;
+            if (hiddenBreakdown) hiddenBreakdown.disabled = !isPaket;
+            if (netInput) netInput.readOnly = isPaket;
+            recalculate();
+        }
+
         function recalculate() {
-            const net = parseFloat(netInput.value) || 0;
             const tax = parseFloat(taxInput.value) || 0;
             const pricePerM = parseFloat(priceInput.value) || 0;
+            const isPaket = modePaketRadio && modePaketRadio.checked;
 
+            let net = 0;
             let gross = 0;
-            if (tax < 100 && tax >= 0) {
-                gross = net / (1 - (tax / 100));
+
+            if (isPaket) {
+                const sums = parseWaBox();
+                const taxDec = Math.max(0, Math.min(99.9, tax)) / 100;
+                const isGrossInput = !chkWaGross || chkWaGross.checked;
+                const grossMap = { food: 0, wood: 0, stone: 0, gold: 0 };
+                const shortLbls = { food: 'F', wood: 'W', stone: 'S', gold: 'G' };
+                const activeTags = [];
+
+                ['food', 'wood', 'stone', 'gold'].forEach(k => {
+                    const v = sums[k] || 0;
+                    if (v > 0) {
+                        if (isGrossInput) {
+                            grossMap[k] = v;
+                            gross += v;
+                            net += v * (1 - taxDec);
+                        } else {
+                            const gVal = taxDec >= 1 ? v : (v / (1 - taxDec));
+                            grossMap[k] = Math.round(gVal * 100) / 100;
+                            gross += grossMap[k];
+                            net += v;
+                        }
+                        activeTags.push(`<span class="badge bg-white text-dark border">${shortLbls[k]}: <b>${grossMap[k]}M</b></span>`);
+                    }
+                });
+
+                net = Math.round(net * 100) / 100;
+                gross = Math.round(gross * 100) / 100;
+                netInput.value = net > 0 ? net : '';
+
+                const labelParts = ['food', 'wood', 'stone', 'gold'].filter(k => grossMap[k] > 0).map(k => shortLbls[k] + ':' + grossMap[k]);
+                if (hiddenPaketType) hiddenPaketType.value = labelParts.length > 0 ? labelParts.join(' ') : 'Paket FWSG';
+                if (hiddenBreakdown) hiddenBreakdown.value = JSON.stringify(grossMap);
+                if (waBadges) {
+                    waBadges.innerHTML = activeTags.length > 0
+                        ? activeTags.join('') + `<span class="badge bg-primary-subtle text-primary border border-primary-subtle">Total Kirim: ${gross}M</span>`
+                        : '<span class="badge bg-white text-muted border">Belum ada angka F/W/S/G</span>';
+                }
             } else {
-                gross = net;
+                net = parseFloat(netInput.value) || 0;
+                if (tax < 100 && tax >= 0) {
+                    gross = net / (1 - (tax / 100));
+                } else {
+                    gross = net;
+                }
+                gross = Math.round(gross * 100) / 100;
             }
-            gross = Math.round(gross * 100) / 100;
 
             const total = Math.round(net * pricePerM);
 
@@ -361,6 +476,10 @@
             calcBill.textContent = 'Rp ' + total.toLocaleString('id-ID');
         }
 
+        modeSingleRadio?.addEventListener('change', toggleInputMode);
+        modePaketRadio?.addEventListener('change', toggleInputMode);
+        waPasteBox?.addEventListener('input', recalculate);
+        chkWaGross?.addEventListener('change', recalculate);
         netInput.addEventListener('input', recalculate);
         taxInput.addEventListener('input', recalculate);
         priceInput.addEventListener('input', recalculate);
@@ -372,7 +491,7 @@
             });
         });
 
-        recalculate();
+        toggleInputMode();
     });
 </script>
 </body>
