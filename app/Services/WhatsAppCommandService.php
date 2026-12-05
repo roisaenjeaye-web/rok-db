@@ -123,9 +123,20 @@ class WhatsAppCommandService
             return $this->cmdSetCdKd($kdNum, $hours, $senderName);
         }
 
-        // 9. GET READY / RESET JEDA PAKSA (reset cd 4180 / get ready 4180 / !ready 4180)
-        if (preg_match('/^(?:[!\/]?(?:get\s*ready|reset\s*cd|reset\s*jeda)|[!\/]ready)\s+(?:kd\s*#?|#)?(\d{3,5})$/i', $clean, $m)) {
+        // 9. GET READY / RESET JEDA PAKSA (reset cd 4180 / get ready 4180 / !ready 4180 / 4190 ready / ready 4190 / 4190 udah ready)
+        if (preg_match('/^[!\/]?(?:get\s*ready|reset\s*cd|reset\s*jeda)\s+(?:kd\s*#?|#)?(\d{3,5})$/i', $clean, $m)
+            || preg_match('/^(?:kd\s*#?|#)?(\d{3,5})\s+(?:get\s*ready|reset\s*cd|reset\s*jeda)$/i', $clean, $m)) {
             return $this->cmdResetReadyKd((int) $m[1], $senderName);
+        }
+        if (preg_match('/^[!\/]ready\s+(?:kd\s*#?|#)?(\d{3,5})$/i', $clean, $m)) {
+            return $this->cmdResetReadyKd((int) $m[1], $senderName);
+        }
+        if (preg_match('/^(?:(?:udah|sudah|dah|sdh)\s+)?ready\s+(?:kd\s*#?|#)?(\d{3,5})(?:\s+(?:nih|bro|min|bos|sekarang))?$/i', $clean, $m)
+            || preg_match('/^(?:kd\s*#?|#)?(\d{3,5})\s+(?:(?:udah|sudah|dah|sdh)\s+)?ready(?:\s+(?:nih|bro|min|bos|sekarang))?$/i', $clean, $m)) {
+            $kdNum = (int) $m[1];
+            if (Kingdom::where('kd_number', $kdNum)->exists() || Character::where('kd_number', $kdNum)->exists()) {
+                return $this->cmdResetReadyKd($kdNum, $senderName);
+            }
         }
 
         // 10. KUNCI / BUKA KUNCI SESI KD (kunci 4180 / lock 4180 / buka 4180 / unlock 4180)
@@ -282,7 +293,7 @@ class WhatsAppCommandService
 
             return [
                 'action' => 'panen_cooldown',
-                'reply' => "⏳ Semua char di *KD #{$kd}* masih masa jeda{$sisaStr}.\n_Ketik *tambah cd {$kd} 60m* untuk nambah waktu atau *reset cd {$kd}* bila perlu._",
+                'reply' => "⏳ Semua char di *KD #{$kd}* masih masa jeda{$sisaStr}.\n_Ketik *{$kd} ready*, *otw {$kd}*, atau *tambah cd {$kd} 60m* bila ingin menyesuaikan._",
             ];
         }
 
@@ -966,9 +977,10 @@ class WhatsAppCommandService
             ."• Kirim blok *f 2+2+3* / *w 2+4* / *s 1+3* / *g 3+5* untuk hitung instan\n"
             ."• Tambah baris atas *kirim 4180 NamaPembeli* _(atau *order 4180 Nama*, *stok 4180*, opsional *pajak 20%*, *harga 2500*)_ agar langsung masuk ke Kirim RSS / Buku Kas!\n\n"
             ."⏱️ *Cooldown & Jeda:*\n"
+            ."• *4190 ready* / *reset cd 4180* _(paksa siap panen sekarang)_\n"
+            ."• *otw 4190* _(auto siap panen & tandai dikerjakan meski masih CD)_\n"
             ."• *tambah cd 4180 60m* _(atau *+cd 4180 1.5j*)_\n"
-            ."• *set cd 4180 4* _(ubah siklus dasar jadi 4 jam)_\n"
-            ."• *reset cd 4180* _(paksa siap panen sekarang)_\n\n"
+            ."• *set cd 4180 4* _(ubah siklus dasar jadi 4 jam)_\n\n"
             ."🔒 *Kunci & Mode Tidur:*\n"
             ."• *kunci 4180* / *buka 4180* _(anti-tabrakan joki)_\n"
             ."• *tidur 4180* / *bangun 4180* _(jeda/aktif per KD)_\n"

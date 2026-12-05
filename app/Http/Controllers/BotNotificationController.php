@@ -530,40 +530,46 @@ class BotNotificationController extends Controller
         }
 
         // 2. Deteksi apakah pesan menyebut KD spesifik yang valid di database (contoh: "kd 4180 otw", "4180 siap", "#4180", "4180")
-        $targetKd = null;
-        if (preg_match('/(?:kd\s*#?|#)?\b(\d{3,5})\b/i', $message, $m)) {
-            $candidateKd = (int) $m[1];
-            if (Kingdom::where('kd_number', $candidateKd)->exists()) {
-                $targetKd = $candidateKd;
+        $targetKds = [];
+        if (preg_match_all('/(?:kd\s*#?|#)?\b(\d{3,5})\b/i', $message, $allKdMatches)) {
+            foreach ($allKdMatches[1] as $rawKd) {
+                $candidateKd = (int) $rawKd;
+                if (Kingdom::where('kd_number', $candidateKd)->exists() || Character::where('kd_number', $candidateKd)->exists()) {
+                    $targetKds[] = $candidateKd;
+                }
             }
+            $targetKds = array_values(array_unique($targetKds));
         }
 
         // 3. Deteksi kata kunci konfirmasi aksi joki yang jelas (HAPUS kata obrolan santai: gua, gw, saya, aku, on, iya, dah, bentar)
-        $isActionKeyword = (bool) preg_match('/\b(otw+|otewe|siap+|siaap+|gas+|gass+|gaskeun|macul|login|handle|kerjakan|kerjain|panen|farming|farm)\b/i', $message);
+        $isActionKeyword = (bool) preg_match('/\b(otw+|otewe|siap+|siaap+|gas+|gass+|gaskeun|macul|login|handle|kerjakan|kerjain|panen|farming|farm|masuk|jalan)\b/i', $message);
 
         // Respons singkat spesifik (hanya jika pesan pendek <= 15 karakter)
         $trimmedMsg = trim(strtolower($message));
         $isShortAck = strlen($trimmedMsg) <= 15 && (bool) preg_match('/^(?:ok+|oke+|ok\s*siap|ok\s*gas|done|aman|siap\s*(?:min|gan|bang|bro|bos)?)$/i', $trimmedMsg);
+        $hasTargetedAck = ! empty($targetKds) && (bool) preg_match('/\b(?:ok+|oke+|ready)\b/i', $message);
 
-        $isAckKeyword = $isActionKeyword || $isShortAck;
+        $isAckKeyword = $isActionKeyword || $isShortAck || $hasTargetedAck;
 
         // Jika tidak ada nomor KD valid dan juga bukan kata kunci konfirmasi, abaikan agar obrolan biasa di grup tidak memicu bot
-        if ($targetKd === null && ! $isAckKeyword) {
+        if (empty($targetKds) && ! $isAckKeyword) {
             return response()->json(['status' => true, 'message' => 'Bukan pesan konfirmasi KD']);
         }
 
         $maxWorkMinutes = (int) BotSetting::get('max_work_minutes', 30);
         $spamOverdueInterval = (int) BotSetting::get('spam_overdue_interval', 15);
 
-        // Evaluasi KD yang berstatus Siap Panen (readyCount > 0)
+        // Evaluasi KD yang berstatus Siap Panen (readyCount > 0), atau bypass CD bila user explicitly bilang OTW/Gas/Siap ke KD spesifik
         $groupedByKD = Character::with('gameAccount')->get()->groupBy('kd_number')->sortKeys();
         $kingdoms = Kingdom::all()->keyBy('kd_number');
 
         $acknowledgedKds = [];
 
         foreach ($groupedByKD as $kd => $kChars) {
+            $kdInt = (int) $kd;
+
             // Jika user menyebut KD spesifik, hanya proses KD tersebut
-            if ($targetKd !== null && (int) $kd !== $targetKd) {
+            if (! empty($targetKds) && ! in_array($kdInt, $targetKds, true)) {
                 continue;
             }
 
@@ -579,35 +585,57 @@ class BotNotificationController extends Controller
                 }
             }
 
-            // ATURAN 1: KD HARUS MEMILIKI CHAR SIAP PANEN (readyCount > 0)!
-            // Jika semua char masih cooldown atau baru selesai panen, JANGAN PERNAH tandai sedang dikerjakan!
+            // ATURAN 1: Bila masih cooldown (readyCount === 0), izinkan auto Get Ready HANYA jika user menyebut KD spesifik + kata aksi (misal: "otw 4190", "4190 otw", "gas 4190")
+            $wasBypassedFromCd = false;
             if ($readyCount === 0) {
-                if ($kingdom && ($kingdom->replied_at || $kingdom->ready_since || ($kingdom->reminder_count ?? 0) > 0)) {
-                    $kingdom->replied_at = null;
-                    $kingdom->replied_by = null;
-                    $kingdom->ready_since = null;
-                    $kingdom->reminder_count = 0;
-                    $kingdom->save();
-                }
+                $canForceReadyOnOtw = ! empty($targetKds) && in_array($kdInt, $targetKds, true) && $isAckKeyword && $kChars->count() > 0;
+                if ($canForceReadyOnOtw) {
+                    Character::where('kd_number', $kdInt)->update(['last_farmed_at' => null]);
+                    $readyCount = $kChars->count();
+                    $wasBypassedFromCd = true;
 
-                continue;
+                    ActivityLog::record([
+                        'actor_name' => $name,
+                        'actor_role' => 'Operator',
+                        'category' => 'Cooldown & Anti-Cheat',
+                        'action' => 'get_ready_kd',
+                        'kd_number' => $kdInt,
+                        'target' => "KD #{$kdInt} (Auto via OTW WA)",
+                        'summary' => "Auto Get Ready KD #{$kdInt} ({$readyCount} char siap panen) karena {$name} konfirmasi OTW saat masih CD",
+                        'details' => [
+                            'reset_count' => $readyCount,
+                            'source' => 'whatsapp_otw_bypass_cd',
+                            'raw_message' => mb_substr($message, 0, 200),
+                        ],
+                    ]);
+                } else {
+                    if ($kingdom && ($kingdom->replied_at || $kingdom->ready_since || ($kingdom->reminder_count ?? 0) > 0)) {
+                        $kingdom->replied_at = null;
+                        $kingdom->replied_by = null;
+                        $kingdom->ready_since = null;
+                        $kingdom->reminder_count = 0;
+                        $kingdom->save();
+                    }
+
+                    continue;
+                }
             }
 
             // ATURAN 2: TASK SEDANG JALAN (Sudah dibalas & masih dalam tenggat maxWorkMinutes)
             // Jika KD sudah dibalas joki dalam 30 menit terakhir dan belum overdue, jangan di-acknowledge berulang kali!
             $isCurrentlyWorking = $kingdom && $kingdom->replied_at && $kingdom->replied_at->greaterThan(now()->subMinutes($maxWorkMinutes));
-            if ($isCurrentlyWorking) {
+            if (! $wasBypassedFromCd && $isCurrentlyWorking) {
                 continue;
             }
 
             // ATURAN 3: ANTI-SPAM GUARD 5 MENIT
-            if ($kingdom && $kingdom->replied_at && $kingdom->replied_at->greaterThan(now()->subMinutes(5))) {
+            if (! $wasBypassedFromCd && $kingdom && $kingdom->replied_at && $kingdom->replied_at->greaterThan(now()->subMinutes(5))) {
                 continue;
             }
 
             // ATURAN 4: JIKA PESAN TIDAK MENYEBUT NOMOR KD SECARA SPESIFIK:
             // HANYA proses KD yang memang sedang dipanggil bot / aktif siap panen dalam 2 jam terakhir
-            if ($targetKd === null) {
+            if (empty($targetKds)) {
                 $hasActiveNotif = $kingdom && (
                     ($kingdom->last_notified_at && $kingdom->last_notified_at->greaterThanOrEqualTo(now()->subHours(2)))
                     || $kingdom->ready_since !== null
@@ -619,31 +647,43 @@ class BotNotificationController extends Controller
 
             // Lolos semua kriteria -> Tandai KD sedang dikerjakan oleh joki
             if (! $kingdom) {
-                $kingdom = Kingdom::firstOrCreate(['kd_number' => $kd]);
+                $kingdom = Kingdom::firstOrCreate(['kd_number' => $kdInt]);
             }
 
             $kingdom->replied_at = now();
             $kingdom->replied_by = $name;
-            if (! $kingdom->ready_since) {
+            if (! $kingdom->ready_since || $wasBypassedFromCd) {
                 $kingdom->ready_since = now();
+            }
+            if ($wasBypassedFromCd) {
+                $kingdom->reminder_count = 0;
             }
             $kingdom->save();
 
             $acknowledgedKds[] = [
-                'kd' => $kd,
+                'kd' => $kdInt,
                 'ready_count' => $readyCount,
+                'auto_ready' => $wasBypassedFromCd,
             ];
         }
 
-        // CATATAN: Fallback ke recentKingdom (KD jeda/cooldown) DIHAPUS TOTAL!
-        // Jika tidak ada KD yang siap panen atau task sedang jalan, bot diam dan tidak mengirim apa-apa.
+        // CATATAN: Fallback ke recentKingdom tanpa aksi spesifik dihapus.
+        // Hanya KD yang siap panen, atau KD spesifik yang dikonfirmasi OTW/Gas saat CD, yang akan ditandai dikerjakan.
 
         // Jika ada KD yang diakui balasan, kirim balasan otomatis ke grup
         if (! empty($acknowledgedKds)) {
             $kdListStr = implode(', ', array_map(fn ($item) => "KD #{$item['kd']}", $acknowledgedKds));
+            $autoReadyKds = array_values(array_filter($acknowledgedKds, fn ($item) => ! empty($item['auto_ready'])));
+            $autoReadyLine = '';
+            if (! empty($autoReadyKds)) {
+                $autoStr = implode(', ', array_map(fn ($item) => "KD #{$item['kd']} ({$item['ready_count']} char)", $autoReadyKds));
+                $autoReadyLine = "⚡ *Auto Get Ready (Bypass CD):* {$autoStr} → Siap Panen!\n";
+            }
+
             $replyMsg = "👍 *BALASAN DITERIMA DARI {$name}!* 🎯\n";
             $replyMsg .= "━━━━━━━━━━━━━━━━━\n";
             $replyMsg .= "🏰 *Target:* {$kdListStr}\n";
+            $replyMsg .= $autoReadyLine;
             $replyMsg .= "⏳ *Status:* Ditandai sedang dikerjakan!\n";
             $replyMsg .= "⏱️ *Tenggat Waktu:* {$maxWorkMinutes} Menit dari sekarang.\n";
             $replyMsg .= "━━━━━━━━━━━━━━━━━\n";
