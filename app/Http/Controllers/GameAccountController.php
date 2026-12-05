@@ -15,10 +15,15 @@ use Illuminate\Support\Facades\DB;
 
 class GameAccountController extends Controller
 {
-    // Helper untuk ambil username joki yang sedang aktif (hanya user operator biasa, bukan admin)
+    // Helper untuk ambil username joki yang sedang aktif (Operator dikunci ke akun sendiri, Admin bisa switch)
     public function getActiveWorker(?Request $request = null): string
     {
-        // 1. Jika ada worker di session yang dipilih (dan bukan admin)
+        // 1. Jika user yang login adalah Operator biasa -> kunci mutlak ke akun dirinya sendiri
+        if (auth()->check() && !auth()->user()->isAdmin()) {
+            return auth()->user()->name;
+        }
+
+        // 2. Jika Admin sedang memilih operator di session (dan bukan admin)
         if (session()->has('active_worker')) {
             $sw = session('active_worker');
             $isAdmin = \App\Models\User::where('name', $sw)->where('is_admin', true)->exists();
@@ -27,12 +32,7 @@ class GameAccountController extends Controller
             }
         }
 
-        // 2. Jika user yang login adalah operator biasa (bukan admin)
-        if (auth()->check() && !auth()->user()->isAdmin()) {
-            return auth()->user()->name;
-        }
-
-        // 3. Jika yang login adalah admin, pilih operator pertama (bukan admin)
+        // 3. Default operator pertama (bukan admin)
         $firstOperator = \App\Models\User::where('is_admin', false)->value('name');
         return $firstOperator ?: 'Therta';
     }
@@ -44,9 +44,17 @@ class GameAccountController extends Controller
         return !empty($dbUsers) ? $dbUsers : ['Therta'];
     }
 
-    // Mengganti atau menambah username joki yang aktif (Admin dilarang)
+    // Mengganti operator aktif (KHUSUS ADMIN — operator tidak bisa switch atas nama operator lain)
     public function setActiveWorker(Request $request)
     {
+        if (auth()->check() && !auth()->user()->isAdmin()) {
+            $msg = '❌ Akun Operator terkunci ke nama Anda sendiri! Hanya Admin yang bisa mengganti operator aktif.';
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $msg], 403);
+            }
+            return back()->with('error', $msg);
+        }
+
         $firstOp = \App\Models\User::where('is_admin', false)->value('name') ?: 'Therta';
         $worker = trim($request->input('worker_name', $firstOp));
         if (empty($worker)) {
@@ -152,11 +160,17 @@ class GameAccountController extends Controller
     public function storeAccount(Request $request)
     {
         $email = $this->validateAndNormalizeEmail($request);
+        $request->validate([
+            'status' => 'nullable|in:aman,captcha,banned,maintenance',
+            'status_note' => 'nullable|string|max:255',
+        ]);
 
         $account = GameAccount::create([
             'email' => $email,
             'password' => $request->password,
             'notes' => $request->notes,
+            'status' => $request->input('status', 'aman'),
+            'status_note' => $request->input('status_note'),
         ]);
 
         ActivityLog::record([
@@ -164,7 +178,7 @@ class GameAccountController extends Controller
             'action' => 'tambah_akun',
             'target' => $account->email,
             'summary' => "Menambah akun Gmail {$account->email}",
-            'details' => ['notes' => $account->notes],
+            'details' => ['notes' => $account->notes, 'status' => $account->status],
         ]);
 
         return back()->with('success', 'Akun Gmail ' . $email . ' berhasil dicatat!');
@@ -177,22 +191,66 @@ class GameAccountController extends Controller
         $oldEmail = $account->email;
         $oldNotes = $account->notes;
         $email = $this->validateAndNormalizeEmail($request, (int) $id);
+        $request->validate([
+            'status' => 'nullable|in:aman,captcha,banned,maintenance',
+            'status_note' => 'nullable|string|max:255',
+        ]);
 
         $account->update([
             'email' => $email,
             'password' => $request->password,
             'notes' => $request->notes,
+            'status' => $request->input('status', $account->status ?: 'aman'),
+            'status_note' => $request->has('status_note') ? $request->input('status_note') : $account->status_note,
         ]);
 
         ActivityLog::record([
             'category' => 'Akun & Char',
             'action' => 'edit_akun',
             'target' => $account->email,
-            'summary' => "Mengubah akun {$oldEmail} -> {$account->email}",
-            'details' => ['before_email' => $oldEmail, 'after_email' => $account->email, 'before_notes' => $oldNotes, 'after_notes' => $account->notes],
+            'summary' => "Mengubah akun {$oldEmail} -> {$account->email} (Status: {$account->status})",
+            'details' => ['before_email' => $oldEmail, 'after_email' => $account->email, 'before_notes' => $oldNotes, 'after_notes' => $account->notes, 'status' => $account->status],
         ]);
 
         return back()->with('success', 'Akun Gmail ' . $account->email . ' berhasil diperbarui!');
+    }
+
+    // Tandai cepat status akun (Aman / Verifikasi CAPTCHA / Banned / Bermasalah)
+    public function updateAccountStatus(Request $request, $id)
+    {
+        $request->validate([
+            'status' => 'required|in:aman,captcha,banned,maintenance',
+            'status_note' => 'nullable|string|max:255',
+        ]);
+
+        $account = GameAccount::findOrFail($id);
+        $beforeStatus = $account->status ?: 'aman';
+        $account->status = $request->input('status');
+        $account->status_note = $request->input('status_note');
+        $account->save();
+
+        $meta = $account->statusMeta();
+        $msg = "Status akun {$account->email} diubah ke [{$meta['label']}]" . ($account->status_note ? " ({$account->status_note})" : '');
+
+        ActivityLog::record([
+            'category' => 'Akun & Char',
+            'action' => 'status_akun',
+            'target' => $account->email,
+            'summary' => $msg,
+            'details' => ['before' => $beforeStatus, 'after' => $account->status, 'note' => $account->status_note],
+        ]);
+
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $msg,
+                'status' => $account->status,
+                'status_note' => $account->status_note,
+                'meta' => $meta,
+            ]);
+        }
+
+        return back()->with('success', $msg);
     }
 
     // Hapus Akun Gmail Beserta Semua Karakter di Dalamnya
@@ -514,12 +572,13 @@ class GameAccountController extends Controller
         $spamOverdueInterval = (int) BotSetting::get('spam_overdue_interval', 15);
         $quietHoursEnabled = BotSetting::getBoolean('quiet_hours_enabled', true);
         $isQuietHours = BotNotificationController::isQuietHours();
+        $botDeviceSnapshot = FonnteService::getCachedDeviceSnapshot();
         $recapStats = app(OperatorRecapService::class)->buildRecapData();
 
         return view('jadwal', compact(
             'groupedByKD', 'kdStats', 'knownWorkers', 'activeWorker', 'kingdoms', 'isAdmin',
             'isAutoNotify', 'spamUnrepliedInterval', 'maxWorkMinutes', 'spamOverdueInterval',
-            'quietHoursEnabled', 'isQuietHours', 'kdMuteMap', 'accounts', 'recapStats'
+            'quietHoursEnabled', 'isQuietHours', 'kdMuteMap', 'accounts', 'recapStats', 'botDeviceSnapshot'
         ));
     }
 

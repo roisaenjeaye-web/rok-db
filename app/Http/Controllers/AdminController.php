@@ -7,6 +7,7 @@ use App\Models\BotSetting;
 use App\Models\Character;
 use App\Models\Kingdom;
 use App\Models\OperatorKdTarget;
+use App\Models\Salary;
 use App\Models\User;
 use App\Services\AuditExportService;
 use App\Services\OperatorRecapService;
@@ -186,6 +187,97 @@ class AdminController extends Controller
         }
 
         return back()->with('error', '❌ Gagal kirim rekap WA: ' . ($res['message'] ?? $res['reason'] ?? 'Periksa Token/Target WA di Setting Bot.'));
+    }
+
+    /**
+     * Tutup Buku / Catat Payday Gaji Otomatis dari Rekap Macul ke tabel Salary (Admin Only)
+     */
+    public function processPayday(Request $request, OperatorRecapService $recapService)
+    {
+        $this->requireAdmin();
+
+        $request->validate([
+            'worker_name' => 'required|string|max:120',
+            'period' => 'required|in:day,yesterday,week,month',
+            'custom_note' => 'nullable|string|max:200',
+        ]);
+
+        $targetWorker = trim((string) $request->input('worker_name'));
+        $period = (string) $request->input('period');
+        $customNote = trim((string) $request->input('custom_note', ''));
+
+        $recap = $recapService->buildRecapData();
+        $rate = (int) ($recap['settings']['pay_per_macul'] ?? 0);
+        if ($rate <= 0) {
+            return back()->with('error', '❌ Tarif Gaji / 1x Macul masih Rp 0! Atur tarif terlebih dahulu sebelum membukukan Payday.');
+        }
+
+        $periodLabels = [
+            'day' => 'Hari Ini (' . ($recap['periods']['day_label'] ?? date('d M Y')) . ')',
+            'yesterday' => 'Kemarin (' . ($recap['periods']['yesterday_label'] ?? '-') . ')',
+            'week' => 'Minggu Ini (' . ($recap['periods']['week_label'] ?? '-') . ')',
+            'month' => 'Bulan Ini (' . ($recap['periods']['month_label'] ?? '-') . ')',
+        ];
+        $fieldMap = [
+            'day' => 'daily_macul',
+            'yesterday' => 'yesterday_macul',
+            'week' => 'weekly_macul',
+            'month' => 'monthly_macul',
+        ];
+        $countField = $fieldMap[$period];
+        $periodLabel = $periodLabels[$period];
+        $todayDate = now()->setTimezone('Asia/Jakarta')->toDateString();
+
+        $paidCount = 0;
+        $totalAmount = 0;
+        $paidSummary = [];
+
+        DB::transaction(function () use ($recap, $targetWorker, $countField, $rate, $periodLabel, $customNote, $todayDate, &$paidCount, &$totalAmount, &$paidSummary) {
+            foreach ($recap['operators'] as $op) {
+                if ($targetWorker !== 'ALL' && $op['name'] !== $targetWorker) {
+                    continue;
+                }
+                $maculCount = (int) ($op[$countField] ?? 0);
+                $nominal = $maculCount * $rate;
+                if ($nominal <= 0) {
+                    continue;
+                }
+
+                $note = $customNote !== ''
+                    ? "{$customNote} ({$periodLabel}: {$maculCount}x @ Rp " . number_format($rate, 0, ',', '.') . ')'
+                    : "Payday {$periodLabel}: {$maculCount}x macul @ Rp " . number_format($rate, 0, ',', '.');
+
+                Salary::create([
+                    'worker_name' => $op['name'],
+                    'amount' => $nominal,
+                    'notes' => mb_substr($note, 0, 255),
+                    'date' => $todayDate,
+                ]);
+
+                $paidCount++;
+                $totalAmount += $nominal;
+                $paidSummary[] = "{$op['name']} (Rp " . number_format($nominal, 0, ',', '.') . ')';
+            }
+        });
+
+        if ($paidCount === 0) {
+            return back()->with('error', "⚠️ Tidak ada operator dengan pengerjaan > 0x pada periode {$periodLabel} untuk dibukukan.");
+        }
+
+        ActivityLog::record([
+            'category' => 'Gaji',
+            'action' => 'payday_otomatis',
+            'target' => $targetWorker === 'ALL' ? 'Payday Semua Operator' : "Payday {$targetWorker}",
+            'summary' => "Catat Payday otomatis ({$periodLabel}): " . implode(', ', $paidSummary) . " — Total Rp " . number_format($totalAmount, 0, ',', '.'),
+            'details' => [
+                'period' => $period,
+                'rate_per_macul' => $rate,
+                'paid_count' => $paidCount,
+                'total_amount' => $totalAmount,
+            ],
+        ]);
+
+        return back()->with('success', '✅ Payday berhasil dicatat ke Buku Gaji untuk ' . $paidCount . ' operator (Total: Rp ' . number_format($totalAmount, 0, ',', '.') . ')!');
     }
 
     /**

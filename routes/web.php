@@ -20,77 +20,88 @@ Route::get('/ping-version', function () {
     ]);
 });
 
-Route::get('/api/bot/debug', function () {
-    $isAuto = \App\Models\BotSetting::getBoolean('is_auto_notify', true);
-    $phone = \App\Models\BotSetting::get('target_phone');
-    $token = \App\Models\BotSetting::get('fonnte_token');
-
-    $groupedByKD = \App\Models\Character::with('gameAccount')->get()->groupBy('kd_number')->sortKeys();
-    $kingdoms = \App\Models\Kingdom::all()->keyBy('kd_number');
-
-    $diagnostics = [];
-    foreach ($groupedByKD as $kd => $kChars) {
-        $kingdom = $kingdoms->get($kd);
-        $cooldownHours = $kingdom ? (float) $kingdom->cooldown_hours : 4.0;
-        $cooldownMinutes = (int) round($cooldownHours * 60);
-
-        $readyCount = 0;
-        $latestFarmedAt = null;
-
-        foreach ($kChars as $c) {
-            if ($c->last_farmed_at) {
-                if ($latestFarmedAt === null || $c->last_farmed_at->greaterThan($latestFarmedAt)) {
-                    $latestFarmedAt = $c->last_farmed_at;
-                }
-            }
-            if (!$c->last_farmed_at || now()->greaterThanOrEqualTo($c->last_farmed_at->copy()->addMinutes($cooldownMinutes))) {
-                $readyCount++;
-            }
+Route::middleware('auth')->group(function () {
+    Route::get('/api/bot/debug', function () {
+        if (!auth()->user()->isAdmin()) {
+            return response()->json(['error' => 'Forbidden (Admin only)'], 403);
         }
 
-        $lastNotified = $kingdom ? $kingdom->last_notified_at : null;
-        $repliedAt = $kingdom ? $kingdom->replied_at : null;
+        $isAuto = \App\Models\BotSetting::getBoolean('is_auto_notify', true);
+        $phone = \App\Models\BotSetting::get('target_phone');
+        $token = \App\Models\BotSetting::get('fonnte_token');
 
-        $diagnostics[] = [
-            'kd' => $kd,
-            'is_kd_muted' => \App\Models\BotSetting::getBoolean("kd_mute_{$kd}", false),
-            'raw_kd_mute' => \App\Models\BotSetting::get("kd_mute_{$kd}", null),
-            'total_chars' => $kChars->count(),
-            'ready_count' => $readyCount,
-            'latest_farmed_at' => $latestFarmedAt ? $latestFarmedAt->toIso8601String() : null,
-            'ready_since' => $kingdom && $kingdom->ready_since ? $kingdom->ready_since->toIso8601String() : null,
-            'last_notified_at' => $lastNotified ? $lastNotified->toIso8601String() : null,
-            'replied_at' => $repliedAt ? $repliedAt->toIso8601String() : null,
-            'reminder_count' => $kingdom ? $kingdom->reminder_count : null,
-            'guard_2m' => $lastNotified ? $lastNotified->gte(now()->subMinutes(2)) : false,
-            'mins_since_last_notified' => $lastNotified ? (int) now()->diffInMinutes($lastNotified, true) : null,
-            'now' => now()->toIso8601String(),
-        ];
-    }
+        $groupedByKD = \App\Models\Character::with('gameAccount')->get()->groupBy('kd_number')->sortKeys();
+        $kingdoms = \App\Models\Kingdom::all()->keyBy('kd_number');
 
-    return response()->json([
-        'is_auto' => $isAuto,
-        'has_phone' => !empty($phone),
-        'has_token' => !empty($token),
-        'fonnte_device' => \App\Services\FonnteService::checkDeviceStatus($token),
-        'diagnostics' => $diagnostics,
-    ]);
-});
+        $diagnostics = [];
+        foreach ($groupedByKD as $kd => $kChars) {
+            $kingdom = $kingdoms->get($kd);
+            $cooldownHours = $kingdom ? (float) $kingdom->cooldown_hours : 4.0;
+            $cooldownMinutes = (int) round($cooldownHours * 60);
 
-Route::get('/api/bot/unmute-all-kds', function () {
-    $kds = \App\Models\Character::distinct()->pluck('kd_number')->toArray();
-    $unmuted = [];
-    foreach ($kds as $kd) {
-        \App\Models\BotSetting::set("kd_mute_{$kd}", '0');
-        $unmuted[] = $kd;
-    }
-    \App\Models\BotSetting::set('is_auto_notify', '1');
-    return response()->json([
-        'success' => true,
-        'message' => 'Semua KD dan Bot CD berhasil di-unmute (Bangun / Aktif)!',
-        'unmuted_kds' => $unmuted,
-        'is_auto_notify' => true
-    ]);
+            $readyCount = 0;
+            $latestFarmedAt = null;
+
+            foreach ($kChars as $c) {
+                if ($c->last_farmed_at) {
+                    if ($latestFarmedAt === null || $c->last_farmed_at->greaterThan($latestFarmedAt)) {
+                        $latestFarmedAt = $c->last_farmed_at;
+                    }
+                }
+                if (!$c->last_farmed_at || now()->greaterThanOrEqualTo($c->last_farmed_at->copy()->addMinutes($cooldownMinutes))) {
+                    $readyCount++;
+                }
+            }
+
+            $lastNotified = $kingdom ? $kingdom->last_notified_at : null;
+            $repliedAt = $kingdom ? $kingdom->replied_at : null;
+
+            $diagnostics[] = [
+                'kd' => $kd,
+                'is_kd_muted' => \App\Models\BotSetting::getBoolean("kd_mute_{$kd}", false),
+                'raw_kd_mute' => \App\Models\BotSetting::get("kd_mute_{$kd}", null),
+                'total_chars' => $kChars->count(),
+                'ready_count' => $readyCount,
+                'latest_farmed_at' => $latestFarmedAt ? $latestFarmedAt->toIso8601String() : null,
+                'ready_since' => $kingdom && $kingdom->ready_since ? $kingdom->ready_since->toIso8601String() : null,
+                'last_notified_at' => $lastNotified ? $lastNotified->toIso8601String() : null,
+                'replied_at' => $repliedAt ? $repliedAt->toIso8601String() : null,
+                'reminder_count' => $kingdom ? $kingdom->reminder_count : null,
+                'guard_2m' => $lastNotified ? $lastNotified->gte(now()->subMinutes(2)) : false,
+                'mins_since_last_notif' => $lastNotified ? (int) now()->diffInMinutes($lastNotified, true) : null,
+                'now' => now()->toIso8601String(),
+            ];
+        }
+
+        return response()->json([
+            'is_auto' => $isAuto,
+            'has_phone' => !empty($phone),
+            'has_token' => !empty($token),
+            'backup_token_count' => count(\App\Services\FonnteService::parseBackupTokens()),
+            'fonnte_device' => \App\Services\FonnteService::checkDeviceStatus($token),
+            'diagnostics' => $diagnostics,
+        ]);
+    });
+
+    Route::get('/api/bot/unmute-all-kds', function () {
+        if (!auth()->user()->isAdmin()) {
+            return response()->json(['error' => 'Forbidden (Admin only)'], 403);
+        }
+
+        $kds = \App\Models\Character::distinct()->pluck('kd_number')->toArray();
+        $unmuted = [];
+        foreach ($kds as $kd) {
+            \App\Models\BotSetting::set("kd_mute_{$kd}", '0');
+            $unmuted[] = $kd;
+        }
+        \App\Models\BotSetting::set('is_auto_notify', '1');
+        return response()->json([
+            'success' => true,
+            'message' => 'Semua KD dan Bot CD berhasil di-unmute (Bangun / Aktif)!',
+            'unmuted_kds' => $unmuted,
+            'is_auto_notify' => true
+        ]);
+    });
 });
 
 // Panel Admin — hanya bisa diakses user yang is_admin = true
@@ -99,6 +110,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/export', [AdminController::class, 'export'])->name('admin.export');
     Route::post('/recap-settings', [AdminController::class, 'saveRecapSettings'])->name('admin.recapSettings');
     Route::post('/recap-send-now', [AdminController::class, 'sendRecapNow'])->name('admin.recapSendNow');
+    Route::post('/payday', [AdminController::class, 'processPayday'])->name('admin.payday');
     Route::post('/user/{id}/delete', [AdminController::class, 'deleteUser'])->name('admin.deleteUser');
     Route::post('/user/{id}/toggle-admin', [AdminController::class, 'toggleAdmin'])->name('admin.toggleAdmin');
     Route::post('/user/{id}/reset-password', [AdminController::class, 'resetPassword'])->name('admin.resetPassword');
@@ -130,12 +142,14 @@ Route::middleware('auth')->group(function () {
     Route::post('/kalkulator/simpan', [OrderController::class, 'store']);
     Route::get('/riwayat', [OrderController::class, 'index']);
     Route::post('/riwayat/{id}/selesai', [OrderController::class, 'complete']);
+    Route::post('/riwayat/{id}/batal-lunas', [OrderController::class, 'revertComplete']);
     Route::post('/riwayat/{id}/hapus', [OrderController::class, 'destroy']);
 
     // Fitur Manajemen Akun & Ternak Farm
     Route::get('/akun', [GameAccountController::class, 'index']);
     Route::post('/akun/tambah', [GameAccountController::class, 'storeAccount']);
     Route::post('/akun/{id}/update', [GameAccountController::class, 'updateAccount']);
+    Route::post('/akun/{id}/status', [GameAccountController::class, 'updateAccountStatus']);
     Route::post('/akun/{id}/hapus', [GameAccountController::class, 'destroyAccount']);
     Route::post('/akun/tambah-char', [GameAccountController::class, 'storeCharacter']);
     Route::post('/akun/char/{id}/update', [GameAccountController::class, 'updateCharacter']);
@@ -191,18 +205,18 @@ Route::match(['get', 'post'], '/bot/webhook', [BotNotificationController::class,
 
 // Trigger Cron Bot Pengingat / Spam (dipanggil GitHub Actions setiap 5 menit)
 // Dilindungi BOT_CRON_SECRET agar tidak bisa di-spam orang lain
-Route::match(['get', 'post'], '/api/bot/cron', function (\Illuminate\Http\Request $request) {
+$handleBotCron = function (\Illuminate\Http\Request $request) {
     $secret = env('BOT_CRON_SECRET', '');
     $incoming = $request->bearerToken() ?? $request->input('secret', '');
 
-    // Jika secret diset di .env, wajib cocok. Jika belum diset, izinkan (backward compatible)
     if (!empty($secret) && $incoming !== $secret) {
         return response()->json(['error' => 'Unauthorized'], 401);
     }
 
     return app(\App\Http\Controllers\BotNotificationController::class)->checkAndAutoNotify($request);
-});
-Route::match(['get', 'post'], '/api/bot/check-auto-notify', [BotNotificationController::class, 'checkAndAutoNotify']);
+};
+Route::match(['get', 'post'], '/api/bot/cron', $handleBotCron);
+Route::match(['get', 'post'], '/api/bot/check-auto-notify', $handleBotCron);
 
 
 

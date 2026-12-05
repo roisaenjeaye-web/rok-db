@@ -1016,6 +1016,7 @@
         const modalEl = document.getElementById('modalSettingWA');
         if (modalEl) {
             const inputToken = document.getElementById('inputFonnteToken');
+            const inputBackupTokens = document.getElementById('inputFonnteBackupTokens');
             const inputPhone = document.getElementById('inputSettingWAPhone');
             const checkAuto = document.getElementById('checkAutoNotify');
             const inputUnreplied = document.getElementById('inputSpamUnrepliedInterval');
@@ -1087,6 +1088,7 @@
                     const data = await res.json();
                     if (data.success) {
                         if (inputToken) inputToken.value = data.fonnte_token || '';
+                        if (inputBackupTokens) inputBackupTokens.value = data.fonnte_backup_tokens || '';
                         if (inputPhone) inputPhone.value = data.target_phone || '';
                         if (checkAuto) {
                             checkAuto.checked = !!data.is_auto_notify;
@@ -1214,6 +1216,7 @@
             if (btnSave) {
                 btnSave.addEventListener('click', async function () {
                     const tokenVal = inputToken ? inputToken.value.trim() : '';
+                    const backupTokensVal = inputBackupTokens ? inputBackupTokens.value.trim() : '';
                     const phoneVal = inputPhone ? inputPhone.value.trim() : '';
                     const isAutoVal = checkAuto ? checkAuto.checked : true;
                     const unrepliedVal = inputUnreplied ? parseInt(inputUnreplied.value, 10) : 30;
@@ -1235,6 +1238,7 @@
                             },
                             body: JSON.stringify({
                                 fonnte_token: tokenVal,
+                                fonnte_backup_tokens: backupTokensVal,
                                 target_phone: phoneVal,
                                 is_auto_notify: isAutoVal,
                                 spam_unreplied_interval: unrepliedVal,
@@ -1591,11 +1595,38 @@
         }
     }
 
+    function sendBrowserPushNotification(title, body) {
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        try {
+            if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+                navigator.serviceWorker.ready.then((reg) => {
+                    reg.showNotification(title, {
+                        body,
+                        icon: '/icon-192.png',
+                        badge: '/icon-192.png',
+                        tag: 'rok-kd-ready',
+                        renotify: true
+                    });
+                }).catch(() => {});
+            } else {
+                const n = new Notification(title, { body, icon: '/icon-192.png', tag: 'rok-kd-ready' });
+                n.onclick = () => { window.focus(); n.close(); };
+            }
+        } catch (e) {}
+    }
+
+    function requestBrowserNotificationPermission() {
+        if ('Notification' in window && Notification.permission === 'default') {
+            Notification.requestPermission().catch(() => {});
+        }
+    }
+
     function triggerKdReadyAlarm(kd) {
         const isEnabled = localStorage.getItem('rok_web_alarm_enabled') !== '0'; // default true
         if (!isEnabled) return;
 
         playChimeBeep();
+        sendBrowserPushNotification(`🌾 KD #${kd} Siap Panen!`, `Bot alarm browser: Kingdom #${kd} sudah selesai jeda dan siap dipanen sekarang.`);
         setTimeout(() => {
             speakAlert(`Kingdom ${kd} sudah siap dipanen!`);
         }, 550);
@@ -1630,20 +1661,45 @@
             const currentlyEnabled = localStorage.getItem('rok_web_alarm_enabled') !== '0';
             const newState = currentlyEnabled ? '0' : '1';
             localStorage.setItem('rok_web_alarm_enabled', newState);
+            if (newState === '1') {
+                requestBrowserNotificationPermission();
+            }
             updateAlarmUI();
-            showSatsetToast(newState === '1' ? '🔊 Alarm Suara Browser diaktifkan!' : '🔇 Alarm Suara Browser dimatikan', 'success');
+            showSatsetToast(newState === '1' ? '🔊 Alarm Suara & Notif Browser diaktifkan!' : '🔇 Alarm Suara Browser dimatikan', 'success');
         });
 
         if (testBtn) {
             testBtn.addEventListener('click', function () {
                 getWebAudioContext();
+                requestBrowserNotificationPermission();
                 playChimeBeep();
+                sendBrowserPushNotification('🔔 Tes Notifikasi RoK Joki', 'Notifikasi browser aktif sebagai cadangan bila Bot WA limit.');
                 setTimeout(() => {
                     speakAlert('Tes bunyi alarm. Kingdom sembilan puluh siap panen!');
                 }, 550);
-                showSatsetToast('🎵 Menjalankan tes alarm suara browser...', 'success');
+                showSatsetToast('🎵 Menjalankan tes alarm suara & notifikasi browser...', 'success');
             });
         }
+
+        // 1-Click Toggle Reveal Password Masked (••••••••) di Brankas Akun & Jadwal
+        document.addEventListener('click', function (e) {
+            const btnMask = e.target.closest('.btn-toggle-mask-pass');
+            if (!btnMask) return;
+            const targetId = btnMask.getAttribute('data-mask-target');
+            const span = targetId ? document.getElementById(targetId) : btnMask.previousElementSibling;
+            if (!span) return;
+            const realVal = span.getAttribute('data-real-pass') || '';
+            const revealed = span.getAttribute('data-revealed') === '1';
+            if (revealed) {
+                span.textContent = '••••••••';
+                span.setAttribute('data-revealed', '0');
+                btnMask.innerHTML = '<i class="bi bi-eye"></i>';
+            } else {
+                span.textContent = realVal;
+                span.setAttribute('data-revealed', '1');
+                btnMask.innerHTML = '<i class="bi bi-eye-slash"></i>';
+            }
+        });
     }
 
     // ==========================================

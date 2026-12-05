@@ -9,19 +9,86 @@ use Illuminate\Support\Facades\Log;
 class FonnteService
 {
     /**
-     * Kirim pesan WhatsApp melalui Fonnte API
+     * Parsing daftar backup token dari BotSetting (pisah baris atau koma).
      */
-    public static function sendMessage(string $target, string $message, ?string $token = null, ?string $inboxid = null): array
+    public static function parseBackupTokens(?string $raw = null): array
     {
-        $token = $token ?: BotSetting::get('fonnte_token', env('FONNTE_TOKEN'));
+        $source = $raw ?? (string) BotSetting::get('fonnte_backup_tokens', '');
+        $parts = preg_split('/[\r\n,;]+/', $source) ?: [];
+        $tokens = [];
 
-        if (empty($token)) {
-            return [
-                'success' => false,
-                'message' => 'Token Fonnte belum diisi. Masukkan token di menu Pengaturan Bot WA.',
-            ];
+        foreach ($parts as $p) {
+            $t = trim($p);
+            if ($t === '' || str_starts_with($t, '#')) {
+                continue;
+            }
+            if (!in_array($t, $tokens, true)) {
+                $tokens[] = $t;
+            }
         }
 
+        return $tokens;
+    }
+
+    /**
+     * Urutan pool token: primary dahulu lalu seluruh token cadangan yang berbeda.
+     */
+    public static function getTokenPool(?string $primary = null): array
+    {
+        $main = trim((string) ($primary ?: BotSetting::get('fonnte_token', env('FONNTE_TOKEN'))));
+        $pool = [];
+        if ($main !== '') {
+            $pool[] = $main;
+        }
+        foreach (self::parseBackupTokens() as $bak) {
+            if (!in_array($bak, $pool, true)) {
+                $pool[] = $bak;
+            }
+        }
+        return $pool;
+    }
+
+    /**
+     * Ambil snapshot terakhir status & sisa kuota perangkat aktif dari BotSetting (tanpa HTTP request).
+     */
+    public static function getCachedDeviceSnapshot(): array
+    {
+        $raw = BotSetting::get('bot_device_snapshot', '');
+        if (!is_string($raw) || $raw === '') {
+            return [];
+        }
+        $decoded = json_decode($raw, true);
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    /**
+     * Masking token untuk log audit agar tidak bocor utuh.
+     */
+    public static function maskToken(string $token): string
+    {
+        $len = strlen($token);
+        if ($len === 0) {
+            return '(kosong)';
+        }
+        if ($len <= 8) {
+            return substr($token, 0, 2) . '...' . substr($token, -2);
+        }
+        return substr($token, 0, 4) . str_repeat('*', max(4, $len - 8)) . substr($token, -4);
+    }
+
+    private static function isTargetError(string $errMsg): bool
+    {
+        $lower = strtolower($errMsg);
+        return str_contains($lower, 'target invalid')
+            || str_contains($lower, 'invalid number')
+            || str_contains($lower, 'recipient');
+    }
+
+    /**
+     * Kirim pesan WhatsApp melalui Fonnte API dengan Auto-Failover ke Token Cadangan bila limit/gagal.
+     */
+    public static function sendMessage(string $target, string $message, ?string $token = null, ?string $inboxid = null, bool $allowFailover = true): array
+    {
         if (empty($target)) {
             return [
                 'success' => false,
@@ -29,6 +96,83 @@ class FonnteService
             ];
         }
 
+        if ($token !== null && !$allowFailover) {
+            return self::dispatchSingleSend($target, $message, $token, $inboxid);
+        }
+
+        $pool = self::getTokenPool($token);
+        if (empty($pool)) {
+            return [
+                'success' => false,
+                'message' => 'Token Fonnte belum diisi. Masukkan token di menu Pengaturan Bot WA.',
+            ];
+        }
+
+        $primaryToken = $pool[0];
+        $lastResult = ['success' => false, 'message' => 'Gagal mengirim pesan via Fonnte.'];
+
+        foreach ($pool as $idx => $candidateToken) {
+            $msgToSend = $idx > 0
+                ? $message . "\n\n🔄 _Auto-Failover: Bot beralih ke Token Cadangan (#{$idx}) karena token utama limit/terputus._"
+                : $message;
+
+            $res = self::dispatchSingleSend($target, $msgToSend, $candidateToken, $inboxid);
+
+            if (!empty($res['success'])) {
+                if ($idx > 0) {
+                    // Promosikan token cadangan yang berhasil jadi token utama aktif & keluarkan token lama yang gagal dari rotasi aktif
+                    BotSetting::set('fonnte_token', $candidateToken);
+                    $remainingBackups = array_values(array_filter(
+                        self::parseBackupTokens(),
+                        fn($t) => $t !== $candidateToken && $t !== $primaryToken
+                    ));
+                    BotSetting::set('fonnte_backup_tokens', implode("\n", $remainingBackups));
+                    \Illuminate\Support\Facades\Cache::forget("fonnte_members_{$target}");
+
+                    try {
+                        $webhookUrl = \App\Http\Controllers\BotNotificationController::resolveWebhookUrl();
+                        self::updateDeviceWebhook($webhookUrl, $candidateToken);
+                        self::checkDeviceStatus($candidateToken);
+                    } catch (\Throwable $e) {
+                        Log::warning('Failover webhook/device refresh failed: ' . $e->getMessage());
+                    }
+
+                    \App\Models\ActivityLog::record([
+                        'actor_name' => 'Bot System',
+                        'actor_role' => 'System',
+                        'category' => 'Bot WA',
+                        'action' => 'failover_token',
+                        'target' => 'Auto-Failover Token Fonnte',
+                        'summary' => 'Token utama limit/gagal (' . ($lastResult['message'] ?? '-') . '), bot otomatis pindah ke Token Cadangan (' . self::maskToken($candidateToken) . ')',
+                        'details' => [
+                            'from_token' => self::maskToken($primaryToken),
+                            'to_token' => self::maskToken($candidateToken),
+                            'remaining_backups' => count($remainingBackups),
+                        ],
+                    ]);
+
+                    $res['failover_used'] = true;
+                    $res['message'] = 'Terkirim otomatis memakai Token Cadangan (Auto-Failover aktif)!';
+                }
+
+                return $res;
+            }
+
+            $lastResult = $res;
+            $errMsg = (string) ($res['message'] ?? '');
+            if (self::isTargetError($errMsg)) {
+                break;
+            }
+        }
+
+        return $lastResult;
+    }
+
+    /**
+     * Eksekusi 1 kali HTTP POST ke https://api.fonnte.com/send untuk 1 token spesifik.
+     */
+    private static function dispatchSingleSend(string $target, string $message, string $token, ?string $inboxid = null): array
+    {
         try {
             $payload = [
                 'target' => $target,
@@ -36,7 +180,6 @@ class FonnteService
                 'countryCode' => '62',
             ];
 
-            // Jika ada inboxid, gunakan untuk fitur Quoted Reply (membalas pesan tertentu secara visual)
             if (!empty($inboxid)) {
                 $payload['inboxid'] = $inboxid;
             }
@@ -48,22 +191,18 @@ class FonnteService
                     $mentionTokens = array_map(fn($m) => "@{$m}", $members);
                     $mentionString = implode(' ', $mentionTokens);
 
-                    // Ganti teks placeholder @all langsung dengan mention member
                     if (str_contains($message, '@all')) {
                         $payload['message'] = str_replace('@all', $mentionString, $message);
                     } else {
                         $payload['message'] = $message . "\n" . $mentionString;
                     }
 
-                    // Sertakan parameter mentions untuk gateway WhatsApp
                     $payload['mentions'] = implode(',', $members);
                 }
             } else {
-                // Untuk chat personal (bukan grup), bersihkan @all agar tidak janggal
                 $payload['message'] = str_replace("@all\n", '', $payload['message']);
                 $payload['message'] = str_replace("@all", '', $payload['message']);
             }
-
 
             $response = Http::withHeaders([
                 'Authorization' => $token,
@@ -144,6 +283,7 @@ class FonnteService
      */
     public static function checkDeviceStatus(?string $token = null): array
     {
+        $isCheckingActive = empty($token) || ($token === (string) BotSetting::get('fonnte_token', ''));
         $token = $token ?: BotSetting::get('fonnte_token', env('FONNTE_TOKEN'));
 
         if (empty($token)) {
@@ -179,7 +319,7 @@ class FonnteService
                     $statusMessage = "Perangkat WA Bot terhubung aktif (Sisa kuota: {$quotaRaw}).";
                 }
 
-                return [
+                $result = [
                     'success' => $isConnected && !$isQuotaEmpty,
                     'api_valid' => true,
                     'connected' => $isConnected,
@@ -194,6 +334,38 @@ class FonnteService
                     'message' => $statusMessage,
                     'raw' => $json,
                 ];
+
+                if ($isCheckingActive) {
+                    try {
+                        BotSetting::set('bot_device_snapshot', json_encode([
+                            'connected' => $isConnected,
+                            'quota_empty' => $isQuotaEmpty,
+                            'quota' => $quotaRaw ?? '-',
+                            'package' => $packageName,
+                            'device' => $result['device'],
+                            'name' => $result['name'],
+                            'checked_at' => now()->setTimezone('Asia/Jakarta')->format('d/m H:i') . ' WIB',
+                        ]));
+                    } catch (\Throwable $e) {
+                        // Abaikan error penyimpanan snapshot non-kritis
+                    }
+                }
+
+                return $result;
+            }
+
+            if ($isCheckingActive) {
+                try {
+                    BotSetting::set('bot_device_snapshot', json_encode([
+                        'connected' => false,
+                        'quota_empty' => false,
+                        'quota' => 0,
+                        'invalid_token' => true,
+                        'checked_at' => now()->setTimezone('Asia/Jakarta')->format('d/m H:i') . ' WIB',
+                    ]));
+                } catch (\Throwable $e) {
+                    // Abaikan
+                }
             }
 
             return [

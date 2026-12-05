@@ -50,9 +50,17 @@
                              data-email="{{ $acc->email ?? '' }}"
                              data-password="{{ $acc->password ?? '' }}">
                             <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-1">
-                                <span class="fw-bold text-dark text-truncate" style="font-size: 13px; max-width: 68%;">
-                                    <i class="bi bi-envelope-at-fill text-primary me-1"></i> {{ $acc ? $acc->email : 'Tanpa Email' }}
-                                </span>
+                                <div class="d-flex align-items-center gap-1 text-truncate" style="max-width: 70%;">
+                                    <span class="fw-bold text-dark text-truncate" style="font-size: 13px;">
+                                        <i class="bi bi-envelope-at-fill text-primary me-1"></i> {{ $acc ? $acc->email : 'Tanpa Email' }}
+                                    </span>
+                                    @if($acc && ($acc->status ?: 'aman') !== 'aman')
+                                        @php $accMeta = $acc->statusMeta(); @endphp
+                                        <span class="badge {{ $accMeta['badge'] }}" style="font-size: 10px;" title="{{ $acc->status_note ?: $accMeta['label'] }}">
+                                            <i class="bi {{ $accMeta['icon'] }}"></i> {{ $accMeta['label'] }}
+                                        </span>
+                                    @endif
+                                </div>
                                 @if($acc)
                                     <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 btn-copy-cred fw-semibold"
                                             data-copy="{{ $acc->email }}"
@@ -65,9 +73,12 @@
 
                             @if($acc && !empty($acc->password))
                                 <div class="d-flex justify-content-between align-items-center mb-2 bg-white p-2 rounded border flex-wrap gap-2">
-                                    <div class="text-truncate" style="font-size: 12px; max-width: 100%;">
+                                    <div class="d-flex align-items-center gap-1 text-truncate" style="font-size: 12px; max-width: 100%;">
                                         <span class="text-muted"><i class="bi bi-key-fill text-warning me-1"></i> Sandi:</span>
-                                        <code class="text-dark fw-bold user-select-all">{{ $acc->password }}</code>
+                                        <code class="text-dark fw-bold" id="maskKdPass{{ $kd }}_{{ $acc->id }}" data-real-pass="{{ $acc->password }}" data-revealed="0">••••••••</code>
+                                        <button type="button" class="btn btn-link btn-xs p-0 text-secondary btn-toggle-mask-pass" data-mask-target="maskKdPass{{ $kd }}_{{ $acc->id }}" title="Tampilkan / Sembunyikan Sandi">
+                                            <i class="bi bi-eye"></i>
+                                        </button>
                                     </div>
                                     <div class="d-flex gap-1 ms-auto">
                                         <button type="button" class="btn btn-xs btn-warning text-dark fw-bold py-1 px-2 btn-copy-cred"
@@ -108,6 +119,20 @@
                                     </span>
                                 @endif
                             </div>
+
+                            @if($acc)
+                                <div class="d-flex justify-content-between align-items-center gap-2 pt-2 mt-2 border-top">
+                                    <span class="text-muted" style="font-size: 11px;">Laporkan Status Akun:</span>
+                                    <form action="/akun/{{ $acc->id }}/status" method="POST" class="m-0 d-inline">
+                                        @csrf
+                                        <select name="status" onchange="this.form.submit()" class="form-select form-select-sm py-0 fw-semibold" style="width: auto; font-size: 11px;">
+                                            @foreach(\App\Models\GameAccount::STATUS_LABELS as $stKey => $stLabel)
+                                                <option value="{{ $stKey }}" {{ ($acc->status ?: 'aman') === $stKey ? 'selected' : '' }}>{{ $stLabel }}</option>
+                                            @endforeach
+                                        </select>
+                                    </form>
+                                </div>
+                            @endif
                         </div>
                     @empty
                         <div class="text-center text-muted small py-3">Tidak ada akun terhubung di KD ini</div>

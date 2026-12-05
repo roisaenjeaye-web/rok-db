@@ -131,6 +131,26 @@
                     <i class="bi {{ $isAutoNotify ? 'bi-bell-fill text-warning' : 'bi-moon-stars-fill text-warning' }}"></i>
                     <span>{{ $isAutoNotify ? 'CD: AKTIF' : 'CD: TIDUR' }}</span>
                 </button>
+                @php
+                    $snap = $botDeviceSnapshot ?? [];
+                    $snapQuota = $snap['quota'] ?? null;
+                    $snapConnected = $snap['connected'] ?? null;
+                    $snapInvalid = !empty($snap['invalid_token']);
+                    $quotaNumeric = is_numeric($snapQuota) ? (int) $snapQuota : null;
+                    $quotaCls = ($snapInvalid || $snapConnected === false || $quotaNumeric === 0)
+                        ? 'btn-danger'
+                        : (($quotaNumeric !== null && $quotaNumeric <= 50) ? 'btn-warning text-dark' : 'btn-outline-success');
+                @endphp
+                @if(!empty($snap))
+                    <button type="button"
+                            class="btn btn-sm {{ $quotaCls }} rounded-pill px-2 py-1 fw-bold shadow-xs d-none d-sm-inline-flex align-items-center gap-1"
+                            style="font-size: 11px;"
+                            @if($isAdmin) data-bs-toggle="modal" data-bs-target="#modalSettingWA" @endif
+                            title="Status Bot WA ({{ $snap['device'] ?? '-' }}) · Cek terakhir: {{ $snap['checked_at'] ?? '-' }}">
+                        <i class="bi bi-whatsapp"></i>
+                        <span>{{ $snapInvalid ? 'Token Invalid' : ($snapConnected === false ? 'WA Terputus' : 'Kuota WA: ' . ($snapQuota ?? '-')) }}</span>
+                    </button>
+                @endif
                 <button type="button" class="btn btn-sm btn-success rounded-pill px-2 py-1 fw-bold shadow-xs d-flex align-items-center gap-1" id="btnBotShareAll" style="font-size: 11px;" title="Kirim Rekap Otomatis via Bot Fonnte (Tanpa Buka WA)">
                     <i class="bi bi-robot"></i> <span>Bot Rekap</span>
                 </button>
@@ -495,6 +515,10 @@
                                                 <div class="text-muted" style="font-size: 11px;">
                                                     @if($char->gameAccount)
                                                         <span class="text-dark">{{ $char->gameAccount->email }}</span>
+                                                        @if(($char->gameAccount->status ?: 'aman') !== 'aman')
+                                                            @php $cAccMeta = $char->gameAccount->statusMeta(); @endphp
+                                                            <span class="badge {{ $cAccMeta['badge'] }} ms-1" style="font-size: 9.5px;" title="{{ $char->gameAccount->status_note ?: $cAccMeta['label'] }}">{{ $cAccMeta['label'] }}</span>
+                                                        @endif
                                                         <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none btn-copy-cred ms-1" data-copy="{{ $char->gameAccount->email }}" data-copy-label="Email ({{ $char->gameAccount->email }})" data-copy-compact title="Salin Email">
                                                             <i class="bi bi-clipboard text-primary"></i>
                                                         </button>
@@ -821,6 +845,15 @@
                             Token tersimpan aman di database.
                         </div>
                         <div id="botDeviceHealthBox" class="alert py-2 px-2 mt-2 mb-0 d-none" style="font-size: 11px;"></div>
+                    </div>
+
+                    <!-- Input Daftar Backup Token Auto-Failover -->
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-muted mb-1">1B. TOKEN CADANGAN / AUTO-FAILOVER (OPSIONAL)</label>
+                        <textarea id="inputFonnteBackupTokens" rows="2" class="form-control form-control-sm font-monospace" placeholder="Tempel token cadangan (1 token per baris)..." style="font-size: 12px;"></textarea>
+                        <div class="form-text small" style="font-size: 11px;">
+                            Jika Token Utama limit/terputus saat mengirim WA, bot otomatis beralih ke Token Cadangan baris paling atas dan menyinkronkan webhook-nya.
+                        </div>
                     </div>
 
                     <!-- Input Nomor WA Tujuan / ID Grup -->

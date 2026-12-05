@@ -187,10 +187,13 @@
                                     @if($order->status == 'pending')
                                         <form action="/riwayat/{{ $order->id }}/selesai" method="POST" onsubmit="return confirm('Tandai selesai? Stok {{ $order->rss_type }} di KD #{{ $order->kd_number }} akan otomatis dipotong {{ $order->amount_to_send }}M.');" class="m-0">
                                             @csrf
-                                            <button type="submit" class="btn btn-sm btn-primary shadow-sm"><i class="bi bi-check2-all me-1"></i> Lunas & Potong</button>
+                                            <button type="submit" class="btn btn-sm btn-primary shadow-sm"><i class="bi bi-check2-all me-1"></i> Lunas &amp; Potong</button>
                                         </form>
                                     @else
-                                        <span class="badge bg-light text-secondary border me-1"><i class="bi bi-check-all"></i> Terpotong</span>
+                                        <form action="/riwayat/{{ $order->id }}/batal-lunas" method="POST" onsubmit="return confirm('Batalkan status lunas pesanan {{ $order->buyer_name }}? Stok {{ $order->amount_to_send }}M di KD #{{ $order->kd_number }} akan dikembalikan.');" class="m-0">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-outline-warning text-dark" title="Batalkan Lunas &amp; Kembalikan Stok"><i class="bi bi-arrow-counterclockwise me-1"></i> Batal Lunas</button>
+                                        </form>
                                     @endif
                                     <form action="/riwayat/{{ $order->id }}/hapus" method="POST" onsubmit="return confirm('Hapus riwayat pesanan {{ $order->buyer_name }} ini?');" class="m-0">
                                         @csrf

@@ -211,10 +211,19 @@
                                  data-password="{{ $acc->password ?? '' }}">
                                 <div class="d-flex justify-content-between align-items-start gap-2">
                                     <div class="text-truncate" style="max-width: 72%;">
-                                        <div class="fw-bold small text-truncate text-dark">{{ $acc->email }}</div>
-                                        <div class="text-muted" style="font-size: 11px;">
+                                        <div class="fw-bold small text-truncate text-dark d-flex align-items-center gap-1">
+                                            <span class="text-truncate">{{ $acc->email }}</span>
+                                            @php $accMeta = $acc->statusMeta(); @endphp
+                                            @if(($acc->status ?: 'aman') !== 'aman')
+                                                <span class="badge {{ $accMeta['badge'] }}" style="font-size: 9.5px;" title="{{ $acc->status_note ?: $accMeta['label'] }}">{{ $accMeta['label'] }}</span>
+                                            @endif
+                                        </div>
+                                        <div class="text-muted d-flex flex-wrap align-items-center gap-1" style="font-size: 11px;">
                                             @if($acc->password)
-                                                <i class="bi bi-key text-warning"></i> <span class="user-select-all">{{ $acc->password }}</span> |
+                                                <i class="bi bi-key text-warning"></i>
+                                                <span id="maskSideAccPass{{ $acc->id }}" data-real-pass="{{ $acc->password }}" data-revealed="0">••••••</span>
+                                                <button type="button" class="btn btn-link btn-xs p-0 text-secondary btn-toggle-mask-pass" data-mask-target="maskSideAccPass{{ $acc->id }}" title="Lihat Password"><i class="bi bi-eye"></i></button>
+                                                <span>|</span>
                                             @endif
                                             <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 10.5px;">{{ $acc->characters->count() }} Char</span>
                                             @if($acc->notes)
@@ -400,20 +409,29 @@
                                                     }
                                                 @endphp
                                                 <div class="bg-white border rounded p-2 mb-2 shadow-xs">
-                                                    <div class="d-flex justify-content-between align-items-center mb-1 pb-1 border-bottom">
-                                                        <div class="text-truncate me-1" style="font-size: 11px;">
+                                                    <div class="d-flex justify-content-between align-items-center mb-1 pb-1 border-bottom flex-wrap gap-1">
+                                                        <div class="text-truncate me-1 d-flex align-items-center gap-1 flex-wrap" style="font-size: 11px;">
                                                             <b class="text-dark"><i class="bi bi-envelope-fill text-primary me-1"></i> {{ $acc->email ?? 'Akun' }}</b>
                                                             @if($acc)
+                                                                @php $accMeta = $acc->statusMeta(); @endphp
+                                                                <span class="badge {{ $accMeta['badge'] }}" style="font-size: 9.5px;" title="{{ $acc->status_note ?: $accMeta['label'] }}">
+                                                                    <i class="bi {{ $accMeta['icon'] }}"></i> {{ $accMeta['label'] }}
+                                                                </span>
                                                                 <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none btn-copy-cred ms-1" data-copy="{{ $acc->email }}" data-copy-label="Email ({{ $acc->email }})" data-copy-compact title="Salin Email">
                                                                     <i class="bi bi-clipboard text-primary"></i>
                                                                 </button>
-                                                                <button type="button" class="btn btn-link text-primary p-0 ms-1" style="font-size: 11px; text-decoration: none;" data-bs-toggle="modal" data-bs-target="#modalEditAcc{{ $acc->id }}" title="Edit Akun Gmail">
+                                                                <button type="button" class="btn btn-link text-primary p-0 ms-1" style="font-size: 11px; text-decoration: none;" data-bs-toggle="modal" data-bs-target="#modalEditAcc{{ $acc->id }}" title="Edit Akun & Status">
                                                                     <i class="bi bi-pencil-square"></i>
                                                                 </button>
                                                             @endif
                                                             @if($acc && $acc->password)
-                                                                <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none text-muted ms-1 small btn-copy-cred" data-copy="{{ $acc->password }}" data-copy-label="Password ({{ $acc->email }})" title="Salin Sandi">
-                                                                    <i class="bi bi-key-fill text-warning"></i> {{ $acc->password }} <i class="bi bi-clipboard text-secondary" style="font-size: 9px;"></i>
+                                                                <span class="ms-1 text-muted">
+                                                                    <i class="bi bi-key-fill text-warning"></i>
+                                                                    <span id="maskKdAccPass{{ $kd }}_{{ $acc->id }}" data-real-pass="{{ $acc->password }}" data-revealed="0">••••••</span>
+                                                                    <button type="button" class="btn btn-xs btn-link p-0 text-secondary btn-toggle-mask-pass" data-mask-target="maskKdAccPass{{ $kd }}_{{ $acc->id }}" title="Tampilkan Password"><i class="bi bi-eye"></i></button>
+                                                                </span>
+                                                                <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none text-muted ms-1 small btn-copy-cred" data-copy="{{ $acc->password }}" data-copy-label="Password ({{ $acc->email }})" data-copy-compact title="Salin Sandi">
+                                                                    <i class="bi bi-key text-warning"></i> <i class="bi bi-clipboard text-secondary" style="font-size: 9px;"></i>
                                                                 </button>
                                                                 <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none text-dark ms-1 btn-copy-cred" data-copy="{{ $acc->email }}&#10;{{ $acc->password }}" data-copy-label="Email & Sandi ({{ $acc->email }})" data-copy-compact title="Salin Email & Sandi sekaligus">
                                                                     <i class="bi bi-files"></i>
@@ -633,6 +651,20 @@
                             <div class="col-6">
                                 <label class="form-label small fw-bold text-muted">CATATAN</label>
                                 <input type="text" name="notes" value="{{ $acc->notes }}" class="form-control form-control-sm" placeholder="Catatan">
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-muted">STATUS KESEHATAN AKUN</label>
+                                <select name="status" class="form-select form-select-sm fw-semibold">
+                                    @foreach(\App\Models\GameAccount::STATUS_LABELS as $stKey => $stLabel)
+                                        <option value="{{ $stKey }}" {{ ($acc->status ?: 'aman') === $stKey ? 'selected' : '' }}>{{ $stLabel }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-muted">INFO KENDALA (OPSIONAL)</label>
+                                <input type="text" name="status_note" value="{{ $acc->status_note }}" class="form-control form-control-sm" placeholder="Misal: Kena verify / tunggu admin">
                             </div>
                         </div>
                         <div class="d-flex justify-content-between align-items-center mb-3">

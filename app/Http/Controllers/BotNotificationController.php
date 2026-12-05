@@ -52,8 +52,13 @@ class BotNotificationController extends Controller
      */
     private function currentSettings(): array
     {
+        $isAdmin = auth()->check() && auth()->user()->isAdmin();
+
         return [
-            'fonnte_token' => BotSetting::get('fonnte_token', ''),
+            'fonnte_token' => $isAdmin ? BotSetting::get('fonnte_token', '') : '',
+            'fonnte_backup_tokens' => $isAdmin ? BotSetting::get('fonnte_backup_tokens', '') : '',
+            'backup_token_count' => count(FonnteService::parseBackupTokens()),
+            'device_snapshot' => FonnteService::getCachedDeviceSnapshot(),
             'target_phone' => BotSetting::get('target_phone', ''),
             'is_auto_notify' => BotSetting::getBoolean('is_auto_notify', true),
             'spam_unreplied_interval' => (int) BotSetting::get('spam_unreplied_interval', 30),
@@ -120,6 +125,7 @@ class BotNotificationController extends Controller
 
         $request->validate([
             'fonnte_token' => 'nullable|string',
+            'fonnte_backup_tokens' => 'nullable|string|max:5000',
             'target_phone' => 'nullable|string',
             'is_auto_notify' => 'nullable|boolean',
             'spam_unreplied_interval' => 'nullable|integer|min:1|max:1440',
@@ -131,11 +137,18 @@ class BotNotificationController extends Controller
         ]);
 
         if ($request->has('fonnte_token')) {
-            BotSetting::set('fonnte_token', trim($request->input('fonnte_token', '')));
+            BotSetting::set('fonnte_token', trim((string) $request->input('fonnte_token', '')));
+        }
+
+        if ($request->has('fonnte_backup_tokens')) {
+            $cleanedBackups = FonnteService::parseBackupTokens((string) $request->input('fonnte_backup_tokens', ''));
+            $activeMain = trim((string) BotSetting::get('fonnte_token', ''));
+            $cleanedBackups = array_values(array_filter($cleanedBackups, fn($t) => $t !== $activeMain));
+            BotSetting::set('fonnte_backup_tokens', implode("\n", $cleanedBackups));
         }
 
         if ($request->has('target_phone')) {
-            BotSetting::set('target_phone', trim($request->input('target_phone', '')));
+            BotSetting::set('target_phone', trim((string) $request->input('target_phone', '')));
         }
 
         if ($request->has('is_auto_notify')) {
@@ -166,19 +179,26 @@ class BotNotificationController extends Controller
             BotSetting::set('quiet_hours_end', (int) $request->input('quiet_hours_end'));
         }
 
+        $targetPhone = (string) BotSetting::get('target_phone', '');
+        if ($targetPhone !== '') {
+            \Illuminate\Support\Facades\Cache::forget("fonnte_members_{$targetPhone}");
+        }
+
         $webhookUrl = $this->getWebhookUrl();
         $fonnteToken = BotSetting::get('fonnte_token', '');
         if (!empty($fonnteToken)) {
             FonnteService::updateDeviceWebhook($webhookUrl, $fonnteToken);
+            FonnteService::checkDeviceStatus($fonnteToken);
         }
 
         ActivityLog::record([
             'category' => 'Bot WA',
             'action' => 'update_setting_bot',
             'target' => 'Setting Bot Fonnte',
-            'summary' => 'Memperbarui konfigurasi Bot WhatsApp Fonnte',
+            'summary' => 'Memperbarui konfigurasi Bot WhatsApp Fonnte (' . count(FonnteService::parseBackupTokens()) . ' token cadangan)',
             'details' => [
-                'target_phone' => BotSetting::get('target_phone', ''),
+                'target_phone' => $targetPhone,
+                'backup_token_count' => count(FonnteService::parseBackupTokens()),
                 'is_auto_notify' => BotSetting::getBoolean('is_auto_notify', true),
                 'spam_unreplied_interval' => (int) BotSetting::get('spam_unreplied_interval', 30),
                 'max_work_minutes' => (int) BotSetting::get('max_work_minutes', 30),
@@ -194,27 +214,30 @@ class BotNotificationController extends Controller
         ]);
     }
 
-    // Cek status device Fonnte
+    // Cek status device Fonnte (Admin Only)
     public function testConnection(Request $request)
     {
+        $this->requireAdmin();
         $token = $request->input('fonnte_token') ?: BotSetting::get('fonnte_token');
         $result = FonnteService::checkDeviceStatus($token);
 
         return response()->json($result);
     }
 
-    // Ambil daftar grup WhatsApp
+    // Ambil daftar grup WhatsApp (Admin Only)
     public function getGroups(Request $request)
     {
+        $this->requireAdmin();
         $token = $request->input('fonnte_token') ?: BotSetting::get('fonnte_token');
         $result = FonnteService::getGroups($token);
 
         return response()->json($result);
     }
 
-    // Tes kirim pesan manual via bot
+    // Tes kirim pesan manual via bot (Admin Only)
     public function testSend(Request $request)
     {
+        $this->requireAdmin();
         $phone = $request->input('target_phone') ?: BotSetting::get('target_phone');
         $token = $request->input('fonnte_token') ?: BotSetting::get('fonnte_token');
 
@@ -636,8 +659,8 @@ class BotNotificationController extends Controller
             }
 
             $phone = BotSetting::get('target_phone');
-            $token = BotSetting::get('fonnte_token');
-            if (empty($phone) || empty($token)) {
+            $tokenPool = FonnteService::getTokenPool();
+            if (empty($phone) || empty($tokenPool)) {
                 return ['sent' => false, 'reason' => 'missing_wa_credentials'];
             }
 
@@ -648,7 +671,7 @@ class BotNotificationController extends Controller
             $recap = $recapService->buildRecapData($reportDateWib);
             $message = $recapService->formatWhatsAppRecapMessage($recap);
 
-            $res = FonnteService::sendMessage($phone, $message, $token);
+            $res = FonnteService::sendMessage($phone, $message);
             if (!($res['success'] ?? false)) {
                 return [
                     'sent' => false,
@@ -711,8 +734,8 @@ class BotNotificationController extends Controller
         }
 
         $phone = BotSetting::get('target_phone');
-        $token = BotSetting::get('fonnte_token');
-        if (empty($phone) || empty($token)) {
+        $tokenPool = FonnteService::getTokenPool();
+        if (empty($phone) || empty($tokenPool)) {
             return ['success' => false, 'message' => 'Token atau Nomor WA belum diset', 'notified_count' => 0, 'notified_kds' => []];
         }
 
@@ -954,13 +977,13 @@ class BotNotificationController extends Controller
             $worker
         );
 
-        // Kirim HANYA 1 CHAT ke WhatsApp via Fonnte
-        $res = FonnteService::sendMessage($phone, $bundledMsg, $token);
+        // Kirim HANYA 1 CHAT ke WhatsApp via Fonnte (dengan auto-failover token cadangan bila limit)
+        $res = FonnteService::sendMessage($phone, $bundledMsg);
 
         if (!$res['success']) {
             $errReason = $res['message'] ?? 'Gagal mengirim pesan via Fonnte';
             Log::warning("Bot Auto-Notify bundled message failed: {$errReason}");
-            $deviceHealth = FonnteService::checkDeviceStatus($token);
+            $deviceHealth = FonnteService::checkDeviceStatus();
             return [
                 'success'        => false,
                 'message'        => $errReason,
@@ -1285,6 +1308,11 @@ class BotNotificationController extends Controller
 
     // Helper ambil URL Webhook Fonnte publik
     protected function getWebhookUrl(): string
+    {
+        return self::resolveWebhookUrl();
+    }
+
+    public static function resolveWebhookUrl(): string
     {
         if (request() && request()->getHttpHost() && !in_array(request()->getHost(), ['localhost', '127.0.0.1'])) {
             return request()->getSchemeAndHttpHost() . '/api/fonnte/webhook';

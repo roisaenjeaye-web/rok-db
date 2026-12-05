@@ -45,6 +45,12 @@
                                         <span class="fw-bold text-dark text-truncate" style="font-size: 13px;">
                                             <i class="bi bi-envelope-fill text-primary me-1"></i>{{ $acc->email }}
                                         </span>
+                                        @php $accMeta = $acc->statusMeta(); @endphp
+                                        @if(($acc->status ?: 'aman') !== 'aman')
+                                            <span class="badge {{ $accMeta['badge'] }}" style="font-size: 10px;" title="{{ $acc->status_note ?: $accMeta['label'] }}">
+                                                <i class="bi {{ $accMeta['icon'] }} me-1"></i>{{ $accMeta['label'] }}
+                                            </span>
+                                        @endif
                                         @if($acc->notes)
                                             <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle fw-normal" style="font-size: 10px;">
                                                 {{ $acc->notes }}
@@ -54,7 +60,10 @@
                                     <div class="mt-1 d-flex align-items-center flex-wrap gap-1" style="font-size: 11.5px;">
                                         @if(!empty($acc->password))
                                             <span class="text-muted"><i class="bi bi-key-fill text-warning"></i></span>
-                                            <code class="bg-light px-2 py-0 rounded border text-dark fw-bold user-select-all">{{ $acc->password }}</code>
+                                            <code class="bg-light px-2 py-0 rounded border text-dark fw-bold" id="maskAllPass{{ $acc->id }}" data-real-pass="{{ $acc->password }}" data-revealed="0">••••••••</code>
+                                            <button type="button" class="btn btn-link btn-xs p-0 text-secondary btn-toggle-mask-pass" data-mask-target="maskAllPass{{ $acc->id }}" title="Tampilkan / Sembunyikan Password">
+                                                <i class="bi bi-eye"></i>
+                                            </button>
                                         @else
                                             <span class="badge bg-light text-muted border fw-normal" style="font-size: 10px;">Password belum diisi</span>
                                         @endif

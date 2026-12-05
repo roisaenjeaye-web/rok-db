@@ -649,6 +649,56 @@
         </div>
     </div>
 
+    <!-- CARD PAYDAY OTOMATIS (CATAT GAJI DARI REKAP MACUL KE BUKU GAJI) -->
+    <div class="card mb-3" id="paydayBox">
+        <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2 py-2">
+            <span class="fw-bold text-dark">
+                <i class="bi bi-cash-stack text-success me-1"></i> Catat Payday Gaji Otomatis (Dari Hasil Macul)
+            </span>
+            <span class="badge bg-success-subtle text-success border border-success-subtle">
+                Tarif Aktif: Rp {{ number_format($payPerMaculVal, 0, ',', '.') }} / macul
+            </span>
+        </div>
+        <div class="card-body p-3">
+            @if($payPerMaculVal > 0)
+                <form action="{{ route('admin.payday') }}" method="POST" onsubmit="return confirm('Catat transaksi Payday ini langsung ke Buku Gaji (/stok)?');" class="row g-2 align-items-end">
+                    @csrf
+                    <div class="col-6 col-md-3">
+                        <label class="form-label fw-bold text-muted mb-1">OPERATOR</label>
+                        <select name="worker_name" class="form-select form-select-sm fw-semibold">
+                            <option value="ALL">Semua Operator ({{ count($operatorsList) }})</option>
+                            @foreach($operatorsList as $op)
+                                <option value="{{ $op['name'] }}">{{ $op['name'] }} (Hr: {{ $op['daily_macul'] ?? 0 }}x | Mgg: {{ $op['weekly_macul'] ?? 0 }}x)</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label fw-bold text-muted mb-1">PERIODE HITUNG</label>
+                        <select name="period" class="form-select form-select-sm fw-semibold">
+                            <option value="week">Minggu Ini (Est. Tim: Rp {{ number_format($recapStats['totals']['weekly_salary'] ?? 0, 0, ',', '.') }})</option>
+                            <option value="day">Hari Ini (Est. Tim: Rp {{ number_format($recapStats['totals']['daily_salary'] ?? 0, 0, ',', '.') }})</option>
+                            <option value="yesterday">Kemarin (Est. Tim: Rp {{ number_format($recapStats['totals']['yesterday_salary'] ?? 0, 0, ',', '.') }})</option>
+                            <option value="month">Bulan Ini (Est. Tim: Rp {{ number_format($recapStats['totals']['monthly_salary'] ?? 0, 0, ',', '.') }})</option>
+                        </select>
+                    </div>
+                    <div class="col-8 col-md-4">
+                        <label class="form-label fw-bold text-muted mb-1">CATATAN PAYDAY (OPSIONAL)</label>
+                        <input type="text" name="custom_note" class="form-control form-control-sm" placeholder="Contoh: Gajian Minggu #1">
+                    </div>
+                    <div class="col-4 col-md-2">
+                        <button type="submit" class="btn btn-sm btn-success fw-bold w-100">
+                            <i class="bi bi-check2-circle me-1"></i>Bukukan
+                        </button>
+                    </div>
+                </form>
+            @else
+                <div class="text-muted small mb-0">
+                    <i class="bi bi-info-circle text-primary me-1"></i>Isi terlebih dahulu <b>GAJI / 1x MACUL (RP)</b> di pengaturan atas untuk memakai Payday otomatis.
+                </div>
+            @endif
+        </div>
+    </div>
+
     <!-- CARD 1: Manajemen Pengguna -->
     <div class="card mb-3">
         <div class="card-header d-flex align-items-center justify-content-between py-2">

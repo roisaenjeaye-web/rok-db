@@ -19,4 +19,13 @@ class OperatorKdTarget extends Model
         'kd_number' => 'integer',
         'daily_target' => 'integer',
     ];
+
+    protected static function booted(): void
+    {
+        $flush = function () {
+            \App\Services\OperatorRecapService::clearCache();
+        };
+        static::saved($flush);
+        static::deleted($flush);
+    }
 }

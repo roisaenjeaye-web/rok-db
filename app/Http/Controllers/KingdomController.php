@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\Kingdom;
 use App\Models\KdFarmerStat;
 use App\Models\Character;
+use App\Models\Order;
 use App\Models\Salary;
 use App\Models\User;
 use App\Services\OperatorRecapService;
@@ -101,6 +102,10 @@ class KingdomController extends Controller
 
         $recapStats = app(OperatorRecapService::class)->buildRecapData();
 
+        $totalOrderRevenue = (float) Order::where('status', 'completed')->sum('total_price');
+        $totalPendingOrders = (int) Order::where('status', 'pending')->count();
+        $netProfit = $totalOrderRevenue - $totalOverallSalary;
+
         return view('kingdom', compact(
             'kingdoms',
             'resumeJoki',
@@ -108,7 +113,10 @@ class KingdomController extends Controller
             'allWorkers',
             'totalOverallFarm',
             'totalOverallSalary',
-            'recapStats'
+            'recapStats',
+            'totalOrderRevenue',
+            'totalPendingOrders',
+            'netProfit'
         ))->with('isAdmin', auth()->check() ? auth()->user()->isAdmin() : false);
     }
 

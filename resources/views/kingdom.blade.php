@@ -113,6 +113,9 @@
 
             <div class="d-flex align-items-center gap-2">
                 @if($isAdmin)
+                <a href="/admin#paydayBox" class="btn btn-sm btn-outline-primary fw-semibold" title="Tutup Buku & Catat Gaji Otomatis dari Rekap">
+                    <i class="bi bi-cash-stack me-1"></i>Payday Otomatis
+                </a>
                 <button type="button" class="btn btn-sm btn-success fw-bold px-3" data-bs-toggle="modal" data-bs-target="#modalTambahGaji">
                     <i class="bi bi-plus-circle me-1"></i> Input Gaji Manual
                 </button>
@@ -125,24 +128,38 @@
         </div>
 
         <div class="card-body p-3">
-            <!-- 3 Ringkasan Utama (HP & Desktop Friendly) -->
+            <!-- Ringkasan Keuangan & Operasional (Omzet Order vs Gaji = Profit Bersih) -->
             <div class="row g-2 mb-3">
-                <div class="col-4">
+                <div class="col-6 col-md-3">
                     <div class="bg-light p-2 rounded border text-center h-100 d-flex flex-column justify-content-center">
-                        <span class="text-muted fw-bold" style="font-size: 11px;">OPERATOR JOKI</span>
-                        <div class="fs-5 fw-bold text-dark mt-1">{{ count($resumeJoki) }} <span class="d-none d-sm-inline fw-normal text-muted" style="font-size: 12px;">Orang</span></div>
+                        <span class="text-muted fw-bold" style="font-size: 11px;">OMZET ORDER LUNAS</span>
+                        <div class="fs-5 fw-bold text-primary mt-1">Rp {{ number_format($totalOrderRevenue ?? 0, 0, ',', '.') }}</div>
+                        <a href="/riwayat" class="text-muted text-decoration-none mt-1" style="font-size: 11px;">
+                            Pending: <b>{{ $totalPendingOrders ?? 0 }}</b> order &rarr;
+                        </a>
                     </div>
                 </div>
-                <div class="col-4">
+                <div class="col-6 col-md-3">
                     <div class="bg-light p-2 rounded border text-center h-100 d-flex flex-column justify-content-center">
-                        <span class="text-muted fw-bold" style="font-size: 11px;">TOTAL PANEN</span>
-                        <div class="fs-5 fw-bold text-primary mt-1">{{ $totalOverallFarm }}x <span class="d-none d-sm-inline fw-normal text-muted" style="font-size: 12px;">Macul</span></div>
-                    </div>
-                </div>
-                <div class="col-4">
-                    <div class="bg-light p-2 rounded border text-center h-100 d-flex flex-column justify-content-center">
-                        <span class="text-muted fw-bold" style="font-size: 11px;">TOTAL GAJI</span>
+                        <span class="text-muted fw-bold" style="font-size: 11px;">TOTAL GAJI TERINPUT</span>
                         <div class="fs-5 fw-bold text-success mt-1">Rp {{ number_format($totalOverallSalary, 0, ',', '.') }}</div>
+                        <span class="text-muted mt-1" style="font-size: 11px;">{{ count($resumeJoki) }} Operator · {{ $totalOverallFarm }}x macul</span>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="bg-light p-2 rounded border text-center h-100 d-flex flex-column justify-content-center">
+                        <span class="text-muted fw-bold" style="font-size: 11px;">PROFIT BERSIH</span>
+                        <div class="fs-5 fw-bold {{ ($netProfit ?? 0) >= 0 ? 'text-primary' : 'text-danger' }} mt-1">
+                            Rp {{ number_format($netProfit ?? 0, 0, ',', '.') }}
+                        </div>
+                        <span class="text-muted mt-1" style="font-size: 11px;">Omzet Order &minus; Gaji</span>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="bg-light p-2 rounded border text-center h-100 d-flex flex-column justify-content-center">
+                        <span class="text-muted fw-bold" style="font-size: 11px;">TOTAL PANEN DB</span>
+                        <div class="fs-5 fw-bold text-dark mt-1">{{ $totalOverallFarm }}x <span class="d-none d-sm-inline fw-normal text-muted" style="font-size: 12px;">Macul</span></div>
+                        <span class="text-muted mt-1" style="font-size: 11px;">{{ $kingdoms->count() }} Kingdom aktif</span>
                     </div>
                 </div>
             </div>

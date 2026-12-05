@@ -45,7 +45,7 @@ class ActivityLog extends Model
 
             $anomaly = $data['anomaly_flag'] ?? self::detectAnomaly($actorName, $actorRole, $creditedWorker, $action);
 
-            return self::create([
+            $log = self::create([
                 'user_id' => $data['user_id'] ?? ($user?->id),
                 'actor_name' => mb_substr((string) $actorName, 0, 120),
                 'actor_role' => mb_substr((string) $actorRole, 0, 30),
@@ -59,6 +59,10 @@ class ActivityLog extends Model
                 'anomaly_flag' => $anomaly ? mb_substr((string) $anomaly, 0, 100) : null,
                 'ip_address' => $data['ip_address'] ?? ($req ? $req->ip() : null),
             ]);
+
+            \App\Services\OperatorRecapService::clearCache();
+
+            return $log;
         } catch (\Throwable $e) {
             return null;
         }

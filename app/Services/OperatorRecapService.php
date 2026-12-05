@@ -10,10 +10,25 @@ use App\Models\Kingdom;
 use App\Models\OperatorKdTarget;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class OperatorRecapService
 {
     public const TZ = 'Asia/Jakarta';
+
+    /**
+     * Invalidate cache statistik rekap setiap ada panen / adjust / perubahan target.
+     */
+    public static function clearCache(): void
+    {
+        try {
+            $ver = (int) Cache::get('operator_recap_cache_ver', 1);
+            Cache::put('operator_recap_cache_ver', $ver + 1, 3600);
+        } catch (\Throwable $e) {
+            // Abaikan error cache non-kritis
+        }
+    }
 
     /**
      * Ambil pengaturan target global, gaji per 1x macul, & jadwal rekap malam dari BotSetting.
@@ -42,13 +57,27 @@ class OperatorRecapService
      */
     public function buildRecapData(?string $reportDateWib = null): array
     {
-        BotSetting::warm();
-        $settings = $this->getSettings();
-        $rate = $settings['pay_per_macul'];
-
         $anchor = $reportDateWib
             ? Carbon::parse($reportDateWib, self::TZ)
             : Carbon::now(self::TZ);
+
+        // Lewati cache bila berada di dalam transaksi DB (misal unit test) agar mutasi uncommitted langsung terbaca
+        if (DB::transactionLevel() === 0) {
+            $ver = (int) Cache::get('operator_recap_cache_ver', 1);
+            $cacheKey = 'operator_recap_v2_' . $ver . '_' . $anchor->toDateString();
+            return Cache::remember($cacheKey, 30, function () use ($anchor) {
+                return $this->computeRecapData($anchor);
+            });
+        }
+
+        return $this->computeRecapData($anchor);
+    }
+
+    private function computeRecapData(Carbon $anchor): array
+    {
+        BotSetting::warm();
+        $settings = $this->getSettings();
+        $rate = $settings['pay_per_macul'];
 
         $dayStartWib = $anchor->copy()->startOfDay();
         $dayEndWib = $anchor->copy()->endOfDay();
