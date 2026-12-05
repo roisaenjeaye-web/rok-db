@@ -6,12 +6,12 @@ use App\Models\ActivityLog;
 use App\Models\Character;
 use App\Models\KdFarmerStat;
 use App\Models\Kingdom;
-use App\Models\Order;
 use App\Models\Salary;
 use App\Models\User;
 use App\Services\OperatorRecapService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class KingdomController extends Controller
@@ -20,7 +20,10 @@ class KingdomController extends Controller
     {
         // 1. OTOMATIS SINKRONISASI: Semua KD dari data Akun & Char langsung masuk ke Dashboard Stok
         $kingdoms = Kingdom::orderBy('kd_number', 'asc')->get();
-        $charKds = Character::distinct()->pluck('kd_number')->toArray();
+        $charCountsByKd = Character::selectRaw('kd_number, COUNT(*) as cnt')
+            ->groupBy('kd_number')
+            ->pluck('cnt', 'kd_number');
+        $charKds = $charCountsByKd->keys()->toArray();
         $existingKds = $kingdoms->pluck('kd_number')->toArray();
         $missingKds = array_diff($charKds, $existingKds);
         if (! empty($missingKds)) {
@@ -42,16 +45,15 @@ class KingdomController extends Controller
             $kingdoms = Kingdom::orderBy('kd_number', 'asc')->get();
         }
 
-        // 2. Daftar operator joki (hanya dari User terdaftar di database yang bukan Admin)
-        $adminNames = User::where('is_admin', true)->pluck('name')->toArray();
-        if (empty($adminNames)) {
-            $adminNames = ['Rois'];
-        }
-
-        $operatorUsers = User::where('is_admin', false)->pluck('name')->unique()->values()->toArray();
+        // 2. Daftar operator joki (hanya dari cache request-scoped User yang bukan Admin)
+        $adminNames = User::adminNames();
+        $operatorUsers = User::operatorNames();
 
         $allStats = KdFarmerStat::whereNotIn('worker_name', $adminNames)->get();
-        $allSalaries = Salary::whereNotIn('worker_name', $adminNames)->get();
+        $allSalaries = Salary::whereNotIn('worker_name', $adminNames)
+            ->orderBy('date', 'desc')
+            ->orderBy('created_at', 'desc')
+            ->get();
 
         // Group sekali saja -> O(n) bukan O(n x jumlah worker)
         $statsByWorker = $allStats->groupBy('worker_name');
@@ -96,16 +98,22 @@ class KingdomController extends Controller
             return $b['total_farm'] <=> $a['total_farm'];
         });
 
-        // Riwayat transaksi gaji manual (khusus operator joki, admin tidak dimasukkan)
-        $salaries = Salary::whereNotIn('worker_name', $adminNames)
-            ->orderBy('date', 'desc')
-            ->orderBy('created_at', 'desc')
-            ->get();
+        // Riwayat transaksi gaji manual (reuse hasil query $allSalaries di atas tanpa query ulang)
+        $salaries = $allSalaries;
 
-        $recapStats = app(OperatorRecapService::class)->buildRecapData();
+        $recapStats = app(OperatorRecapService::class)->buildRecapData(null, [
+            'kingdoms' => $kingdoms->keyBy('kd_number'),
+            'kd_stats' => $allStats,
+            'char_kd_counts' => $charCountsByKd->all(),
+        ]);
 
-        $totalOrderRevenue = (float) Order::where('status', 'completed')->sum('total_price');
-        $totalPendingOrders = (int) Order::where('status', 'pending')->count();
+        $orderAgg = DB::table('orders')
+            ->selectRaw('status, COUNT(*) as cnt, COALESCE(SUM(total_price), 0) as rev')
+            ->groupBy('status')
+            ->get()
+            ->keyBy('status');
+        $totalOrderRevenue = (float) ($orderAgg->get('completed')->rev ?? 0);
+        $totalPendingOrders = (int) ($orderAgg->get('pending')->cnt ?? 0);
         $netProfit = $totalOrderRevenue - $totalOverallSalary;
 
         return view('kingdom', compact(
@@ -136,7 +144,7 @@ class KingdomController extends Controller
             'date' => 'nullable|date',
         ]);
 
-        $adminNames = User::where('is_admin', true)->pluck('name')->toArray();
+        $adminNames = User::adminNames();
         if (in_array($request->worker_name, $adminNames)) {
             return back()->with('error', '❌ Gaji hanya dapat dicatat untuk Operator Joki, bukan Admin!');
         }
@@ -175,7 +183,7 @@ class KingdomController extends Controller
             'date' => 'nullable|date',
         ]);
 
-        $adminNames = User::where('is_admin', true)->pluck('name')->toArray();
+        $adminNames = User::adminNames();
         if (in_array($request->worker_name, $adminNames)) {
             return back()->with('error', '❌ Gaji hanya dapat dicatat untuk Operator Joki, bukan Admin!');
         }

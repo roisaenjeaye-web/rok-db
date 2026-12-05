@@ -5,6 +5,7 @@ namespace App\Models;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -31,6 +32,67 @@ class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    /**
+     * Request-scoped cache daftar user agar setiap page tidak mengulang query tabel users.
+     *
+     * @var Collection<int, User>|null
+     */
+    protected static ?Collection $cachedUsers = null;
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => self::clearCache());
+        static::deleted(fn () => self::clearCache());
+    }
+
+    public static function clearCache(): void
+    {
+        self::$cachedUsers = null;
+    }
+
+    /**
+     * @return Collection<int, User>
+     */
+    public static function allCached(): Collection
+    {
+        if (self::$cachedUsers === null) {
+            try {
+                self::$cachedUsers = static::orderByDesc('is_admin')->orderBy('name')->get();
+            } catch (\Throwable $e) {
+                self::$cachedUsers = new Collection;
+            }
+        }
+
+        return self::$cachedUsers;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function adminNames(): array
+    {
+        $names = array_values(self::allCached()
+            ->where('is_admin', true)
+            ->pluck('name')
+            ->map(fn ($n): string => (string) $n)
+            ->all());
+
+        return ! empty($names) ? $names : ['Rois'];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function operatorNames(): array
+    {
+        return array_values(self::allCached()
+            ->where('is_admin', false)
+            ->pluck('name')
+            ->map(fn ($n): string => (string) $n)
+            ->unique()
+            ->all());
+    }
 
     /**
      * Get the attributes that should be cast.

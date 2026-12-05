@@ -2116,6 +2116,93 @@
                 }
             }
         });
+
+        // Shared Character & Cooldown Modals (mengganti ratusan modal duplikat di /akun & /jadwal)
+        function showSharedModal(triggerEl, modalEl) {
+            if (!(window.bootstrap && bootstrap.Modal && modalEl)) return;
+            const parentModal = triggerEl ? triggerEl.closest('.modal.show') : null;
+            if (parentModal) {
+                bootstrap.Modal.getOrCreateInstance(parentModal).hide();
+            }
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        }
+
+        document.addEventListener('click', function (e) {
+            const editBtn = e.target.closest('.js-open-edit-char');
+            if (editBtn) {
+                const charId = editBtn.getAttribute('data-char-id') || '';
+                const ign = editBtn.getAttribute('data-char-ign') || '';
+                const kd = editBtn.getAttribute('data-char-kd') || '';
+                const accId = editBtn.getAttribute('data-char-acc-id') || '';
+                const reopen = editBtn.getAttribute('data-reopen-modal') || `#modalEditAcc${accId}`;
+
+                const modalEl = document.getElementById('modalEditCharShared');
+                if (!modalEl) return;
+
+                const titleEl = document.getElementById('editCharSharedTitle');
+                const formUpdate = document.getElementById('formUpdateCharShared');
+                const ignEl = document.getElementById('editCharSharedIgn');
+                const kdEl = document.getElementById('editCharSharedKd');
+                const accEl = document.getElementById('editCharSharedAcc');
+                const formDel = document.getElementById('formDeleteCharShared');
+
+                if (titleEl) titleEl.textContent = ign;
+                if (formUpdate) formUpdate.setAttribute('action', `/akun/char/${charId}/update`);
+                if (ignEl) ignEl.value = ign;
+                if (kdEl) kdEl.value = kd;
+                if (accEl) accEl.value = accId;
+                if (formDel) {
+                    formDel.setAttribute('action', `/akun/char/${charId}/hapus`);
+                    formDel.setAttribute('data-reopen-modal', reopen);
+                    formDel.setAttribute('data-confirm', `⚠️ Yakin hapus karakter ${ign} permanen?`);
+                }
+
+                showSharedModal(editBtn, modalEl);
+                return;
+            }
+
+            const adjBtn = e.target.closest('.js-open-adjust-char');
+            if (adjBtn) {
+                const charId = adjBtn.getAttribute('data-char-id') || '';
+                const ign = adjBtn.getAttribute('data-char-ign') || '';
+                const modalEl = document.getElementById('modalAdjustCharShared');
+                if (!modalEl) return;
+
+                const titleEl = document.getElementById('adjustCharSharedTitle');
+                const formEl = document.getElementById('formAdjustCharShared');
+                const actionEl = document.getElementById('adjustCharSharedAction');
+                const customBox = document.getElementById('customInputCharShared');
+
+                if (titleEl) titleEl.textContent = ign;
+                if (formEl) formEl.setAttribute('action', `/akun/char/${charId}/adjust-log`);
+                if (actionEl) actionEl.value = 'reset_cooldown';
+                if (customBox) customBox.classList.add('d-none');
+
+                showSharedModal(adjBtn, modalEl);
+                return;
+            }
+
+            const cdBtn = e.target.closest('.js-open-extend-cd-char');
+            if (cdBtn) {
+                const charId = cdBtn.getAttribute('data-char-id') || '';
+                const ign = cdBtn.getAttribute('data-char-ign') || '';
+                const modalEl = document.getElementById('modalExtendCdCharShared');
+                if (!modalEl) return;
+
+                const titleEl = document.getElementById('extendCdCharSharedTitle');
+                const formEl = document.getElementById('formExtendCdCharShared');
+                const minsEl = document.getElementById('extendCdCharSharedMinutes');
+
+                if (titleEl) titleEl.textContent = ign;
+                if (formEl) {
+                    formEl.setAttribute('action', `/akun/char/${charId}/extend-cooldown`);
+                    formEl.dataset.submitting = 'false';
+                }
+                if (minsEl) minsEl.value = '60';
+
+                showSharedModal(cdBtn, modalEl);
+            }
+        });
     }
 
     // Ekspor helper global jika dipanggil manual

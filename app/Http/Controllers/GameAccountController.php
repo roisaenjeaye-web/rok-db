@@ -11,6 +11,7 @@ use App\Models\Kingdom;
 use App\Models\User;
 use App\Services\FonnteService;
 use App\Services\OperatorRecapService;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,11 +37,8 @@ class GameAccountController extends Controller
         // 2. Jika Admin eksplisit memilih operator di session (dan bukan admin)
         if (session()->has('active_worker')) {
             $sw = trim((string) session('active_worker'));
-            if ($sw !== '') {
-                $isAdmin = User::where('name', $sw)->where('is_admin', true)->exists();
-                if (! $isAdmin) {
-                    return $sw;
-                }
+            if ($sw !== '' && ! in_array($sw, User::adminNames(), true)) {
+                return $sw;
             }
         }
 
@@ -54,14 +52,68 @@ class GameAccountController extends Controller
      */
     public function getKnownWorkers(): array
     {
-        $dbUsers = User::where('is_admin', false)
-            ->pluck('name')
-            ->map(fn ($name): string => (string) $name)
-            ->unique()
-            ->values()
-            ->all();
+        $dbUsers = User::operatorNames();
 
-        return ! empty($dbUsers) ? array_values($dbUsers) : ['Therta'];
+        return ! empty($dbUsers) ? $dbUsers : ['Therta'];
+    }
+
+    /**
+     * Muat seluruh akun Gmail & karakter sekali saja lalu hubungkan relasi di RAM (tanpa double-fetch).
+     *
+     * @return array{accounts: Collection<int, GameAccount>, characters: Collection<int, Character>}
+     */
+    private function loadAccountsAndCharacters(string $accountOrderCol = 'email', string $direction = 'asc'): array
+    {
+        $orderDir = strtolower($direction) === 'desc' ? 'desc' : 'asc';
+        $accounts = GameAccount::orderBy($accountOrderCol, $orderDir)->get();
+        $characters = Character::all();
+
+        $accountsById = $accounts->keyBy('id');
+        $charsByAcc = $characters->groupBy('game_account_id');
+
+        foreach ($accounts as $acc) {
+            /** @var Collection<int, Character> $accChars */
+            $accChars = $charsByAcc->get($acc->id) ?? new Collection;
+            $acc->setRelation('characters', $accChars);
+        }
+        foreach ($characters as $char) {
+            $char->setRelation('gameAccount', $accountsById->get($char->game_account_id));
+        }
+
+        return ['accounts' => $accounts, 'characters' => $characters];
+    }
+
+    /**
+     * Reset tracking panggilan WA jika seluruh char di KD ini sudah masuk cooldown.
+     */
+    private function clearKingdomNotifIfNoneReady(int $kdNumber, int $cooldownMinutes, ?Kingdom $kingdom = null): void
+    {
+        $hasReady = Character::where('kd_number', $kdNumber)
+            ->where(function ($q) use ($cooldownMinutes) {
+                $q->whereNull('last_farmed_at')
+                    ->orWhere('last_farmed_at', '<=', now()->subMinutes($cooldownMinutes));
+            })->exists();
+
+        if ($hasReady) {
+            return;
+        }
+
+        if ($kingdom) {
+            $kingdom->replied_at = null;
+            $kingdom->replied_by = null;
+            $kingdom->ready_since = null;
+            $kingdom->reminder_count = 0;
+            $kingdom->save();
+
+            return;
+        }
+
+        Kingdom::where('kd_number', $kdNumber)->update([
+            'replied_at' => null,
+            'replied_by' => null,
+            'ready_since' => null,
+            'reminder_count' => 0,
+        ]);
     }
 
     // Mengganti operator aktif (KHUSUS ADMIN — operator tidak bisa switch atas nama operator lain)
@@ -96,8 +148,7 @@ class GameAccountController extends Controller
         }
 
         // Admin tidak boleh dijadikan worker macul
-        $isAdmin = User::where('name', $worker)->where('is_admin', true)->exists();
-        if ($isAdmin) {
+        if (in_array($worker, User::adminNames(), true)) {
             $msg = "❌ {$worker} adalah Admin dan tidak ikutan macul!";
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => $msg], 422);
@@ -140,18 +191,15 @@ class GameAccountController extends Controller
     // Nampilin dashboard Akun & Char (dikelompokkan per KD seperti jadwal macul)
     public function index(): View
     {
-        $accounts = GameAccount::with('characters')->orderBy('created_at', 'desc')->get();
-
-        // Ambil semua karakter beserta data akunnya, lalu kelompokkan berdasarkan Nomor KD
-        $characters = Character::with('gameAccount')->get();
+        $loaded = $this->loadAccountsAndCharacters('created_at', 'desc');
+        $accounts = $loaded['accounts'];
+        $characters = $loaded['characters'];
         $groupedByKD = $characters->groupBy('kd_number')->sortKeys();
 
         // Akun Gmail yang belum memiliki karakter sama sekali
-        $unassignedAccounts = $accounts->filter(function ($acc) {
-            return $acc->characters->isEmpty();
-        });
+        $unassignedAccounts = $accounts->filter(fn ($acc) => $acc->characters->isEmpty());
 
-        $adminNames = User::where('is_admin', true)->pluck('name')->toArray();
+        $adminNames = User::adminNames();
         $kdStats = KdFarmerStat::whereNotIn('worker_name', $adminNames)->get()->groupBy('kd_number');
         $knownWorkers = $this->getKnownWorkers();
         $activeWorker = $this->getActiveWorker(request());
@@ -432,21 +480,7 @@ class GameAccountController extends Controller
                 $char->recordCooldownOnly();
             }
 
-            // Cek sisa char siap panen -> 1 query COUNT (dulu pakai exists() terpisah)
-            $hasReady = Character::where('kd_number', $char->kd_number)
-                ->where(function ($q) use ($cdMins) {
-                    $q->whereNull('last_farmed_at')
-                        ->orWhere('last_farmed_at', '<=', now()->subMinutes($cdMins));
-                })->exists();
-
-            if (! $hasReady) {
-                Kingdom::where('kd_number', $char->kd_number)->update([
-                    'replied_at' => null,
-                    'replied_by' => null,
-                    'ready_since' => null,
-                    'reminder_count' => 0,
-                ]);
-            }
+            $this->clearKingdomNotifIfNoneReady((int) $char->kd_number, $cdMins);
         });
 
         $msg = $worker !== null
@@ -528,19 +562,7 @@ class GameAccountController extends Controller
 
         if ($updatedCount > 0) {
             if ($kingdom) {
-                $hasReady = Character::where('kd_number', $kd)
-                    ->where(function ($q) use ($cooldownMinutes) {
-                        $q->whereNull('last_farmed_at')
-                            ->orWhere('last_farmed_at', '<=', now()->subMinutes($cooldownMinutes));
-                    })->exists();
-
-                if (! $hasReady) {
-                    $kingdom->replied_at = null;
-                    $kingdom->replied_by = null;
-                    $kingdom->ready_since = null;
-                    $kingdom->reminder_count = 0;
-                    $kingdom->save();
-                }
+                $this->clearKingdomNotifIfNoneReady((int) $kd, $cooldownMinutes, $kingdom);
             }
 
             $msg = $worker !== null
@@ -585,19 +607,20 @@ class GameAccountController extends Controller
         // 1. Warm in-memory cache BotSetting (1 query instan untuk seluruh setting)
         BotSetting::warm();
 
-        // 2. Query characters & gameAccount (Eager loaded)
-        //    + order:id agar urutan char konsisten & tidak ada query tersembunyi
-        $characters = Character::with('gameAccount')->get();
+        // 2. Muat characters & gameAccounts sekali saja lalu tautkan relasi di RAM
+        $loaded = $this->loadAccountsAndCharacters('email', 'asc');
+        $accounts = $loaded['accounts'];
+        $characters = $loaded['characters'];
         $groupedByKD = $characters->groupBy('kd_number')->sortKeys();
-        $accounts = GameAccount::with('characters')->orderBy('email')->get();
 
         // 3. Query kingdoms sekali saja (di-key by kd_number)
         $kingdoms = Kingdom::all()->keyBy('kd_number');
 
         // 4. Pastikan semua KD yang ada di karakter terdaftar di tabel kingdoms
         // (Dihitung langsung dari data collection di RAM, 0 query tambahan!)
-        $charKds = $characters->pluck('kd_number')->unique()->filter()->values()->toArray();
-        $existingKds = $kingdoms->keys()->toArray();
+        $charCountsByKd = $characters->filter(fn ($c) => ! empty($c->kd_number))->countBy('kd_number');
+        $charKds = $charCountsByKd->keys()->all();
+        $existingKds = $kingdoms->keys()->all();
         $missingKds = array_diff($charKds, $existingKds);
         if (! empty($missingKds)) {
             $now = now();
@@ -624,9 +647,10 @@ class GameAccountController extends Controller
             $kdMuteMap[$mKd] = BotSetting::getBoolean("kd_mute_{$mKd}", false);
         }
 
-        // 6. Worker & statistik: hanya yang NON-admin, di-group sekali (dulu difilter di PHP per KD)
-        $adminNames = User::where('is_admin', true)->pluck('name')->toArray();
-        $kdStats = KdFarmerStat::whereNotIn('worker_name', $adminNames)->get()->groupBy('kd_number');
+        // 6. Worker & statistik: hanya yang NON-admin (gunakan cache User + preloaded RecapService)
+        $adminNames = User::adminNames();
+        $allKdStats = KdFarmerStat::whereNotIn('worker_name', $adminNames)->get();
+        $kdStats = $allKdStats->groupBy('kd_number');
         $knownWorkers = $this->getKnownWorkers();
         $activeWorker = $this->getActiveWorker(request());
         $isAdmin = auth()->check() ? auth()->user()->isAdmin() : false;
@@ -637,7 +661,11 @@ class GameAccountController extends Controller
         $quietHoursEnabled = BotSetting::getBoolean('quiet_hours_enabled', true);
         $isQuietHours = BotNotificationController::isQuietHours();
         $botDeviceSnapshot = FonnteService::getCachedDeviceSnapshot();
-        $recapStats = app(OperatorRecapService::class)->buildRecapData();
+        $recapStats = app(OperatorRecapService::class)->buildRecapData(null, [
+            'kingdoms' => $kingdoms,
+            'kd_stats' => $allKdStats,
+            'char_kd_counts' => $charCountsByKd->all(),
+        ]);
 
         return view('jadwal', compact(
             'groupedByKD', 'kdStats', 'knownWorkers', 'activeWorker', 'kingdoms', 'isAdmin',

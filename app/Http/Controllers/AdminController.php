@@ -37,9 +37,9 @@ class AdminController extends Controller
     {
         $this->requireAdmin();
 
-        $users = User::orderBy('is_admin', 'desc')->orderBy('name')->get();
+        $users = User::allCached();
         $characters = Character::with('gameAccount')->orderBy('kd_number')->get();
-        $workers = User::where('is_admin', false)->pluck('name')->unique()->values()->toArray();
+        $workers = User::operatorNames();
 
         $req = request();
         $auditFilters = [
@@ -54,9 +54,21 @@ class AdminController extends Controller
         $auditLogsTotal = $auditData['logs']->count();
         $auditLogs = $auditData['logs']->take(100);
         $auditUserSummary = $auditData['userSummary'];
-        $auditActors = collect($users->pluck('name'))
-            ->merge(ActivityLog::query()->distinct()->pluck('actor_name'))
-            ->merge(ActivityLog::query()->whereNotNull('credited_worker')->distinct()->pluck('credited_worker'))
+
+        $hasAuditFilter = ($auditFilters['from'] !== '' || $auditFilters['to'] !== '' || $auditFilters['actor'] !== 'ALL' || $auditFilters['category'] !== 'ALL' || $auditFilters['only_anomaly']);
+        $summaryNames = array_map(static fn (array $r): string => (string) ($r['name'] ?? ''), $auditUserSummary);
+        $userNamesList = $users->pluck('name')->map(static fn ($n): string => (string) $n)->all();
+        $actorPool = array_merge($userNamesList, $summaryNames);
+
+        if ($hasAuditFilter) {
+            $actorPool = array_merge(
+                $actorPool,
+                ActivityLog::query()->distinct()->pluck('actor_name')->map(static fn ($n): string => (string) $n)->all(),
+                ActivityLog::query()->whereNotNull('credited_worker')->distinct()->pluck('credited_worker')->map(static fn ($n): string => (string) $n)->all()
+            );
+        }
+
+        $auditActors = collect($actorPool)
             ->filter()
             ->unique()
             ->sort()
@@ -74,7 +86,10 @@ class AdminController extends Controller
         ];
 
         $recapService = app(OperatorRecapService::class);
-        $recapStats = $recapService->buildRecapData();
+        $recapStats = $recapService->buildRecapData(null, [
+            'kingdoms' => $auditData['kingdoms']->keyBy('kd_number'),
+            'char_kd_counts' => $characters->filter(fn ($c) => ! empty($c->kd_number))->countBy('kd_number')->all(),
+        ]);
         $recapPreviewText = $recapService->formatWhatsAppRecapMessage($recapStats);
 
         $waCmd = app(WhatsAppCommandService::class);
@@ -146,7 +161,7 @@ class AdminController extends Controller
         $this->requireAdmin();
 
         $mode = (string) $request->input('mode', 'save_all');
-        $validWorkers = User::where('is_admin', false)->pluck('name')->map(fn ($n) => (string) $n)->all();
+        $validWorkers = User::operatorNames();
         $phoneMap = $waCmd->getPhoneMap();
         $aliasMap = $waCmd->getAliasMap();
 

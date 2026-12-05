@@ -678,6 +678,6 @@
         toggleKdActionUI();
     });
 </script>
-<script src="/js/satset.js"></script>
+<script src="/js/satset.js?v={{ @filemtime(public_path('js/satset.js')) ?: 1 }}"></script>
 </body>
 </html>

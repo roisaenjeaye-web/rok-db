@@ -11,6 +11,7 @@ use App\Models\Kingdom;
 use App\Models\OperatorKdTarget;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -58,16 +59,21 @@ class OperatorRecapService
      * Hitung statistik pengerjaan PER OPERATOR × PER KD (1 Hari, Kemarin, Minggu Ini vs Minggu Kemarin,
      * Bulan Ini vs Bulan Kemarin, Tren Harian 30 Hari, Total DB) beserta kalkulasi estimasi gaji.
      *
+     * @param  array{
+     *     kingdoms?: Collection<int|string, Kingdom>,
+     *     kd_stats?: Collection<int, KdFarmerStat>,
+     *     char_kd_counts?: array<int|string, int|string>
+     * }  $preloaded
      * @return array<string, mixed>
      */
-    public function buildRecapData(?string $reportDateWib = null): array
+    public function buildRecapData(?string $reportDateWib = null, array $preloaded = []): array
     {
         $anchor = $reportDateWib
             ? Carbon::parse($reportDateWib, self::TZ)
             : Carbon::now(self::TZ);
 
         // Lewati cache bila berada di dalam transaksi DB (misal unit test) agar mutasi uncommitted langsung terbaca
-        if (DB::transactionLevel() === 0) {
+        if (DB::transactionLevel() === 0 && empty($preloaded)) {
             $ver = (int) Cache::get('operator_recap_cache_ver', 1);
             $cacheKey = 'operator_recap_v2_'.$ver.'_'.$anchor->toDateString();
 
@@ -76,13 +82,18 @@ class OperatorRecapService
             });
         }
 
-        return $this->computeRecapData($anchor);
+        return $this->computeRecapData($anchor, $preloaded);
     }
 
     /**
+     * @param  array{
+     *     kingdoms?: Collection<int|string, Kingdom>,
+     *     kd_stats?: Collection<int, KdFarmerStat>,
+     *     char_kd_counts?: array<int|string, int|string>
+     * }  $preloaded
      * @return array<string, mixed>
      */
-    private function computeRecapData(Carbon $anchor): array
+    private function computeRecapData(Carbon $anchor, array $preloaded = []): array
     {
         BotSetting::warm();
         $settings = $this->getSettings();
@@ -116,12 +127,17 @@ class OperatorRecapService
         $earliestUtc = $earliestWib->copy()->setTimezone($appTz);
         $latestUtc = $dayEndWib->copy()->setTimezone($appTz);
 
-        $adminNames = User::where('is_admin', true)->pluck('name')->toArray();
-        $operatorUsers = User::where('is_admin', false)->orderBy('name')->pluck('name')->toArray();
+        $adminNames = User::adminNames();
+        $operatorUsers = User::operatorNames();
 
-        $kingdoms = Kingdom::orderBy('kd_number')->get()->keyBy('kd_number');
-        $allKdStats = KdFarmerStat::whereNotIn('worker_name', $adminNames ?: ['__none__'])->get();
-        $charKds = Character::distinct()->pluck('kd_number')->filter()->toArray();
+        $kingdoms = $preloaded['kingdoms'] ?? Kingdom::orderBy('kd_number')->get()->keyBy('kd_number');
+        $allKdStats = $preloaded['kd_stats'] ?? KdFarmerStat::whereNotIn('worker_name', $adminNames ?: ['__none__'])->get();
+        $charCountsRaw = $preloaded['char_kd_counts'] ?? Character::selectRaw('kd_number, COUNT(*) as cnt')
+            ->groupBy('kd_number')
+            ->pluck('cnt', 'kd_number')
+            ->all();
+        $charCountsByKd = collect($charCountsRaw);
+        $charKds = $charCountsByKd->keys()->filter()->values()->toArray();
 
         try {
             $allOpKdTargets = OperatorKdTarget::all();
@@ -436,9 +452,6 @@ class OperatorRecapService
 
         // Bangun Rekap Per KD (untuk tab Per KD, diagram & perbandingan periode)
         $kdRecaps = [];
-        $charCountsByKd = Character::selectRaw('kd_number, COUNT(*) as cnt')
-            ->groupBy('kd_number')
-            ->pluck('cnt', 'kd_number');
 
         foreach ($allKdNumbers as $kdNum) {
             $kObj = $kingdoms->get($kdNum);

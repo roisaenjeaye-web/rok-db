@@ -492,7 +492,12 @@
                                                                         </form>
                                                                     @endif
                                                                     <!-- Tombol Cepat Edit & Hapus Char 1 per 1 -->
-                                                                    <button type="button" class="btn btn-xs btn-outline-warning text-dark py-0 px-1" data-bs-toggle="modal" data-bs-target="#modalEditChar{{ $char->id }}" title="Edit Karakter">
+                                                                    <button type="button" class="btn btn-xs btn-outline-warning text-dark py-0 px-1 js-open-edit-char"
+                                                                            data-char-id="{{ $char->id }}"
+                                                                            data-char-ign="{{ $char->ign }}"
+                                                                            data-char-kd="{{ $char->kd_number }}"
+                                                                            data-char-acc-id="{{ $char->game_account_id }}"
+                                                                            title="Edit Karakter">
                                                                         <i class="bi bi-pencil"></i>
                                                                     </button>
                                                                     @if($isAdmin)
@@ -509,12 +514,18 @@
                                                                         </button>
                                                                         <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 py-1" style="font-size: 12px; min-width: 170px;">
                                                                             <li>
-                                                                                <button type="button" class="dropdown-item py-1" data-bs-toggle="modal" data-bs-target="#modalAdjustChar{{ $char->id }}">
+                                                                                <button type="button" class="dropdown-item py-1 js-open-adjust-char"
+                                                                                        data-char-id="{{ $char->id }}"
+                                                                                        data-char-ign="{{ $char->ign }}">
                                                                                     <i class="bi bi-sliders text-primary me-2"></i> Atur Log / Jeda
                                                                                 </button>
                                                                             </li>
                                                                             <li>
-                                                                                <button type="button" class="dropdown-item py-1" data-bs-toggle="modal" data-bs-target="#modalEditChar{{ $char->id }}">
+                                                                                <button type="button" class="dropdown-item py-1 js-open-edit-char"
+                                                                                        data-char-id="{{ $char->id }}"
+                                                                                        data-char-ign="{{ $char->ign }}"
+                                                                                        data-char-kd="{{ $char->kd_number }}"
+                                                                                        data-char-acc-id="{{ $char->game_account_id }}">
                                                                                     <i class="bi bi-pencil-square text-warning me-2"></i> Edit Karakter
                                                                                 </button>
                                                                             </li>
@@ -718,8 +729,12 @@
                                         </div>
                                         <div class="d-flex align-items-center gap-1 flex-shrink-0">
                                             <!-- Tombol Edit Char -->
-                                            <button type="button" class="btn btn-xs btn-outline-warning text-dark px-2"
-                                                    data-bs-toggle="modal" data-bs-target="#modalEditChar{{ $c->id }}"
+                                            <button type="button" class="btn btn-xs btn-outline-warning text-dark px-2 js-open-edit-char"
+                                                    data-char-id="{{ $c->id }}"
+                                                    data-char-ign="{{ $c->ign }}"
+                                                    data-char-kd="{{ $c->kd_number }}"
+                                                    data-char-acc-id="{{ $c->game_account_id }}"
+                                                    data-reopen-modal="#modalEditAcc{{ $acc->id }}"
                                                     title="Edit IGN / Pindah KD">
                                                 <i class="bi bi-pencil-fill me-1"></i> Edit
                                             </button>
@@ -754,108 +769,102 @@
     </div>
 @endforeach
 
-<!-- MODALS EDIT & ADJUST LOG CHAR -->
-@foreach($characters as $char)
-    <!-- Modal Edit Char -->
-    <div class="modal fade" id="modalEditChar{{ $char->id }}" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow">
-                <div class="modal-header bg-light py-2">
-                    <h6 class="modal-title fw-bold text-dark"><i class="bi bi-pencil-square text-warning me-1"></i> Edit Karakter: {{ $char->ign }}</h6>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+<!-- SHARED MODALS EDIT & ADJUST LOG CHAR (1 modal dinamis agar HTML ringan & satset) -->
+<div class="modal fade" id="modalEditCharShared" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light py-2">
+                <h6 class="modal-title fw-bold text-dark"><i class="bi bi-pencil-square text-warning me-1"></i> Edit Karakter: <span id="editCharSharedTitle">-</span></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="#" method="POST" id="formUpdateCharShared">
+                @csrf
+                <div class="modal-body p-3">
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold text-muted">IGN / NAMA CHAR</label>
+                        <input type="text" name="ign" id="editCharSharedIgn" required class="form-control form-control-sm">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold text-muted">NOMOR KD</label>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text">#</span>
+                            <input type="number" name="kd_number" id="editCharSharedKd" required class="form-control">
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold text-muted">PINDAH KE AKUN GMAIL</label>
+                        <select name="game_account_id" id="editCharSharedAcc" class="form-select form-select-sm" required>
+                            @foreach($accounts as $a)
+                                <option value="{{ $a->id }}">{{ $a->email }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
-                <form action="/akun/char/{{ $char->id }}/update" method="POST" id="formUpdateChar{{ $char->id }}">
+            </form>
+            <div class="modal-footer bg-light p-2 d-flex justify-content-between">
+                @if($isAdmin)
+                <form action="#" method="POST" class="m-0" id="formDeleteCharShared"
+                      data-reopen-modal=""
+                      data-confirm="⚠️ Yakin hapus karakter ini permanen?">
                     @csrf
-                    <div class="modal-body p-3">
-                        <div class="mb-2">
-                            <label class="form-label small fw-bold text-muted">IGN / NAMA CHAR</label>
-                            <input type="text" name="ign" value="{{ $char->ign }}" required class="form-control form-control-sm">
-                        </div>
-                        <div class="mb-2">
-                            <label class="form-label small fw-bold text-muted">NOMOR KD</label>
-                            <div class="input-group input-group-sm">
-                                <span class="input-group-text">#</span>
-                                <input type="number" name="kd_number" value="{{ $char->kd_number }}" required class="form-control">
-                            </div>
-                        </div>
-                        <div class="mb-2">
-                            <label class="form-label small fw-bold text-muted">PINDAH KE AKUN GMAIL</label>
-                            <select name="game_account_id" class="form-select form-select-sm" required>
-                                @foreach($accounts as $a)
-                                    <option value="{{ $a->id }}" {{ $char->game_account_id == $a->id ? 'selected' : '' }}>
-                                        {{ $a->email }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-                    </div>
+                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus Karakter Ini">
+                        <i class="bi bi-trash-fill me-1"></i> Hapus Karakter
+                    </button>
                 </form>
-                <div class="modal-footer bg-light p-2 d-flex justify-content-between">
-                    @if($isAdmin)
-                    <form action="/akun/char/{{ $char->id }}/hapus" method="POST" class="m-0"
-                          data-reopen-modal="#modalEditAcc{{ $char->game_account_id }}"
-                          data-confirm="⚠️ Yakin hapus karakter {{ $char->ign }} permanen?">
-                        @csrf
-                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus Karakter Ini">
-                            <i class="bi bi-trash-fill me-1"></i> Hapus Karakter
-                        </button>
-                    </form>
-                    @else
-                    <div></div>
-                    @endif
-                    <div class="d-flex gap-1">
-                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" form="formUpdateChar{{ $char->id }}" class="btn btn-primary btn-sm fw-bold">
-                            <i class="bi bi-save me-1"></i> Simpan
-                        </button>
-                    </div>
+                @else
+                <div></div>
+                @endif
+                <div class="d-flex gap-1">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" form="formUpdateCharShared" class="btn btn-primary btn-sm fw-bold">
+                        <i class="bi bi-save me-1"></i> Simpan
+                    </button>
                 </div>
             </div>
         </div>
     </div>
+</div>
 
-    <!-- Modal Atur Log / Jeda Char -->
-    <div class="modal fade" id="modalAdjustChar{{ $char->id }}" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow">
-                <div class="modal-header bg-light py-2">
-                    <h6 class="modal-title fw-bold text-primary"><i class="bi bi-sliders me-1"></i> Atur Log & Jeda: {{ $char->ign }}</h6>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <form action="/akun/char/{{ $char->id }}/adjust-log" method="POST">
-                    @csrf
-                    <div class="modal-body p-3">
-                        <div class="mb-3">
-                            <label class="form-label small fw-bold text-muted">OPERATOR JOKI</label>
-                            <select name="worker_name" class="form-select form-select-sm">
-                                @foreach($knownWorkers as $w)
-                                    <option value="{{ $w }}" {{ ($activeWorker ?? '') === $w ? 'selected' : '' }}>{{ $w }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label small fw-bold text-muted">AKSI PENGATURAN</label>
-                            <select name="action" class="form-select form-select-sm" data-toggle-set-target="#customInputChar{{ $char->id }}">
-                                <option value="reset_cooldown">✨ Reset Jeda (Langsung Jadikan Siap Panen)</option>
-                                <option value="decrement">Kurangi Log 1 (-1)</option>
-                                <option value="reset">Reset Log Jadi 0</option>
-                                <option value="set">Atur Angka Tertentu (Custom Log)</option>
-                            </select>
-                        </div>
-                        <div class="mb-3 d-none" id="customInputChar{{ $char->id }}">
-                            <label class="form-label small fw-bold text-muted">JUMLAH LOG BARU</label>
-                            <input type="number" name="custom_count" class="form-control form-control-sm" min="0" placeholder="Contoh: 50">
-                        </div>
-                    </div>
-                    <div class="modal-footer bg-light p-2">
-                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary btn-sm fw-bold"><i class="bi bi-check-circle me-1"></i> Terapkan</button>
-                    </div>
-                </form>
+<div class="modal fade" id="modalAdjustCharShared" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light py-2">
+                <h6 class="modal-title fw-bold text-primary"><i class="bi bi-sliders me-1"></i> Atur Log &amp; Jeda: <span id="adjustCharSharedTitle">-</span></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
+            <form action="#" method="POST" id="formAdjustCharShared">
+                @csrf
+                <div class="modal-body p-3">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-muted">OPERATOR JOKI</label>
+                        <select name="worker_name" class="form-select form-select-sm">
+                            @foreach($knownWorkers as $w)
+                                <option value="{{ $w }}" {{ ($activeWorker ?? '') === $w ? 'selected' : '' }}>{{ $w }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-muted">AKSI PENGATURAN</label>
+                        <select name="action" id="adjustCharSharedAction" class="form-select form-select-sm" data-toggle-set-target="#customInputCharShared">
+                            <option value="reset_cooldown">✨ Reset Jeda (Langsung Jadikan Siap Panen)</option>
+                            <option value="decrement">Kurangi Log 1 (-1)</option>
+                            <option value="reset">Reset Log Jadi 0</option>
+                            <option value="set">Atur Angka Tertentu (Custom Log)</option>
+                        </select>
+                    </div>
+                    <div class="mb-3 d-none" id="customInputCharShared">
+                        <label class="form-label small fw-bold text-muted">JUMLAH LOG BARU</label>
+                        <input type="number" name="custom_count" class="form-control form-control-sm" min="0" placeholder="Contoh: 50">
+                    </div>
+                </div>
+                <div class="modal-footer bg-light p-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary btn-sm fw-bold"><i class="bi bi-check-circle me-1"></i> Terapkan</button>
+                </div>
+            </form>
         </div>
     </div>
-@endforeach
+</div>
 
 @foreach($groupedByKD as $kd => $kdChars)
     @include('partials.modal-kd-creds', ['kd' => $kd, 'chars' => $kdChars])
@@ -864,7 +873,7 @@
 @include('partials.modal-all-creds', ['accounts' => $accounts])
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script src="/js/satset.js?v={{ time() }}"></script>
+<script src="/js/satset.js?v={{ @filemtime(public_path('js/satset.js')) ?: 1 }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const reopen = sessionStorage.getItem('satset_reopen_modal');

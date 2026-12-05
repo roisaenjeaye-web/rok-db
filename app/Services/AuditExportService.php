@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\Salary;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class AuditExportService
@@ -18,7 +19,16 @@ class AuditExportService
      * Kumpulkan seluruh data audit (Operator & Admin) untuk tampilan panel admin & export CSV/Excel.
      *
      * @param  array<string, mixed>  $filters
-     * @return array<string, mixed>
+     * @return array{
+     *     logs: \Illuminate\Database\Eloquent\Collection<int, ActivityLog>,
+     *     users: \Illuminate\Database\Eloquent\Collection<int, User>,
+     *     userSummary: list<array<string, mixed>>,
+     *     kdStats: Collection<int, \stdClass>,
+     *     characters: Collection<int, \stdClass>,
+     *     kingdoms: \Illuminate\Database\Eloquent\Collection<int, Kingdom>,
+     *     salaries: \Illuminate\Database\Eloquent\Collection<int, Salary>,
+     *     orders: \Illuminate\Database\Eloquent\Collection<int, Order>
+     * }
      */
     public function collectAuditData(array $filters = []): array
     {
@@ -65,8 +75,8 @@ class AuditExportService
         }
         $logs = $logQuery->get();
 
-        // 2. Data master users (Operator + Admin)
-        $users = User::orderByDesc('is_admin')->orderBy('name')->get();
+        // 2. Data master users (Operator + Admin) dari cache request-scoped
+        $users = User::allCached();
 
         // 3. Raw DB KD stats & Characters (tanpa filter accessor agar sisa data admin pun terlihat!)
         $kdStats = DB::table('kd_farmer_stats')
@@ -138,14 +148,18 @@ class AuditExportService
             ->values();
 
         $usersByName = $users->keyBy('name');
-        $logsForSummaryQuery = ActivityLog::query();
-        if ($fromUtc) {
-            $logsForSummaryQuery->where('created_at', '>=', $fromUtc);
+        if (! $actorFilter && ! $categoryFilter && ! $onlyAnomaly) {
+            $allLogsPeriod = $logs;
+        } else {
+            $logsForSummaryQuery = ActivityLog::query();
+            if ($fromUtc) {
+                $logsForSummaryQuery->where('created_at', '>=', $fromUtc);
+            }
+            if ($toUtc) {
+                $logsForSummaryQuery->where('created_at', '<=', $toUtc);
+            }
+            $allLogsPeriod = $logsForSummaryQuery->get();
         }
-        if ($toUtc) {
-            $logsForSummaryQuery->where('created_at', '<=', $toUtc);
-        }
-        $allLogsPeriod = $logsForSummaryQuery->get();
 
         $userSummary = [];
         foreach ($allPersonNames as $person) {

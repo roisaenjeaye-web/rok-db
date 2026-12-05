@@ -73,27 +73,14 @@ class Character extends Model
         );
     }
 
-    // Cache nama admin sekali per-request (1 query saja, bukan per-char)
     /**
-     * @var array<int, string>|null
-     */
-    protected static ?array $adminNamesCache = null;
-
-    /**
-     * @return array<int, string>
+     * Ambil daftar nama admin dari cache request-level User (mencegah query berulang).
+     *
+     * @return list<string>
      */
     public static function adminNames(): array
     {
-        if (static::$adminNamesCache === null) {
-            try {
-                $names = User::where('is_admin', true)->pluck('name')->toArray();
-            } catch (\Throwable $e) {
-                $names = [];
-            }
-            static::$adminNamesCache = ! empty($names) ? $names : ['Rois'];
-        }
-
-        return static::$adminNamesCache;
+        return User::adminNames();
     }
 
     // Helper untuk menambah log farm atas nama seorang worker/joki (Admin tidak dicatat)

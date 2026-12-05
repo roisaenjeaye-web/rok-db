@@ -550,7 +550,7 @@
                                                         <span class="badge bg-secondary" style="font-size: 10px;">
                                                             <i class="bi bi-clock"></i> {{ $charCooldownText }}
                                                         </span>
-                                                        <button type="button" class="btn btn-xs btn-outline-info rounded-pill px-2 py-0 fw-bold" style="font-size: 10px;" data-bs-toggle="modal" data-bs-target="#modalExtendCdChar{{ $char->id }}" title="Tambah waktu jeda char ini (+CD)">
+                                                        <button type="button" class="btn btn-xs btn-outline-info rounded-pill px-2 py-0 fw-bold js-open-extend-cd-char" style="font-size: 10px;" data-char-id="{{ $char->id }}" data-char-ign="{{ $char->ign }}" title="Tambah waktu jeda char ini (+CD)">
                                                             +CD
                                                         </button>
                                                         <form action="/akun/char/{{ $char->id }}/force-ready" method="POST" class="d-inline m-0 form-force-ready">
@@ -568,42 +568,6 @@
                                                         </button>
                                                     </form>
                                                 @endif
-                                            </div>
-                                        </div>
-
-                                        <!-- Modal Extend CD Single Char -->
-                                        <div class="modal fade" id="modalExtendCdChar{{ $char->id }}" tabindex="-1" aria-hidden="true">
-                                            <div class="modal-dialog modal-dialog-centered modal-sm">
-                                                <div class="modal-content border-0 shadow">
-                                                    <form action="/akun/char/{{ $char->id }}/extend-cooldown" method="POST" class="form-extend-cd">
-                                                        @csrf
-                                                        <div class="modal-header bg-info text-white py-2">
-                                                            <h6 class="modal-title fw-bold" style="font-size: 13px;">
-                                                                <i class="bi bi-clock-history me-1"></i> +Jeda: {{ $char->ign }}
-                                                            </h6>
-                                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                                                        </div>
-                                                        <div class="modal-body p-3">
-                                                            <p class="text-muted small mb-2" style="font-size: 11px;">
-                                                                Tambah waktu jeda khusus char ini (hanya untuk siklus ini):
-                                                            </p>
-                                                            <div class="input-group input-group-sm mb-2">
-                                                                <input type="number" name="minutes" class="form-control text-center fw-bold" value="60" required min="1" max="1440">
-                                                                <span class="input-group-text">Menit</span>
-                                                            </div>
-                                                            <div class="d-flex gap-1 flex-wrap mb-2">
-                                                                <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-minute" data-val="30">+30m</button>
-                                                                <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-minute" data-val="60">+60m</button>
-                                                                <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-minute" data-val="80">+80m</button>
-                                                                <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-minute" data-val="120">+2j</button>
-                                                            </div>
-                                                        </div>
-                                                        <div class="modal-footer bg-light p-2">
-                                                            <button type="button" class="btn btn-secondary btn-xs" data-bs-dismiss="modal">Batal</button>
-                                                            <button type="submit" class="btn btn-info text-white btn-xs fw-bold">Tambah Jeda</button>
-                                                        </div>
-                                                    </form>
-                                                </div>
                                             </div>
                                         </div>
                                     @endforeach
@@ -1033,11 +997,47 @@
     </div>
 </div>
 
+<!-- Shared Modal Extend CD Single Char (1 modal dinamis agar HTML ringan & satset) -->
+<div class="modal fade" id="modalExtendCdCharShared" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content border-0 shadow">
+            <form action="#" method="POST" class="form-extend-cd" id="formExtendCdCharShared">
+                @csrf
+                <div class="modal-header bg-info text-white py-2">
+                    <h6 class="modal-title fw-bold" style="font-size: 13px;">
+                        <i class="bi bi-clock-history me-1"></i> +Jeda: <span id="extendCdCharSharedTitle">-</span>
+                    </h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <p class="text-muted small mb-2" style="font-size: 11px;">
+                        Tambah waktu jeda khusus char ini (hanya untuk siklus ini):
+                    </p>
+                    <div class="input-group input-group-sm mb-2">
+                        <input type="number" name="minutes" id="extendCdCharSharedMinutes" class="form-control text-center fw-bold" value="60" required min="1" max="1440">
+                        <span class="input-group-text">Menit</span>
+                    </div>
+                    <div class="d-flex gap-1 flex-wrap mb-2">
+                        <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-minute" data-val="30">+30m</button>
+                        <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-minute" data-val="60">+60m</button>
+                        <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-minute" data-val="80">+80m</button>
+                        <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-minute" data-val="120">+2j</button>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light p-2">
+                    <button type="button" class="btn btn-secondary btn-xs" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-info text-white btn-xs fw-bold">Tambah Jeda</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 @include('partials.modal-all-creds', ['accounts' => $accounts ?? collect()])
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-<script src="/js/satset.js?v={{ time() }}"></script>
+<script src="/js/satset.js?v={{ @filemtime(public_path('js/satset.js')) ?: 1 }}"></script>
 <script>
 (function() {
     'use strict';

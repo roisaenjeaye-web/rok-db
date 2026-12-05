@@ -1190,7 +1190,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script src="/js/satset.js"></script>
+<script src="/js/satset.js?v={{ @filemtime(public_path('js/satset.js')) ?: 1 }}"></script>
 <script>
 const adjustModal = new bootstrap.Modal(document.getElementById('adjustModal'));
 

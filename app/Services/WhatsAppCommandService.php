@@ -914,7 +914,7 @@ class WhatsAppCommandService
         $cleanPhone = self::normalizeWaPhone($senderPhone);
         $identity = $this->resolveDisplayIdentity($cleanPhone, $senderName);
         $phoneLabel = $cleanPhone !== '' ? "+{$cleanPhone}" : '(tidak terbaca)';
-        $available = User::where('is_admin', false)->pluck('name')->map(fn ($n) => (string) $n)->all();
+        $available = User::operatorNames();
         $bindList = implode("\n", array_map(fn ($op) => "• *!saya {$op}*", $available));
 
         if ($identity['matched']) {
@@ -950,7 +950,7 @@ class WhatsAppCommandService
             return ['action' => 'bind_no_phone', 'reply' => '⚠️ Nomor WA pengirim tidak terbaca oleh webhook.'];
         }
 
-        $operators = User::where('is_admin', false)->get();
+        $operators = User::allCached()->where('is_admin', false)->values();
         $matchedName = $this->matchCandidateToOperator($targetName, $operators);
         $matchedUser = $matchedName !== null
             ? $operators->firstWhere('name', $matchedName)
@@ -1021,7 +1021,7 @@ class WhatsAppCommandService
         if (is_array($existing)
             && ($existing['raw_name'] ?? '') === $cleanName
             && ($existing['last_message'] ?? '') === $snippet
-            && ($existing['last_seen_at'] ?? '') === $nowWib) {
+            && (time() - (int) ($existing['updated_ts'] ?? 0)) < 180) {
             return;
         }
 
@@ -1048,7 +1048,7 @@ class WhatsAppCommandService
      */
     public function resolveDisplayIdentity(string $senderPhone, string $rawName): array
     {
-        $operators = User::where('is_admin', false)->get();
+        $operators = User::allCached()->where('is_admin', false)->values();
         $opNames = $operators->pluck('name')->map(fn ($n) => (string) $n)->all();
         $cleanPhone = self::normalizeWaPhone($senderPhone);
 
@@ -1079,7 +1079,7 @@ class WhatsAppCommandService
      */
     public function resolveOperatorStrict(int $kd, string $senderName, string $senderPhone = '', ?string $explicitWorker = null): array
     {
-        $operators = User::where('is_admin', false)->get();
+        $operators = User::allCached()->where('is_admin', false)->values();
         $opNames = array_values($operators->pluck('name')->map(fn ($n) => (string) $n)->all());
 
         // 1. Jika disebutkan eksplisit dalam perintah ("selesai 4190 Raja iblis" atau "selesai 4190 rois")
