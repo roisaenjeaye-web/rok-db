@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Http\Controllers\BotNotificationController;
+use Illuminate\Console\Command;
 
 class BotAutoNotify extends Command
 {
@@ -22,13 +22,14 @@ class BotAutoNotify extends Command
      */
     public function handle(): int
     {
-        $this->info('[' . now()->format('Y-m-d H:i:s') . '] Mengecek status KD...');
+        $this->info('['.now()->format('Y-m-d H:i:s').'] Mengecek status KD...');
 
         try {
             $result = BotNotificationController::evaluateAndNotifyKingdoms('Auto-Scheduler');
 
-            if (!$result['auto_enabled']) {
+            if (! $result['auto_enabled']) {
                 $this->line('  → Auto-notify dimatikan, skip.');
+
                 return self::SUCCESS;
             }
 
@@ -43,7 +44,8 @@ class BotAutoNotify extends Command
                 $this->line('  → Tidak ada notifikasi yang perlu dikirim.');
             }
         } catch (\Throwable $e) {
-            $this->error('  ❌ Error: ' . $e->getMessage());
+            $this->error('  ❌ Error: '.$e->getMessage());
+
             return self::FAILURE;
         }
 

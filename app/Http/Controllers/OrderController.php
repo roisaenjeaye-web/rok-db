@@ -5,19 +5,22 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\Kingdom;
 use App\Models\Order;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 class OrderController extends Controller
 {
-    public function index()
+    public function index(): View
     {
         $orders = Order::orderBy('created_at', 'desc')->get();
         $kingdoms = Kingdom::orderBy('kd_number')->get();
+
         return view('riwayat', compact('orders', 'kingdoms'));
     }
 
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $request->validate([
             'buyer_name' => 'required|string',
@@ -52,16 +55,16 @@ class OrderController extends Controller
             'action' => 'buat_order',
             'kd_number' => $order->kd_number,
             'target' => "Order #{$order->id} ({$order->buyer_name})",
-            'summary' => "Catat order {$order->buyer_name} di KD #{$order->kd_number}: {$order->amount_requested}M {$order->rss_type} (Kirim {$order->amount_to_send}M, Rp " . number_format((float) $order->total_price, 0, ',', '.') . ")",
+            'summary' => "Catat order {$order->buyer_name} di KD #{$order->kd_number}: {$order->amount_requested}M {$order->rss_type} (Kirim {$order->amount_to_send}M, Rp ".number_format((float) $order->total_price, 0, ',', '.').')',
         ]);
 
-        return redirect('/riwayat')->with('success', 'Pesanan atas nama ' . $request->buyer_name . ' berhasil dicatat!');
+        return redirect('/riwayat')->with('success', 'Pesanan atas nama '.$request->buyer_name.' berhasil dicatat!');
     }
 
     /**
      * Tandai lunas + kurangi stok KD secara atomik (mendukung single RSS maupun Paket FWSG rss_breakdown).
      */
-    public function complete($id)
+    public function complete(int $id): RedirectResponse
     {
         $outcome = DB::transaction(function () use ($id) {
             $order = Order::where('id', $id)->lockForUpdate()->firstOrFail();
@@ -82,7 +85,7 @@ class OrderController extends Controller
                         $qty = (float) ($breakdown[$res] ?? 0);
                         if ($qty > 0) {
                             $beforeStock[$res] = (float) $kingdom->$res;
-                            $kingdom->$res -= $qty;
+                            $kingdom->$res = $beforeStock[$res] - $qty;
                             $afterStock[$res] = (float) $kingdom->$res;
                         }
                     }
@@ -91,7 +94,7 @@ class OrderController extends Controller
                     $type = strtolower((string) $order->rss_type);
                     if (in_array($type, ['food', 'wood', 'stone', 'gold'], true)) {
                         $beforeStock = (float) $kingdom->$type;
-                        $kingdom->$type -= (float) $order->amount_to_send;
+                        $kingdom->$type = $beforeStock - (float) $order->amount_to_send;
                         $kingdom->save();
                         $afterStock = (float) $kingdom->$type;
                     }
@@ -110,15 +113,15 @@ class OrderController extends Controller
             ];
         });
 
-        if (!empty($outcome['already_done'])) {
+        if (! empty($outcome['already_done'])) {
             return back()->with('error', "Pesanan {$outcome['buyer']} sudah berstatus lunas sebelumnya (stok tidak dipotong ulang).");
         }
 
         /** @var Order $order */
         $order = $outcome['order'];
-        $pesan = !empty($outcome['has_kingdom'])
-            ? 'Pesanan ' . $order->buyer_name . ' lunas! Stok ' . $order->rss_type . ' di KD #' . $order->kd_number . ' otomatis dikurangi ' . $order->amount_to_send . 'M.'
-            : 'Pesanan lunas, tapi peringatan: KD #' . $order->kd_number . ' tidak ditemukan di data stok, jadi stok tidak dipotong otomatis.';
+        $pesan = ! empty($outcome['has_kingdom'])
+            ? 'Pesanan '.$order->buyer_name.' lunas! Stok '.$order->rss_type.' di KD #'.$order->kd_number.' otomatis dikurangi '.$order->amount_to_send.'M.'
+            : 'Pesanan lunas, tapi peringatan: KD #'.$order->kd_number.' tidak ditemukan di data stok, jadi stok tidak dipotong otomatis.';
 
         ActivityLog::record([
             'category' => 'Order Kas',
@@ -141,7 +144,7 @@ class OrderController extends Controller
     /**
      * Batalkan status lunas & kembalikan stok KD secara atomik (mendukung single RSS & Paket FWSG).
      */
-    public function revertComplete($id)
+    public function revertComplete(int $id): RedirectResponse
     {
         $outcome = DB::transaction(function () use ($id) {
             $order = Order::where('id', $id)->lockForUpdate()->firstOrFail();
@@ -162,7 +165,7 @@ class OrderController extends Controller
                         $qty = (float) ($breakdown[$res] ?? 0);
                         if ($qty > 0) {
                             $beforeStock[$res] = (float) $kingdom->$res;
-                            $kingdom->$res += $qty;
+                            $kingdom->$res = $beforeStock[$res] + $qty;
                             $afterStock[$res] = (float) $kingdom->$res;
                         }
                     }
@@ -171,7 +174,7 @@ class OrderController extends Controller
                     $type = strtolower((string) $order->rss_type);
                     if (in_array($type, ['food', 'wood', 'stone', 'gold'], true)) {
                         $beforeStock = (float) $kingdom->$type;
-                        $kingdom->$type += (float) $order->amount_to_send;
+                        $kingdom->$type = $beforeStock + (float) $order->amount_to_send;
                         $kingdom->save();
                         $afterStock = (float) $kingdom->$type;
                     }
@@ -190,13 +193,13 @@ class OrderController extends Controller
             ];
         });
 
-        if (!empty($outcome['not_completed'])) {
+        if (! empty($outcome['not_completed'])) {
             return back()->with('error', "Pesanan {$outcome['buyer']} memang masih berstatus Pending.");
         }
 
         /** @var Order $order */
         $order = $outcome['order'];
-        $msg = !empty($outcome['has_kingdom'])
+        $msg = ! empty($outcome['has_kingdom'])
             ? "Status lunas {$order->buyer_name} dibatalkan. Stok {$order->rss_type} di KD #{$order->kd_number} dikembalikan +{$order->amount_to_send}M."
             : "Status lunas {$order->buyer_name} dibatalkan kembali ke Pending.";
 
@@ -219,9 +222,9 @@ class OrderController extends Controller
     }
 
     // Hapus Riwayat Pesanan
-    public function destroy($id)
+    public function destroy(int $id): RedirectResponse
     {
-        $order = Order::findOrFail($id);
+        $order = Order::findOrFail((int) $id);
         $buyer = $order->buyer_name;
         $kdNum = $order->kd_number;
         $price = (float) $order->total_price;
@@ -233,7 +236,7 @@ class OrderController extends Controller
             'action' => 'hapus_order',
             'kd_number' => $kdNum,
             'target' => "Order #{$id} ({$buyer})",
-            'summary' => "Menghapus pesanan {$buyer} di KD #{$kdNum} (Status: {$status}, Rp " . number_format($price, 0, ',', '.') . ")",
+            'summary' => "Menghapus pesanan {$buyer} di KD #{$kdNum} (Status: {$status}, Rp ".number_format($price, 0, ',', '.').')',
             'details' => ['status' => $status, 'total_price' => $price],
         ]);
 

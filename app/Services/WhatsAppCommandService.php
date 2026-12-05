@@ -19,6 +19,8 @@ class WhatsAppCommandService
     /**
      * Coba mengenali dan mengeksekusi perintah interaktif WhatsApp.
      * Mengembalikan null jika pesan bukan perintah (sehingga bisa lanjut ke parser OTW biasa).
+     *
+     * @return array<string, mixed>|null
      */
     public function handle(string $message, string $senderName, string $senderPhone = ''): ?array
     {
@@ -62,7 +64,8 @@ class WhatsAppCommandService
 
         // 5. CEK DAFTAR AKUN & STATUS KESEHATAN DI KD (!akun 4180 / cek akun 4180)
         if (preg_match('/^(?:[!\/]?akun\s+(?:kd\s*#?|#)?(\d{3,5})|(?:cek|lihat)\s+akun\s+(?:kd\s*#?|#)?(\d{3,5}))$/i', $clean, $m)) {
-            $kdNum = (int) (!empty($m[1]) ? $m[1] : $m[2]);
+            $kdNum = (int) (! empty($m[1]) ? $m[1] : $m[2]);
+
             return $this->cmdAccountList($kdNum);
         }
 
@@ -76,6 +79,7 @@ class WhatsAppCommandService
                 default => 'maintenance',
             };
             $note = isset($m[3]) ? trim($m[3]) : null;
+
             return $this->cmdReportAccount($m[1], $mappedStatus, $note, $senderName);
         }
         if (preg_match('/^[!\/]?(?:aman|beres\s+akun)\s+(\S+)(?:\s+(.+))?$/i', $clean, $m)) {
@@ -99,6 +103,7 @@ class WhatsAppCommandService
                     'reply' => "⚠️ Format waktu tidak valid (`{$durRaw}`). Gunakan menit (1-1440) atau jam.\nContoh: *tambah cd {$kdNum} 45m* atau *+cd {$kdNum} 1.5j*",
                 ];
             }
+
             return $this->cmdExtendCdKd($kdNum, $mins, $senderName);
         }
         // Urutan terbalik: "cd +60m 4180" / "+cd 60 4180"
@@ -114,6 +119,7 @@ class WhatsAppCommandService
         if (preg_match('/^[!\/]?(?:set\s*cd|atur\s*cd|ubah\s*jeda|set\s*jeda)\s+(?:kd\s*#?|#)?(\d{3,5})\s+(\d+(?:[.,]\d+)?)\s*(?:j|jam|h|hr)?$/i', $clean, $m)) {
             $kdNum = (int) $m[1];
             $hours = (float) str_replace(',', '.', $m[2]);
+
             return $this->cmdSetCdKd($kdNum, $hours, $senderName);
         }
 
@@ -127,6 +133,7 @@ class WhatsAppCommandService
             $verb = strtolower($m[1]);
             $shouldLock = in_array($verb, ['kunci', 'lock', 'pegang'], true);
             $explicitWorker = isset($m[3]) ? trim($m[3]) : null;
+
             return $this->cmdToggleLockKd((int) $m[2], $shouldLock, $senderName, $senderPhone, $explicitWorker);
         }
 
@@ -155,6 +162,9 @@ class WhatsAppCommandService
         return null;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     private function tryParseAndExecutePanen(string $clean, string $senderName, string $senderPhone): ?array
     {
         $kds = [];
@@ -177,7 +187,7 @@ class WhatsAppCommandService
         // Pola B: nomor KD diikuti kata selesai/done/kelar/beres ("4180 selesai", "#4180 done Therta")
         elseif (preg_match('/^(?:kd\s*#?|#)?(\d{3,5})\s+(?:selesai(?:\s+macul|\s+panen)?|kelar|beres|done)(?:\s+@?(.+))?$/i', $clean, $m)) {
             $kds = [(int) $m[1]];
-            if (!empty($m[2])) {
+            if (! empty($m[2])) {
                 $explicitWorker = trim($m[2]);
             }
         }
@@ -187,15 +197,15 @@ class WhatsAppCommandService
         }
 
         // Validasi hanya proses jika minimal 1 KD memang terdaftar (hindari salah tangkap angka biasa)
-        $validKds = Kingdom::whereIn('kd_number', $kds)->pluck('kd_number')->map(fn($k) => (int) $k)->all();
+        $validKds = Kingdom::whereIn('kd_number', $kds)->pluck('kd_number')->map(fn ($k) => (int) $k)->all();
         if (empty($validKds)) {
-            $charKds = Character::whereIn('kd_number', $kds)->distinct()->pluck('kd_number')->map(fn($k) => (int) $k)->all();
+            $charKds = Character::whereIn('kd_number', $kds)->distinct()->pluck('kd_number')->map(fn ($k) => (int) $k)->all();
             $validKds = $charKds;
         }
         if (empty($validKds)) {
             return [
                 'action' => 'panen_unknown_kd',
-                'reply' => "⚠️ KD *" . implode(', #', $kds) . "* belum terdaftar di database.",
+                'reply' => '⚠️ KD *'.implode(', #', $kds).'* belum terdaftar di database.',
             ];
         }
 
@@ -211,10 +221,13 @@ class WhatsAppCommandService
 
         return [
             'action' => 'panen_multi_kd',
-            'reply' => implode("\n\n", $replies) . "\n\n🔗 *Dashboard:* " . BotNotificationController::resolveDashboardUrl(),
+            'reply' => implode("\n\n", $replies)."\n\n🔗 *Dashboard:* ".BotNotificationController::resolveDashboardUrl(),
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function cmdPanenSingleKd(int $kd, string $senderName, string $senderPhone, ?string $explicitWorker = null, bool $compact = false): array
     {
         $worker = $this->resolveOperatorName($kd, $senderName, $senderPhone, $explicitWorker);
@@ -227,7 +240,7 @@ class WhatsAppCommandService
             $chars = Character::where('kd_number', $kd)
                 ->where(function ($query) use ($cooldownMinutes) {
                     $query->whereNull('last_farmed_at')
-                          ->orWhere('last_farmed_at', '<=', now()->subMinutes($cooldownMinutes));
+                        ->orWhere('last_farmed_at', '<=', now()->subMinutes($cooldownMinutes));
                 })
                 ->get();
 
@@ -247,7 +260,7 @@ class WhatsAppCommandService
             ];
         });
 
-        if (!$result) {
+        if (! $result) {
             // Cek sisa waktu cooldown terdekat untuk info yang membantu
             $charsAll = Character::where('kd_number', $kd)->get();
             $minEnd = null;
@@ -264,7 +277,7 @@ class WhatsAppCommandService
                 $sMins = (int) ceil(now()->diffInMinutes($minEnd, false));
                 $j = intdiv(max(0, $sMins), 60);
                 $m = max(0, $sMins) % 60;
-                $sisaStr = " (siap dalam *" . ($j > 0 ? "{$j}j " : '') . "{$m}m*, pk " . $minEnd->copy()->setTimezone('Asia/Jakarta')->format('H:i') . " WIB)";
+                $sisaStr = ' (siap dalam *'.($j > 0 ? "{$j}j " : '')."{$m}m*, pk ".$minEnd->copy()->setTimezone('Asia/Jakarta')->format('H:i').' WIB)';
             }
 
             return [
@@ -301,7 +314,7 @@ class WhatsAppCommandService
             ],
         ]);
 
-        $jamSelesai = now()->setTimezone('Asia/Jakarta')->addMinutes($cooldownMinutes)->format('H:i') . ' WIB';
+        $jamSelesai = now()->setTimezone('Asia/Jakarta')->addMinutes($cooldownMinutes)->format('H:i').' WIB';
         $cdStr = ((float) $cooldownHours == (int) $cooldownHours) ? (int) $cooldownHours : $cooldownHours;
 
         // Ambil progres target harian KD untuk operator tersebut (jika sudah diatur)
@@ -309,10 +322,22 @@ class WhatsAppCommandService
         $targetLine = '';
         if ($targetRow && $targetRow->daily_target > 0) {
             $recap = app(OperatorRecapService::class)->buildRecapData();
-            $opData = collect($recap['operators'] ?? [])->firstWhere('name', $worker);
-            $kdItem = collect($opData['kd_items'] ?? [])->firstWhere('kd_number', $kd);
+            $opData = null;
+            foreach ($recap['operators'] ?? [] as $candidateOp) {
+                if (($candidateOp['name'] ?? '') === $worker) {
+                    $opData = $candidateOp;
+                    break;
+                }
+            }
+            $kdItem = null;
+            foreach ($opData['kd_items'] ?? [] as $candidateKd) {
+                if ((int) ($candidateKd['kd_number'] ?? 0) === $kd) {
+                    $kdItem = $candidateKd;
+                    break;
+                }
+            }
             if ($kdItem) {
-                $tIcon = !empty($kdItem['achieved']) ? '✅ Target Terpenuhi!' : '🎯 Progress: ' . $kdItem['daily_actual'] . '/' . $kdItem['daily_target'] . 'x';
+                $tIcon = ! empty($kdItem['achieved']) ? '✅ Target Terpenuhi!' : '🎯 Progress: '.$kdItem['daily_actual'].'/'.$kdItem['daily_target'].'x';
                 $targetLine = "\n{$tIcon}";
             }
         }
@@ -333,7 +358,7 @@ class WhatsAppCommandService
         $msg .= "🎯 *Siap Berikutnya:* pk *{$jamSelesai}*{$targetLine}\n";
         $msg .= "━━━━━━━━━━━━━━━━━\n";
         $msg .= "🔗 *Dashboard:* {$dashUrl}\n";
-        $msg .= "_Tercatat otomatis di database & log audit. Mantap tim!_ ✨";
+        $msg .= '_Tercatat otomatis di database & log audit. Mantap tim!_ ✨';
 
         return [
             'action' => 'panen_ok',
@@ -341,6 +366,9 @@ class WhatsAppCommandService
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function cmdExtendCdKd(int $kd, int $minutes, string $actorLabel): array
     {
         $charsCount = Character::where('kd_number', $kd)->count();
@@ -356,8 +384,8 @@ class WhatsAppCommandService
         $cdMinutes = (int) round($cdHours * 60);
 
         DB::transaction(function () use ($kd, $minutes, $cdMinutes, $kingdom) {
-            DB::statement("UPDATE characters SET last_farmed_at = DATE_ADD(last_farmed_at, INTERVAL ? MINUTE) WHERE kd_number = ? AND last_farmed_at IS NOT NULL", [$minutes, $kd]);
-            DB::statement("UPDATE characters SET last_farmed_at = DATE_ADD(DATE_SUB(NOW(), INTERVAL ? MINUTE), INTERVAL ? MINUTE) WHERE kd_number = ? AND last_farmed_at IS NULL", [$cdMinutes, $minutes, $kd]);
+            DB::statement('UPDATE characters SET last_farmed_at = DATE_ADD(last_farmed_at, INTERVAL ? MINUTE) WHERE kd_number = ? AND last_farmed_at IS NOT NULL', [$minutes, $kd]);
+            DB::statement('UPDATE characters SET last_farmed_at = DATE_ADD(DATE_SUB(NOW(), INTERVAL ? MINUTE), INTERVAL ? MINUTE) WHERE kd_number = ? AND last_farmed_at IS NULL', [$cdMinutes, $minutes, $kd]);
 
             if ($kingdom) {
                 $kingdom->replied_at = null;
@@ -378,7 +406,7 @@ class WhatsAppCommandService
                 }
             }
         }
-        $readyWib = $maxEnd ? $maxEnd->copy()->setTimezone('Asia/Jakarta')->format('H:i') . ' WIB' : '-';
+        $readyWib = $maxEnd ? $maxEnd->copy()->setTimezone('Asia/Jakarta')->format('H:i').' WIB' : '-';
 
         ActivityLog::record([
             'actor_name' => $actorLabel,
@@ -394,20 +422,23 @@ class WhatsAppCommandService
         return [
             'action' => 'extend_cd_ok',
             'reply' => "⏱️ *TAMBAH CD KD #{$kd} BERHASIL (Via WA)*\n"
-                . "━━━━━━━━━━━━━━━━━\n"
-                . "➕ *Ditambah:* +{$minutes} Menit ({$charsCount} Char)\n"
-                . "🎯 *Estimasi Siap Baru:* pk *{$readyWib}*\n"
-                . "👤 *Oleh:* {$actorLabel}\n"
-                . "_Pengingat WA otomatis disesuaikan!_",
+                ."━━━━━━━━━━━━━━━━━\n"
+                ."➕ *Ditambah:* +{$minutes} Menit ({$charsCount} Char)\n"
+                ."🎯 *Estimasi Siap Baru:* pk *{$readyWib}*\n"
+                ."👤 *Oleh:* {$actorLabel}\n"
+                .'_Pengingat WA otomatis disesuaikan!_',
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function cmdSetCdKd(int $kd, float $hours, string $actorLabel): array
     {
         if ($hours < 0.5 || $hours > 24) {
             return [
                 'action' => 'set_cd_invalid',
-                'reply' => "⚠️ Jeda siklus KD harus antara *0.5* s/d *24* jam.",
+                'reply' => '⚠️ Jeda siklus KD harus antara *0.5* s/d *24* jam.',
             ];
         }
 
@@ -436,6 +467,9 @@ class WhatsAppCommandService
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function cmdResetReadyKd(int $kd, string $actorLabel): array
     {
         $charsCount = Character::where('kd_number', $kd)->count();
@@ -475,6 +509,9 @@ class WhatsAppCommandService
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function cmdToggleLockKd(int $kd, bool $shouldLock, string $senderName, string $senderPhone, ?string $explicitWorker = null): array
     {
         $worker = $this->resolveOperatorName($kd, $senderName, $senderPhone, $explicitWorker);
@@ -483,7 +520,7 @@ class WhatsAppCommandService
             ['food' => 0, 'wood' => 0, 'stone' => 0, 'gold' => 0, 'cooldown_hours' => 4.0]
         );
 
-        if (!$shouldLock) {
+        if (! $shouldLock) {
             $prev = $kingdom->getActiveLockHolder();
             $kingdom->locked_by = null;
             $kingdom->locked_at = null;
@@ -496,7 +533,7 @@ class WhatsAppCommandService
                 'action' => 'lepas_kunci_kd',
                 'kd_number' => $kd,
                 'target' => "KD #{$kd} (Via WA)",
-                'summary' => "Melepas kunci sesi KD #{$kd} via Bot WA (sebelumnya: " . ($prev ?: '-') . ")",
+                'summary' => "Melepas kunci sesi KD #{$kd} via Bot WA (sebelumnya: ".($prev ?: '-').')',
             ]);
 
             return [
@@ -507,6 +544,7 @@ class WhatsAppCommandService
 
         if ($kingdom->isLocked() && $kingdom->getActiveLockHolder() !== $worker) {
             $holder = $kingdom->getActiveLockHolder();
+
             return [
                 'action' => 'lock_conflict',
                 'reply' => "⚠️ *KD #{$kd} SEDANG DIKUNCI oleh {$holder}!*\nJangan tabrakan akun. Ketik *buka {$kd}* dulu jika sudah selesai.",
@@ -533,6 +571,9 @@ class WhatsAppCommandService
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function cmdSetSleep(?int $kd, bool $sleep, string $actorLabel): array
     {
         if ($kd !== null) {
@@ -543,10 +584,11 @@ class WhatsAppCommandService
                 'action' => 'toggle_tidur_kd',
                 'kd_number' => $kd,
                 'target' => "KD #{$kd} (Via WA)",
-                'summary' => ($sleep ? 'Mengaktifkan Mode Tidur' : 'Membangunkan') . " Bot CD KD #{$kd} via Bot WA oleh {$actorLabel}",
+                'summary' => ($sleep ? 'Mengaktifkan Mode Tidur' : 'Membangunkan')." Bot CD KD #{$kd} via Bot WA oleh {$actorLabel}",
             ]);
 
             $statusTxt = $sleep ? "😴 *MODE TIDUR KD #{$kd} AKTIF*\nPengingat WA untuk KD #{$kd} dijeda." : "🔔 *KD #{$kd} DIBANGUNKAN*\nPengingat WA untuk KD #{$kd} aktif kembali.";
+
             return ['action' => 'sleep_kd', 'reply' => $statusTxt];
         }
 
@@ -556,15 +598,19 @@ class WhatsAppCommandService
             'category' => 'Bot WA',
             'action' => 'toggle_bot_cd',
             'target' => 'Global Bot CD (Via WA)',
-            'summary' => ($sleep ? 'Mematikan' : 'Mengaktifkan') . " Bot Pengingat CD Global via Bot WA oleh {$actorLabel}",
+            'summary' => ($sleep ? 'Mematikan' : 'Mengaktifkan')." Bot Pengingat CD Global via Bot WA oleh {$actorLabel}",
         ]);
 
         $txt = $sleep
             ? "😴 *BOT CD GLOBAL: MODE TIDUR*\nSemua pengingat otomatis dijeda sementara oleh {$actorLabel}.\n_Ketik *bangun bot* saat ingin aktif lagi._"
             : "🔔 *BOT CD GLOBAL: AKTIF KEMBALI!*\nSemua pengingat siap panen berjalan normal kembali.";
+
         return ['action' => 'sleep_global', 'reply' => $txt];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function cmdStatusAll(): array
     {
         BotSetting::warm();
@@ -584,13 +630,14 @@ class WhatsAppCommandService
 
             if ($isMuted) {
                 $mutedList[] = "• KD #{$kdNum} ({$chars->count()} char)";
+
                 continue;
             }
 
             $readyCount = 0;
             $maxEnd = null;
             foreach ($chars as $c) {
-                if (!$c->last_farmed_at || now()->greaterThanOrEqualTo($c->last_farmed_at->copy()->addMinutes($cdMins))) {
+                if (! $c->last_farmed_at || now()->greaterThanOrEqualTo($c->last_farmed_at->copy()->addMinutes($cdMins))) {
                     $readyCount++;
                 } else {
                     $e = $c->last_farmed_at->copy()->addMinutes($cdMins);
@@ -600,42 +647,45 @@ class WhatsAppCommandService
                 }
             }
 
-            $lockTxt = ($kObj && $kObj->isLocked()) ? " 🔒(" . $kObj->getActiveLockHolder() . ")" : '';
+            $lockTxt = ($kObj && $kObj->isLocked()) ? ' 🔒('.$kObj->getActiveLockHolder().')' : '';
 
-            if ($readyCount > 0 || !$maxEnd) {
+            if ($readyCount > 0 || ! $maxEnd) {
                 $readyList[] = "• *KD #{$kdNum}*: {$readyCount}/{$chars->count()} siap{$lockTxt}";
             } else {
                 $sisa = max(0, (int) ceil(now()->diffInMinutes($maxEnd, false)));
                 $j = intdiv($sisa, 60);
                 $m = $sisa % 60;
                 $jamWib = $maxEnd->copy()->setTimezone('Asia/Jakarta')->format('H:i');
-                $cooldownList[] = "• *KD #{$kdNum}*: " . ($j > 0 ? "{$j}j " : '') . "{$m}m (pk {$jamWib}){$lockTxt}";
+                $cooldownList[] = "• *KD #{$kdNum}*: ".($j > 0 ? "{$j}j " : '')."{$m}m (pk {$jamWib}){$lockTxt}";
             }
         }
 
         $snap = FonnteService::getCachedDeviceSnapshot();
-        $quotaLine = !empty($snap) ? " | Kuota WA: *" . ($snap['quota'] ?? '-') . "*" : '';
+        $quotaLine = ! empty($snap) ? ' | Kuota WA: *'.($snap['quota'] ?? '-').'*' : '';
         $botStatusTxt = $isAuto ? '🔔 AKTIF' : '😴 TIDUR';
 
         $msg = "📋 *JADWAL & STATUS FARM LIVE* 📋\n";
         $msg .= "🤖 Bot: *{$botStatusTxt}*{$quotaLine}\n";
         $msg .= "━━━━━━━━━━━━━━━━━\n";
-        if (!empty($readyList)) {
-            $msg .= "🟢 *SIAP PANEN (" . count($readyList) . "):*\n" . implode("\n", $readyList) . "\n\n";
+        if (! empty($readyList)) {
+            $msg .= '🟢 *SIAP PANEN ('.count($readyList)."):*\n".implode("\n", $readyList)."\n\n";
         } else {
             $msg .= "🟢 *SIAP PANEN:* Belum ada\n\n";
         }
-        if (!empty($cooldownList)) {
-            $msg .= "⏳ *COOLDOWN (" . count($cooldownList) . "):*\n" . implode("\n", $cooldownList) . "\n\n";
+        if (! empty($cooldownList)) {
+            $msg .= '⏳ *COOLDOWN ('.count($cooldownList)."):*\n".implode("\n", $cooldownList)."\n\n";
         }
-        if (!empty($mutedList)) {
-            $msg .= "😴 *TIDUR (" . count($mutedList) . "):* " . count($mutedList) . " KD\n\n";
+        if (! empty($mutedList)) {
+            $msg .= '😴 *TIDUR ('.count($mutedList).'):* '.count($mutedList)." KD\n\n";
         }
-        $msg .= "_Balas *selesai <KD>* jika beres macul atau *!menu* untuk semua perintah._";
+        $msg .= '_Balas *selesai <KD>* jika beres macul atau *!menu* untuk semua perintah._';
 
         return ['action' => 'status_all', 'reply' => $msg];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function cmdStatusSingle(int $kd): array
     {
         $chars = Character::with('gameAccount')->where('kd_number', $kd)->get();
@@ -651,7 +701,7 @@ class WhatsAppCommandService
         $ready = 0;
         $maxEnd = null;
         foreach ($chars as $c) {
-            if (!$c->last_farmed_at || now()->greaterThanOrEqualTo($c->last_farmed_at->copy()->addMinutes($cdMins))) {
+            if (! $c->last_farmed_at || now()->greaterThanOrEqualTo($c->last_farmed_at->copy()->addMinutes($cdMins))) {
                 $ready++;
             } else {
                 $e = $c->last_farmed_at->copy()->addMinutes($cdMins);
@@ -663,14 +713,14 @@ class WhatsAppCommandService
 
         $statusLine = $isMuted
             ? '😴 Mode Tidur'
-            : ($ready > 0 ? "🟢 *{$ready}/{$chars->count()} Char SIAP PANEN*" : "⏳ Cooldown s/d pk *" . ($maxEnd ? $maxEnd->copy()->setTimezone('Asia/Jakarta')->format('H:i') : '-') . " WIB*");
+            : ($ready > 0 ? "🟢 *{$ready}/{$chars->count()} Char SIAP PANEN*" : '⏳ Cooldown s/d pk *'.($maxEnd ? $maxEnd->copy()->setTimezone('Asia/Jakarta')->format('H:i') : '-').' WIB*');
 
-        $lockLine = ($kObj && $kObj->isLocked()) ? "\n🔒 Dikunci oleh: *" . $kObj->getActiveLockHolder() . "*" : '';
+        $lockLine = ($kObj && $kObj->isLocked()) ? "\n🔒 Dikunci oleh: *".$kObj->getActiveLockHolder().'*' : '';
 
         $assigned = OperatorKdTarget::where('kd_number', $kd)->where('daily_target', '>', 0)->get();
         $assignLine = '';
         if ($assigned->isNotEmpty()) {
-            $assignLine = "\n🎯 Jatah Target: " . $assigned->map(fn($r) => "{$r->worker_name} ({$r->daily_target}x/hr)")->implode(', ');
+            $assignLine = "\n🎯 Jatah Target: ".$assigned->map(fn ($r) => "{$r->worker_name} ({$r->daily_target}x/hr)")->implode(', ');
         }
 
         $msg = "🏰 *STATUS KD #{$kd}*\n";
@@ -682,6 +732,9 @@ class WhatsAppCommandService
         return ['action' => 'status_single', 'reply' => $msg];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function cmdRecap(): array
     {
         $recapService = app(OperatorRecapService::class);
@@ -691,6 +744,9 @@ class WhatsAppCommandService
         return ['action' => 'recap', 'reply' => $msg];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function cmdAccountList(int $kd): array
     {
         $chars = Character::with('gameAccount')->where('kd_number', $kd)->get();
@@ -702,7 +758,9 @@ class WhatsAppCommandService
         $lines = [];
         foreach ($grouped as $accChars) {
             $acc = $accChars->first()->gameAccount;
-            if (!$acc) continue;
+            if (! $acc) {
+                continue;
+            }
             $st = $acc->status ?: 'aman';
             $badge = match ($st) {
                 'captcha' => '⚠️ CAPTCHA',
@@ -714,17 +772,20 @@ class WhatsAppCommandService
             $lines[] = "{$badge} *{$acc->email}* ({$accChars->count()} char: {$ignList})";
         }
 
-        $msg = "📧 *DAFTAR AKUN KD #{$kd}* (" . count($lines) . " Gmail)\n";
+        $msg = "📧 *DAFTAR AKUN KD #{$kd}* (".count($lines)." Gmail)\n";
         $msg .= "━━━━━━━━━━━━━━━━━\n";
         $msg .= implode("\n", array_slice($lines, 0, 25));
         if (count($lines) > 25) {
-            $msg .= "\n_...dan " . (count($lines) - 25) . " akun lainnya (cek web)._";
+            $msg .= "\n_...dan ".(count($lines) - 25).' akun lainnya (cek web)._';
         }
         $msg .= "\n\n_Lapor kendala: *!lapor gmail captcha* · Password lihat aman di Brankas Web._";
 
         return ['action' => 'akun_list', 'reply' => $msg];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function cmdReportAccount(string $query, string $status, ?string $note, string $actorLabel): array
     {
         $cleanQ = strtolower(trim($query));
@@ -735,6 +796,7 @@ class WhatsAppCommandService
         }
         if ($matches->count() > 1) {
             $list = $matches->take(5)->pluck('email')->implode("\n• ");
+
             return [
                 'action' => 'report_ambiguous',
                 'reply' => "⚠️ Ada {$matches->count()} Gmail cocok dengan `{$query}`. Ketik lebih spesifik:\n• {$list}",
@@ -756,30 +818,34 @@ class WhatsAppCommandService
             'actor_name' => $actorLabel,
             'category' => 'Akun & Char',
             'action' => 'status_akun',
-            'target' => $acc->email . ' (Via WA)',
-            'summary' => "Status akun {$acc->email} diubah ke [{$meta['label']}] via Bot WA oleh {$actorLabel}" . ($acc->status_note ? " ({$acc->status_note})" : ''),
+            'target' => $acc->email.' (Via WA)',
+            'summary' => "Status akun {$acc->email} diubah ke [{$meta['label']}] via Bot WA oleh {$actorLabel}".($acc->status_note ? " ({$acc->status_note})" : ''),
             'details' => ['before' => $before, 'after' => $acc->status, 'note' => $acc->status_note, 'source' => 'whatsapp_bot'],
         ]);
 
         return [
             'action' => 'report_ok',
-            'reply' => "📌 *STATUS AKUN DIPERBARUI*\n📧 *{$acc->email}*\nStatus: *{$meta['label']}*" . ($acc->status_note ? "\nCatatan: {$acc->status_note}" : '') . "\n👤 Oleh: {$actorLabel}",
+            'reply' => "📌 *STATUS AKUN DIPERBARUI*\n📧 *{$acc->email}*\nStatus: *{$meta['label']}*".($acc->status_note ? "\nCatatan: {$acc->status_note}" : '')."\n👤 Oleh: {$actorLabel}",
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function cmdBindSender(string $senderPhone, string $targetName): array
     {
         $cleanPhone = preg_replace('/[^0-9]/', '', $senderPhone);
         if ($cleanPhone === '') {
-            return ['action' => 'bind_no_phone', 'reply' => "⚠️ Nomor WA pengirim tidak terbaca oleh webhook."];
+            return ['action' => 'bind_no_phone', 'reply' => '⚠️ Nomor WA pengirim tidak terbaca oleh webhook.'];
         }
 
         $matchedUser = User::where('is_admin', false)
             ->whereRaw('LOWER(name) = ?', [strtolower(trim($targetName))])
             ->first();
 
-        if (!$matchedUser) {
+        if (! $matchedUser) {
             $avail = User::where('is_admin', false)->pluck('name')->implode(', ');
+
             return [
                 'action' => 'bind_not_found',
                 'reply' => "⚠️ Operator *{$targetName}* tidak terdaftar.\nOperator tersedia: *{$avail}*",
@@ -817,7 +883,7 @@ class WhatsAppCommandService
         $cleanPhone = preg_replace('/[^0-9]/', '', $senderPhone);
         if ($cleanPhone !== '') {
             $map = $this->getPhoneMap();
-            if (!empty($map[$cleanPhone]) && in_array($map[$cleanPhone], $opNames, true)) {
+            if (! empty($map[$cleanPhone]) && in_array($map[$cleanPhone], $opNames, true)) {
                 return $map[$cleanPhone];
             }
         }
@@ -854,6 +920,9 @@ class WhatsAppCommandService
         return $opNames[0] ?? 'Therta';
     }
 
+    /**
+     * @return array<string, string>
+     */
     private function getPhoneMap(): array
     {
         $raw = (string) BotSetting::get('wa_phone_map', '');
@@ -861,6 +930,7 @@ class WhatsAppCommandService
             return [];
         }
         $decoded = json_decode($raw, true);
+
         return is_array($decoded) ? $decoded : [];
     }
 
@@ -872,43 +942,49 @@ class WhatsAppCommandService
         }
         if (preg_match('/^(\d+(?:\.\d+)?)\s*(j|jam|h|hr|hours?)?$/i', $s, $m)) {
             $num = (float) $m[1];
-            if (!empty($m[2])) {
+            if (! empty($m[2])) {
                 return (int) round($num * 60);
             }
+
             return (int) round($num);
         }
         if (preg_match('/^(\d+)\s*(?:m|mnt|menit|mins?)$/i', $s, $m)) {
             return (int) $m[1];
         }
+
         return null;
     }
 
     public function helpText(): string
     {
         return "🤖 *PANDUAN KONTROL BOT RoK JOKI VIA WA* 🤖\n"
-            . "━━━━━━━━━━━━━━━━━\n"
-            . "🌾 *Selesai Macul / Panen:*\n"
-            . "• *selesai 4180* _(atau *panen 4180*, *selesai 4180 4190*)_\n"
-            . "• *selesai 4180 Therta* _(atas nama operator)_\n\n"
-            . "📦 *Hitung & Kirim RSS (Format WA):*\n"
-            . "• Kirim blok *f 2+2+3* / *w 2+4* / *s 1+3* / *g 3+5* untuk hitung instan\n"
-            . "• Tambah baris atas *kirim 4180 NamaPembeli* _(atau *order 4180 Nama*, *stok 4180*, opsional *pajak 20%*, *harga 2500*)_ agar langsung masuk ke Kirim RSS / Buku Kas!\n\n"
-            . "⏱️ *Cooldown & Jeda:*\n"
-            . "• *tambah cd 4180 60m* _(atau *+cd 4180 1.5j*)_\n"
-            . "• *set cd 4180 4* _(ubah siklus dasar jadi 4 jam)_\n"
-            . "• *reset cd 4180* _(paksa siap panen sekarang)_\n\n"
-            . "🔒 *Kunci & Mode Tidur:*\n"
-            . "• *kunci 4180* / *buka 4180* _(anti-tabrakan joki)_\n"
-            . "• *tidur 4180* / *bangun 4180* _(jeda/aktif per KD)_\n"
-            . "• *tidur bot* / *bangun bot* _(mode tidur global)_\n\n"
-            . "📊 *Cek Data, Rekap & Akun:*\n"
-            . "• *!jadwal* atau *cek 4180* _(status siap & jeda)_\n"
-            . "• *!rekap* _(rekap target & estimasi gaji hari ini)_\n"
-            . "• *!akun 4180* _(daftar Gmail & status di KD)_\n"
-            . "• *!lapor sventh captcha* / *!aman sventh*\n"
-            . "• *!saya NamaOperator* _(tautkan nomor WA Anda)_";
+            ."━━━━━━━━━━━━━━━━━\n"
+            ."🌾 *Selesai Macul / Panen:*\n"
+            ."• *selesai 4180* _(atau *panen 4180*, *selesai 4180 4190*)_\n"
+            ."• *selesai 4180 Therta* _(atas nama operator)_\n\n"
+            ."📦 *Hitung & Kirim RSS (Format WA):*\n"
+            ."• Kirim blok *f 2+2+3* / *w 2+4* / *s 1+3* / *g 3+5* untuk hitung instan\n"
+            ."• Tambah baris atas *kirim 4180 NamaPembeli* _(atau *order 4180 Nama*, *stok 4180*, opsional *pajak 20%*, *harga 2500*)_ agar langsung masuk ke Kirim RSS / Buku Kas!\n\n"
+            ."⏱️ *Cooldown & Jeda:*\n"
+            ."• *tambah cd 4180 60m* _(atau *+cd 4180 1.5j*)_\n"
+            ."• *set cd 4180 4* _(ubah siklus dasar jadi 4 jam)_\n"
+            ."• *reset cd 4180* _(paksa siap panen sekarang)_\n\n"
+            ."🔒 *Kunci & Mode Tidur:*\n"
+            ."• *kunci 4180* / *buka 4180* _(anti-tabrakan joki)_\n"
+            ."• *tidur 4180* / *bangun 4180* _(jeda/aktif per KD)_\n"
+            ."• *tidur bot* / *bangun bot* _(mode tidur global)_\n\n"
+            ."📊 *Cek Data, Rekap & Akun:*\n"
+            ."• *!jadwal* atau *cek 4180* _(status siap & jeda)_\n"
+            ."• *!rekap* _(rekap target & estimasi gaji hari ini)_\n"
+            ."• *!akun 4180* _(daftar Gmail & status di KD)_\n"
+            ."• *!lapor sventh captcha* / *!aman sventh*\n"
+            .'• *!saya NamaOperator* _(tautkan nomor WA Anda)_';
     }
 
+    /**
+     * @param  array<string, mixed>  $parsed
+     * @return array<string, mixed>
+     */
     private function executeWhatsAppRss(array $parsed, string $senderName, RssCalculatorService $rssCalc): array
     {
         $intent = $parsed['intent'];
@@ -921,34 +997,34 @@ class WhatsAppCommandService
         foreach (RssCalculatorService::RES_KEYS as $k) {
             if ($res[$k]['input'] > 0) {
                 $formulaPart = preg_match('/[\+\-\*\/]/', $res[$k]['raw']) ? " _({$res[$k]['raw']})_" : '';
-                $valShown = $rssCalc->fmtNum($res[$k]['gross']) . 'M';
-                $netShown = $rssCalc->fmtNum($res[$k]['net']) . 'M';
+                $valShown = $rssCalc->fmtNum($res[$k]['gross']).'M';
+                $netShown = $rssCalc->fmtNum($res[$k]['net']).'M';
                 $lines[] = "• {$icons[$k]}: *{$valShown}*{$formulaPart} ➔ Bersih *{$netShown}*";
             }
         }
         $detailBlock = implode("\n", $lines);
-        $grossStr = $rssCalc->fmtNum($calc['total_gross']) . 'M';
-        $taxStr = $rssCalc->fmtNum($calc['total_tax']) . 'M';
-        $netStr = $rssCalc->fmtNum($calc['total_net']) . 'M';
-        $taxPctStr = $rssCalc->fmtNum($calc['tax']) . '%';
+        $grossStr = $rssCalc->fmtNum($calc['total_gross']).'M';
+        $taxStr = $rssCalc->fmtNum($calc['total_tax']).'M';
+        $netStr = $rssCalc->fmtNum($calc['total_net']).'M';
+        $taxPctStr = $rssCalc->fmtNum($calc['tax']).'%';
         $priceLine = $calc['total_price'] > 0
-            ? "\n💰 *Total Tagihan:* *Rp " . number_format($calc['total_price'], 0, ',', '.') . "* (@ Rp " . number_format($calc['price_per_m'], 0, ',', '.') . '/M)'
+            ? "\n💰 *Total Tagihan:* *Rp ".number_format($calc['total_price'], 0, ',', '.').'* (@ Rp '.number_format($calc['price_per_m'], 0, ',', '.').'/M)'
             : '';
 
         if ($intent === 'calc') {
             $msg = "🧮 *HITUNG RSS FORMAT WA* 🧮\n"
-                . "━━━━━━━━━━━━━━━━━\n"
-                . "{$detailBlock}\n"
-                . "━━━━━━━━━━━━━━━━━\n"
-                . "📦 *Total Kotor:* *{$grossStr}*\n"
-                . "💸 *Pajak TP ({$taxPctStr}):* -{$taxStr}\n"
-                . "✅ *Diterima Bersih:* *{$netStr}*{$priceLine}\n\n"
-                . "_💡 Mau langsung masuk Kirim RSS & Buku Kas? Tambahkan baris atas: *kirim 4180 NamaPembeli* (atau *order 4180 Nama*, *stok 4180*)_";
+                ."━━━━━━━━━━━━━━━━━\n"
+                ."{$detailBlock}\n"
+                ."━━━━━━━━━━━━━━━━━\n"
+                ."📦 *Total Kotor:* *{$grossStr}*\n"
+                ."💸 *Pajak TP ({$taxPctStr}):* -{$taxStr}\n"
+                ."✅ *Diterima Bersih:* *{$netStr}*{$priceLine}\n\n"
+                .'_💡 Mau langsung masuk Kirim RSS & Buku Kas? Tambahkan baris atas: *kirim 4180 NamaPembeli* (atau *order 4180 Nama*, *stok 4180*)_';
 
             return ['action' => 'rss_calc', 'reply' => $msg];
         }
 
-        if (!$kdNum || $kdNum <= 0) {
+        if (! $kdNum || $kdNum <= 0) {
             return [
                 'action' => 'rss_missing_kd',
                 'reply' => "⚠️ Sebutkan nomor *KD tujuan* di baris atas!\nContoh:\n*kirim 4180 Sultan*\nf 2+2+3+5\nw 2+4\ns 1+3\ng 3+5",
@@ -959,13 +1035,14 @@ class WhatsAppCommandService
         if ($intent === 'stok') {
             $kingdom = DB::transaction(function () use ($kdNum, $calc) {
                 $k = Kingdom::where('kd_number', $kdNum)->lockForUpdate()->first();
-                if (!$k) {
+                if (! $k) {
                     $k = Kingdom::create(['kd_number' => $kdNum, 'food' => 0, 'wood' => 0, 'stone' => 0, 'gold' => 0, 'cooldown_hours' => 4.0]);
                 }
                 foreach (RssCalculatorService::RES_KEYS as $rKey) {
-                    $k->$rKey += (float) ($calc['breakdown_net'][$rKey] ?? 0);
+                    $k->$rKey = (float) $k->$rKey + (float) ($calc['breakdown_net'][$rKey] ?? 0);
                 }
                 $k->save();
+
                 return $k;
             });
 
@@ -979,13 +1056,13 @@ class WhatsAppCommandService
                 'details' => ['breakdown_net' => $calc['breakdown_net'], 'total_net' => $calc['total_net'], 'source' => 'whatsapp_bot'],
             ]);
 
-            $stockSummary = "F: {$rssCalc->fmtNum((float)$kingdom->food)}M | W: {$rssCalc->fmtNum((float)$kingdom->wood)}M | S: {$rssCalc->fmtNum((float)$kingdom->stone)}M | G: {$rssCalc->fmtNum((float)$kingdom->gold)}M";
+            $stockSummary = "F: {$rssCalc->fmtNum((float) $kingdom->food)}M | W: {$rssCalc->fmtNum((float) $kingdom->wood)}M | S: {$rssCalc->fmtNum((float) $kingdom->stone)}M | G: {$rssCalc->fmtNum((float) $kingdom->gold)}M";
             $msg = "📥 *STOK RSS MASUK KD #{$kdNum} (Via WA)*\n"
-                . "━━━━━━━━━━━━━━━━━\n"
-                . "{$detailBlock}\n"
-                . "━━━━━━━━━━━━━━━━━\n"
-                . "✅ *Total Net Masuk:* *+{$netStr}*\n"
-                . "📊 *Stok KD #{$kdNum} Kini:* {$stockSummary}";
+                ."━━━━━━━━━━━━━━━━━\n"
+                ."{$detailBlock}\n"
+                ."━━━━━━━━━━━━━━━━━\n"
+                ."✅ *Total Net Masuk:* *+{$netStr}*\n"
+                ."📊 *Stok KD #{$kdNum} Kini:* {$stockSummary}";
 
             return ['action' => 'rss_stok', 'reply' => $msg];
         }
@@ -998,13 +1075,13 @@ class WhatsAppCommandService
             $kingdom = null;
             if ($isDirectSend) {
                 $kingdom = Kingdom::where('kd_number', $kdNum)->lockForUpdate()->first();
-                if (!$kingdom) {
+                if (! $kingdom) {
                     $kingdom = Kingdom::create(['kd_number' => $kdNum, 'food' => 0, 'wood' => 0, 'stone' => 0, 'gold' => 0, 'cooldown_hours' => 4.0]);
                 }
                 foreach (RssCalculatorService::RES_KEYS as $rKey) {
                     $qty = (float) ($calc['breakdown_gross'][$rKey] ?? 0);
                     if ($qty > 0) {
-                        $kingdom->$rKey -= $qty;
+                        $kingdom->$rKey = (float) $kingdom->$rKey - $qty;
                     }
                 }
                 $kingdom->save();
@@ -1035,7 +1112,7 @@ class WhatsAppCommandService
             'action' => $isDirectSend ? 'kirim_rss_wa' : 'buat_order',
             'kd_number' => $kdNum,
             'target' => "Order #{$order->id} ({$buyer})",
-            'summary' => ($isDirectSend ? 'Catat Kirim RSS & potong stok' : 'Catat Order Pending') . " {$buyer} di KD #{$kdNum} via WA ({$calc['rss_type_label']}, Kirim {$grossStr}, Bersih {$netStr})",
+            'summary' => ($isDirectSend ? 'Catat Kirim RSS & potong stok' : 'Catat Order Pending')." {$buyer} di KD #{$kdNum} via WA ({$calc['rss_type_label']}, Kirim {$grossStr}, Bersih {$netStr})",
             'details' => [
                 'order_id' => $order->id,
                 'rss_breakdown' => $calc['breakdown_gross'],
@@ -1048,27 +1125,28 @@ class WhatsAppCommandService
 
         $dashUrl = str_replace('/jadwal', '/riwayat', BotNotificationController::resolveDashboardUrl());
         if ($isDirectSend && $kingdom) {
-            $stockSummary = "F: {$rssCalc->fmtNum((float)$kingdom->food)}M | W: {$rssCalc->fmtNum((float)$kingdom->wood)}M | S: {$rssCalc->fmtNum((float)$kingdom->stone)}M | G: {$rssCalc->fmtNum((float)$kingdom->gold)}M";
+            $stockSummary = "F: {$rssCalc->fmtNum((float) $kingdom->food)}M | W: {$rssCalc->fmtNum((float) $kingdom->wood)}M | S: {$rssCalc->fmtNum((float) $kingdom->stone)}M | G: {$rssCalc->fmtNum((float) $kingdom->gold)}M";
             $msg = "🚚 *KIRIM RSS KD #{$kdNum} TERCATAT (LUNAS)!*\n"
-                . "━━━━━━━━━━━━━━━━━\n"
-                . "🧾 *Order:* #{$order->id} · 👤 *Pembeli:* {$buyer}\n"
-                . "{$detailBlock}\n"
-                . "━━━━━━━━━━━━━━━━━\n"
-                . "📦 *Kirim Kotor:* *{$grossStr}* (Potong Stok Otomatis)\n"
-                . "✅ *Diterima Bersih:* *{$netStr}* (TP {$taxPctStr}){$priceLine}\n"
-                . "📊 *Sisa Stok KD #{$kdNum}:* {$stockSummary}\n"
-                . "🔗 *Buku Kas:* {$dashUrl}";
+                ."━━━━━━━━━━━━━━━━━\n"
+                ."🧾 *Order:* #{$order->id} · 👤 *Pembeli:* {$buyer}\n"
+                ."{$detailBlock}\n"
+                ."━━━━━━━━━━━━━━━━━\n"
+                ."📦 *Kirim Kotor:* *{$grossStr}* (Potong Stok Otomatis)\n"
+                ."✅ *Diterima Bersih:* *{$netStr}* (TP {$taxPctStr}){$priceLine}\n"
+                ."📊 *Sisa Stok KD #{$kdNum}:* {$stockSummary}\n"
+                ."🔗 *Buku Kas:* {$dashUrl}";
+
             return ['action' => 'rss_kirim', 'reply' => $msg, 'order_id' => $order->id];
         }
 
         $msg = "📝 *ORDER RSS KD #{$kdNum} DICATAT (PENDING)!*\n"
-            . "━━━━━━━━━━━━━━━━━\n"
-            . "🧾 *Order:* #{$order->id} · 👤 *Pembeli:* {$buyer}\n"
-            . "{$detailBlock}\n"
-            . "━━━━━━━━━━━━━━━━━\n"
-            . "📦 *Wajib Kirim:* *{$grossStr}* | ✅ *Bersih:* *{$netStr}* (TP {$taxPctStr}){$priceLine}\n"
-            . "⏳ *Status:* Pending — tandai Lunas di Buku Kas saat pengiriman selesai.\n"
-            . "🔗 *Buku Kas:* {$dashUrl}";
+            ."━━━━━━━━━━━━━━━━━\n"
+            ."🧾 *Order:* #{$order->id} · 👤 *Pembeli:* {$buyer}\n"
+            ."{$detailBlock}\n"
+            ."━━━━━━━━━━━━━━━━━\n"
+            ."📦 *Wajib Kirim:* *{$grossStr}* | ✅ *Bersih:* *{$netStr}* (TP {$taxPctStr}){$priceLine}\n"
+            ."⏳ *Status:* Pending — tandai Lunas di Buku Kas saat pengiriman selesai.\n"
+            ."🔗 *Buku Kas:* {$dashUrl}";
 
         return ['action' => 'rss_order', 'reply' => $msg, 'order_id' => $order->id];
     }

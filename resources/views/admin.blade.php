@@ -60,6 +60,8 @@
         }
         .badge-role-admin { background: #fbf4e4; color: #8c5c12; border: 1px solid #edd5a3; }
         .badge-role-operator { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+        .user-avatar-admin { background-color: #d49a3a; }
+        .user-avatar-op { background-color: #64748b; }
 
         /* Mobile Card User & Character */
         .mobile-card {
@@ -237,6 +239,7 @@
                 <a href="{{ route('admin.export', array_merge(['format' => 'xlsx'], $baseExportParams)) }}"
                    class="btn btn-sm btn-success fw-semibold d-inline-flex align-items-center gap-1"
                    id="btnExportXlsx"
+                   data-export-base="{{ route('admin.export') }}"
                    title="Download Excel 7-Sheet (Log Aktivitas, Ringkasan Semua Orang, Rekap Macul KD, Detail Char, Stok KD, Gaji, Order)">
                     <i class="bi bi-file-earmark-excel-fill"></i>
                     <span>Export Excel (.xlsx)</span>
@@ -727,8 +730,8 @@
                             <td class="ps-3 text-muted">{{ $i + 1 }}</td>
                             <td>
                                 <div class="d-flex align-items-center gap-2">
-                                    <div class="rounded-circle text-white d-flex align-items-center justify-content-center fw-bold"
-                                         style="width:32px;height:32px;font-size:13px;background:{{ $user->is_admin ? '#d49a3a' : '#64748b' }}">
+                                    <div class="rounded-circle text-white d-flex align-items-center justify-content-center fw-bold {{ $user->is_admin ? 'user-avatar-admin' : 'user-avatar-op' }}"
+                                         style="width:32px;height:32px;font-size:13px;">
                                         {{ strtoupper(substr($user->name, 0, 1)) }}
                                     </div>
                                     <div>
@@ -754,25 +757,26 @@
                                 @if($user->id !== auth()->id())
                                     <div class="d-flex gap-1 justify-content-center">
                                         <!-- Reset Password -->
-                                        <button type="button" class="btn btn-xs btn-outline-warning text-dark"
+                                        <button type="button" class="btn btn-xs btn-outline-warning text-dark js-reset-password-btn"
                                                 title="Reset Sandi"
-                                                onclick="showResetPasswordModal({{ $user->id }}, '{{ addslashes($user->name) }}')">
+                                                data-user-id="{{ $user->id }}"
+                                                data-user-name="{{ $user->name }}">
                                             <i class="bi bi-key-fill me-1"></i> Sandi
                                         </button>
                                         <!-- Toggle Admin -->
-                                        <form action="/admin/user/{{ $user->id }}/toggle-admin" method="POST" class="d-inline m-0">
+                                        <form action="/admin/user/{{ $user->id }}/toggle-admin" method="POST" class="d-inline m-0"
+                                              data-confirm="Ubah status {{ $user->name }} jadi {{ $user->is_admin ? 'Operator' : 'Admin' }}?">
                                             @csrf
-                                            <button type="submit" class="btn btn-xs {{ $user->is_admin ? 'btn-outline-secondary' : 'btn-outline-primary' }}"
-                                                    onclick="return confirm('Ubah status {{ $user->name }} jadi {{ $user->is_admin ? 'Operator' : 'Admin' }}?')">
+                                            <button type="submit" class="btn btn-xs {{ $user->is_admin ? 'btn-outline-secondary' : 'btn-outline-primary' }}">
                                                 <i class="bi {{ $user->is_admin ? 'bi-person-dash' : 'bi-shield-plus' }}"></i>
                                                 {{ $user->is_admin ? 'Jadikan Op' : 'Jadikan Admin' }}
                                             </button>
                                         </form>
                                         <!-- Hapus User -->
-                                        <form action="/admin/user/{{ $user->id }}/delete" method="POST" class="d-inline m-0">
+                                        <form action="/admin/user/{{ $user->id }}/delete" method="POST" class="d-inline m-0"
+                                              data-confirm="⚠️ Yakin hapus user {{ $user->name }}? Aksi ini tidak bisa dibatalkan!">
                                             @csrf
-                                            <button type="submit" class="btn btn-xs btn-outline-danger"
-                                                    onclick="return confirm('⚠️ Yakin hapus user {{ $user->name }}? Aksi ini tidak bisa dibatalkan!')">
+                                            <button type="submit" class="btn btn-xs btn-outline-danger">
                                                 <i class="bi bi-trash"></i>
                                             </button>
                                         </form>
@@ -795,8 +799,8 @@
                 <div class="mobile-card {{ $user->id === auth()->id() ? 'border-warning' : '' }}">
                     <div class="d-flex justify-content-between align-items-start mb-2">
                         <div class="d-flex align-items-center gap-2">
-                            <div class="rounded-circle text-white d-flex align-items-center justify-content-center fw-bold"
-                                 style="width:36px;height:36px;font-size:14px;background:{{ $user->is_admin ? '#d49a3a' : '#64748b' }}">
+                            <div class="rounded-circle text-white d-flex align-items-center justify-content-center fw-bold {{ $user->is_admin ? 'user-avatar-admin' : 'user-avatar-op' }}"
+                                 style="width:36px;height:36px;font-size:14px;">
                                 {{ strtoupper(substr($user->name, 0, 1)) }}
                             </div>
                             <div>
@@ -820,24 +824,25 @@
 
                     @if($user->id !== auth()->id())
                     <div class="d-flex gap-1 pt-2 border-top mt-2">
-                        <button type="button" class="btn btn-sm btn-outline-warning text-dark flex-grow-1 fw-semibold py-1"
+                        <button type="button" class="btn btn-sm btn-outline-warning text-dark flex-grow-1 fw-semibold py-1 js-reset-password-btn"
                                 style="font-size: 11px;"
-                                onclick="showResetPasswordModal({{ $user->id }}, '{{ addslashes($user->name) }}')">
+                                data-user-id="{{ $user->id }}"
+                                data-user-name="{{ $user->name }}">
                             <i class="bi bi-key-fill me-1"></i> Reset Sandi
                         </button>
-                        <form action="/admin/user/{{ $user->id }}/toggle-admin" method="POST" class="d-inline m-0 flex-grow-1">
+                        <form action="/admin/user/{{ $user->id }}/toggle-admin" method="POST" class="d-inline m-0 flex-grow-1"
+                              data-confirm="Ubah status {{ $user->name }} jadi {{ $user->is_admin ? 'Operator' : 'Admin' }}?">
                             @csrf
                             <button type="submit" class="btn btn-sm {{ $user->is_admin ? 'btn-outline-secondary' : 'btn-outline-primary' }} w-100 fw-semibold py-1"
-                                    style="font-size: 11px;"
-                                    onclick="return confirm('Ubah status {{ $user->name }} jadi {{ $user->is_admin ? 'Operator' : 'Admin' }}?')">
+                                    style="font-size: 11px;">
                                 <i class="bi {{ $user->is_admin ? 'bi-person-dash' : 'bi-shield-plus' }} me-1"></i>
                                 {{ $user->is_admin ? 'Jadikan Op' : 'Jadikan Admin' }}
                             </button>
                         </form>
-                        <form action="/admin/user/{{ $user->id }}/delete" method="POST" class="d-inline m-0">
+                        <form action="/admin/user/{{ $user->id }}/delete" method="POST" class="d-inline m-0"
+                              data-confirm="⚠️ Yakin hapus user {{ $user->name }}?">
                             @csrf
-                            <button type="submit" class="btn btn-sm btn-outline-danger py-1 px-2"
-                                    onclick="return confirm('⚠️ Yakin hapus user {{ $user->name }}?')">
+                            <button type="submit" class="btn btn-sm btn-outline-danger py-1 px-2">
                                 <i class="bi bi-trash"></i>
                             </button>
                         </form>
@@ -856,7 +861,7 @@
     </div>
 
     <!-- CARD 2: Adjust Macul Karakter -->
-    <div class="card mb-4">
+    <div class="card mb-4" id="adminCharSection" data-workers="{{ json_encode($workers) }}">
         <div class="card-header py-2">
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <span class="small fw-bold text-dark">
@@ -921,7 +926,10 @@
                                 @endif
                             </td>
                             <td class="text-center">
-                                <button type="button" class="btn btn-xs btn-outline-success fw-semibold" onclick="showAdjustModal({{ $char->id }}, '{{ addslashes($char->ign) }}', {{ json_encode($char->farmer_stats ?? []) }}, {{ json_encode($workers) }})">
+                                <button type="button" class="btn btn-xs btn-outline-success fw-semibold js-adjust-btn"
+                                        data-char-id="{{ $char->id }}"
+                                        data-char-ign="{{ $char->ign }}"
+                                        data-farmer-stats="{{ json_encode($char->farmer_stats ?? []) }}">
                                     <i class="bi bi-pencil-square me-1"></i> Adjust
                                 </button>
                             </td>
@@ -972,8 +980,10 @@
                     </div>
 
                     <!-- Tombol Adjust Thumb-Friendly -->
-                    <button type="button" class="btn btn-sm btn-outline-success w-100 fw-bold py-1" style="font-size: 12px;"
-                            onclick="showAdjustModal({{ $char->id }}, '{{ addslashes($char->ign) }}', {{ json_encode($char->farmer_stats ?? []) }}, {{ json_encode($workers) }})">
+                    <button type="button" class="btn btn-sm btn-outline-success w-100 fw-bold py-1 js-adjust-btn" style="font-size: 12px;"
+                            data-char-id="{{ $char->id }}"
+                            data-char-ign="{{ $char->ign }}"
+                            data-farmer-stats="{{ json_encode($char->farmer_stats ?? []) }}">
                         <i class="bi bi-sliders me-1"></i> Atur / Adjust Log Macul
                     </button>
                 </div>
@@ -1089,8 +1099,7 @@ function doAdjust(charId, worker, action, count) {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content
-                         || '{{ csrf_token() }}'
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
         },
         body: JSON.stringify({ action, worker, count })
     })
@@ -1168,7 +1177,7 @@ function syncAuditExportUrls() {
     if (catVal && catVal !== 'ALL') params.set('category', catVal);
     if (anomalyChecked) params.set('only_anomaly', '1');
 
-    const baseUrl = '{{ route("admin.export") }}';
+    const baseUrl = document.getElementById('btnExportXlsx')?.getAttribute('data-export-base') || '/admin/export';
     const xlsxBtn = document.getElementById('btnExportXlsx');
     if (xlsxBtn) {
         const p = new URLSearchParams(params);
@@ -1264,6 +1273,32 @@ document.getElementById('inputPayPerMacul')?.addEventListener('input', syncOpera
 document.getElementById('inputDefaultDaily')?.addEventListener('input', syncOperatorRecapProjections);
 document.querySelectorAll('.op-kd-input').forEach(inp => {
     inp.addEventListener('input', syncOperatorRecapProjections);
+});
+
+document.addEventListener('click', (e) => {
+    const resetBtn = e.target.closest('.js-reset-password-btn');
+    if (resetBtn) {
+        showResetPasswordModal(resetBtn.dataset.userId, resetBtn.dataset.userName || '');
+        return;
+    }
+
+    const adjustBtn = e.target.closest('.js-adjust-btn');
+    if (adjustBtn) {
+        const container = document.getElementById('adminCharSection');
+        let allWorkers = [];
+        let stats = {};
+        try {
+            allWorkers = JSON.parse(container?.dataset.workers || '[]');
+        } catch (err) {
+            allWorkers = [];
+        }
+        try {
+            stats = JSON.parse(adjustBtn.dataset.farmerStats || '{}');
+        } catch (err) {
+            stats = {};
+        }
+        showAdjustModal(adjustBtn.dataset.charId, adjustBtn.dataset.charIgn || '', stats, allWorkers);
+    }
 });
 </script>
 </body>

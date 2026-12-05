@@ -5,14 +5,17 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\BotSetting;
 use App\Models\Character;
-use App\Models\Kingdom;
 use App\Models\OperatorKdTarget;
 use App\Models\Salary;
 use App\Models\User;
 use App\Services\AuditExportService;
 use App\Services\OperatorRecapService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 class AdminController extends Controller
 {
@@ -21,7 +24,7 @@ class AdminController extends Controller
      */
     private function requireAdmin(): void
     {
-        if (!auth()->check() || !auth()->user()->isAdmin()) {
+        if (! auth()->check() || ! auth()->user()->isAdmin()) {
             abort(403, '❌ Akses ditolak! Halaman ini hanya untuk Admin.');
         }
     }
@@ -29,13 +32,13 @@ class AdminController extends Controller
     /**
      * Halaman utama admin: manajemen user, audit aktivitas, export CSV/Excel, dan adjust macul
      */
-    public function index()
+    public function index(): View
     {
         $this->requireAdmin();
 
-        $users      = User::orderBy('is_admin', 'desc')->orderBy('name')->get();
+        $users = User::orderBy('is_admin', 'desc')->orderBy('name')->get();
         $characters = Character::with('gameAccount')->orderBy('kd_number')->get();
-        $workers    = User::where('is_admin', false)->pluck('name')->unique()->values()->toArray();
+        $workers = User::where('is_admin', false)->pluck('name')->unique()->values()->toArray();
 
         $req = request();
         $auditFilters = [
@@ -91,7 +94,7 @@ class AdminController extends Controller
     /**
      * Simpan pengaturan target & jadwal rekap malam otomatis (Admin Only)
      */
-    public function saveRecapSettings(Request $request)
+    public function saveRecapSettings(Request $request): RedirectResponse
     {
         $this->requireAdmin();
 
@@ -129,7 +132,7 @@ class AdminController extends Controller
             DB::transaction(function () use ($opKdInput, &$savedAssignments) {
                 foreach ($opKdInput as $workerName => $kdMap) {
                     $worker = trim((string) $workerName);
-                    if ($worker === '' || !is_array($kdMap)) {
+                    if ($worker === '' || ! is_array($kdMap)) {
                         continue;
                     }
                     foreach ($kdMap as $kdNum => $val) {
@@ -154,12 +157,12 @@ class AdminController extends Controller
             });
         }
 
-        $gajiFmt = 'Rp ' . number_format($payPerMacul, 0, ',', '.');
+        $gajiFmt = 'Rp '.number_format($payPerMacul, 0, ',', '.');
         ActivityLog::record([
             'category' => 'Bot WA',
             'action' => 'update_setting_recap',
             'target' => 'Jatah KD Operator, Tarif Macul & Rekap Malam',
-            'summary' => "Update Rekap: Tarif {$gajiFmt}/macul, Default {$dailyTarget}x/hr (mgg {$weeklyTarget}x, bln {$monthlyTarget}x), Jam " . sprintf('%02d:00', $hour) . ' WIB (' . ($enabled ? 'AKTIF' : 'MATI') . '), Operator diatur: ' . count($savedAssignments),
+            'summary' => "Update Rekap: Tarif {$gajiFmt}/macul, Default {$dailyTarget}x/hr (mgg {$weeklyTarget}x, bln {$monthlyTarget}x), Jam ".sprintf('%02d:00', $hour).' WIB ('.($enabled ? 'AKTIF' : 'MATI').'), Operator diatur: '.count($savedAssignments),
             'details' => [
                 'enabled' => $enabled,
                 'hour' => $hour,
@@ -177,7 +180,7 @@ class AdminController extends Controller
     /**
      * Kirim rekap pengerjaan operator ke WhatsApp sekarang juga (Admin Only)
      */
-    public function sendRecapNow(Request $request)
+    public function sendRecapNow(Request $request): RedirectResponse
     {
         $this->requireAdmin();
 
@@ -186,13 +189,13 @@ class AdminController extends Controller
             return back()->with('success', '✅ Rekap pengerjaan operator hari ini berhasil dikirim ke grup WhatsApp!');
         }
 
-        return back()->with('error', '❌ Gagal kirim rekap WA: ' . ($res['message'] ?? $res['reason'] ?? 'Periksa Token/Target WA di Setting Bot.'));
+        return back()->with('error', '❌ Gagal kirim rekap WA: '.($res['message'] ?? $res['reason'] ?? 'Periksa Token/Target WA di Setting Bot.'));
     }
 
     /**
      * Tutup Buku / Catat Payday Gaji Otomatis dari Rekap Macul ke tabel Salary (Admin Only)
      */
-    public function processPayday(Request $request, OperatorRecapService $recapService)
+    public function processPayday(Request $request, OperatorRecapService $recapService): RedirectResponse
     {
         $this->requireAdmin();
 
@@ -213,10 +216,10 @@ class AdminController extends Controller
         }
 
         $periodLabels = [
-            'day' => 'Hari Ini (' . ($recap['periods']['day_label'] ?? date('d M Y')) . ')',
-            'yesterday' => 'Kemarin (' . ($recap['periods']['yesterday_label'] ?? '-') . ')',
-            'week' => 'Minggu Ini (' . ($recap['periods']['week_label'] ?? '-') . ')',
-            'month' => 'Bulan Ini (' . ($recap['periods']['month_label'] ?? '-') . ')',
+            'day' => 'Hari Ini ('.($recap['periods']['day_label'] ?? date('d M Y')).')',
+            'yesterday' => 'Kemarin ('.($recap['periods']['yesterday_label'] ?? '-').')',
+            'week' => 'Minggu Ini ('.($recap['periods']['week_label'] ?? '-').')',
+            'month' => 'Bulan Ini ('.($recap['periods']['month_label'] ?? '-').')',
         ];
         $fieldMap = [
             'day' => 'daily_macul',
@@ -244,8 +247,8 @@ class AdminController extends Controller
                 }
 
                 $note = $customNote !== ''
-                    ? "{$customNote} ({$periodLabel}: {$maculCount}x @ Rp " . number_format($rate, 0, ',', '.') . ')'
-                    : "Payday {$periodLabel}: {$maculCount}x macul @ Rp " . number_format($rate, 0, ',', '.');
+                    ? "{$customNote} ({$periodLabel}: {$maculCount}x @ Rp ".number_format($rate, 0, ',', '.').')'
+                    : "Payday {$periodLabel}: {$maculCount}x macul @ Rp ".number_format($rate, 0, ',', '.');
 
                 Salary::create([
                     'worker_name' => $op['name'],
@@ -256,7 +259,7 @@ class AdminController extends Controller
 
                 $paidCount++;
                 $totalAmount += $nominal;
-                $paidSummary[] = "{$op['name']} (Rp " . number_format($nominal, 0, ',', '.') . ')';
+                $paidSummary[] = "{$op['name']} (Rp ".number_format($nominal, 0, ',', '.').')';
             }
         });
 
@@ -268,7 +271,7 @@ class AdminController extends Controller
             'category' => 'Gaji',
             'action' => 'payday_otomatis',
             'target' => $targetWorker === 'ALL' ? 'Payday Semua Operator' : "Payday {$targetWorker}",
-            'summary' => "Catat Payday otomatis ({$periodLabel}): " . implode(', ', $paidSummary) . " — Total Rp " . number_format($totalAmount, 0, ',', '.'),
+            'summary' => "Catat Payday otomatis ({$periodLabel}): ".implode(', ', $paidSummary).' — Total Rp '.number_format($totalAmount, 0, ',', '.'),
             'details' => [
                 'period' => $period,
                 'rate_per_macul' => $rate,
@@ -277,18 +280,18 @@ class AdminController extends Controller
             ],
         ]);
 
-        return back()->with('success', '✅ Payday berhasil dicatat ke Buku Gaji untuk ' . $paidCount . ' operator (Total: Rp ' . number_format($totalAmount, 0, ',', '.') . ')!');
+        return back()->with('success', '✅ Payday berhasil dicatat ke Buku Gaji untuk '.$paidCount.' operator (Total: Rp '.number_format($totalAmount, 0, ',', '.').')!');
     }
 
     /**
      * Export data audit aktivitas operator & admin ke CSV atau Excel (.xlsx)
      */
-    public function export(Request $request, AuditExportService $exporter)
+    public function export(Request $request, AuditExportService $exporter): Response
     {
         $this->requireAdmin();
 
         $format = strtolower((string) $request->query('format', 'xlsx'));
-        if (!in_array($format, ['csv', 'xlsx'], true)) {
+        if (! in_array($format, ['csv', 'xlsx'], true)) {
             $format = 'xlsx';
         }
 
@@ -306,7 +309,7 @@ class AdminController extends Controller
 
         $timestamp = now()->setTimezone('Asia/Jakarta')->format('Ymd_His');
         $actorSlug = ($filters['actor'] && $filters['actor'] !== 'ALL')
-            ? '_' . preg_replace('/[^a-z0-9]+/i', '_', strtolower($filters['actor']))
+            ? '_'.preg_replace('/[^a-z0-9]+/i', '_', strtolower($filters['actor']))
             : '';
 
         if ($format === 'xlsx') {
@@ -315,18 +318,18 @@ class AdminController extends Controller
 
             return response($binary, 200, [
                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+                'Content-Disposition' => 'attachment; filename="'.$filename.'"',
                 'Cache-Control' => 'no-store, no-cache',
             ]);
         }
 
         $csv = $exporter->toCsv($datasets, $datasetKey);
-        $sheetSlug = $datasetKey !== 'all' ? '_' . preg_replace('/[^a-z0-9_]+/i', '', $datasetKey) : '_lengkap';
+        $sheetSlug = $datasetKey !== 'all' ? '_'.preg_replace('/[^a-z0-9_]+/i', '', $datasetKey) : '_lengkap';
         $filename = "audit_rok_joki{$sheetSlug}{$actorSlug}_{$timestamp}.csv";
 
         return response($csv, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
             'Cache-Control' => 'no-store, no-cache',
         ]);
     }
@@ -334,7 +337,7 @@ class AdminController extends Controller
     /**
      * Hapus user (tidak boleh hapus diri sendiri)
      */
-    public function deleteUser($id)
+    public function deleteUser(int $id): RedirectResponse
     {
         $this->requireAdmin();
 
@@ -342,7 +345,7 @@ class AdminController extends Controller
             return back()->with('error', '❌ Tidak bisa menghapus akun sendiri!');
         }
 
-        $user = User::findOrFail($id);
+        $user = User::findOrFail((int) $id);
         $name = $user->name;
         $role = $user->is_admin ? 'Admin' : 'Operator';
         $email = $user->email;
@@ -362,7 +365,7 @@ class AdminController extends Controller
     /**
      * Toggle status admin / operator untuk user tertentu
      */
-    public function toggleAdmin($id)
+    public function toggleAdmin(int $id): RedirectResponse
     {
         $this->requireAdmin();
 
@@ -370,9 +373,9 @@ class AdminController extends Controller
             return back()->with('error', '❌ Tidak bisa mengubah status admin sendiri!');
         }
 
-        $user = User::findOrFail($id);
+        $user = User::findOrFail((int) $id);
         $oldRole = $user->is_admin ? 'Admin' : 'Operator';
-        $user->is_admin = !$user->is_admin;
+        $user->is_admin = ! $user->is_admin;
         $user->save();
 
         $status = $user->is_admin ? 'Admin' : 'Operator';
@@ -390,7 +393,7 @@ class AdminController extends Controller
     /**
      * Reset password user tertentu
      */
-    public function resetPassword(Request $request, $id)
+    public function resetPassword(Request $request, int $id): RedirectResponse
     {
         $this->requireAdmin();
 
@@ -398,7 +401,7 @@ class AdminController extends Controller
             'password' => 'required|string|min:6',
         ]);
 
-        $user = User::findOrFail($id);
+        $user = User::findOrFail((int) $id);
         $user->password = bcrypt($request->password);
         $user->save();
 
@@ -416,20 +419,20 @@ class AdminController extends Controller
      * Adjust jumlah macul (farm_count) per karakter per worker
      * Action: increment | decrement | reset | set
      */
-    public function adjustFarm(Request $request, $charId)
+    public function adjustFarm(Request $request, int $charId): RedirectResponse|JsonResponse
     {
         $this->requireAdmin();
 
         $request->validate([
             'action' => 'required|in:increment,decrement,reset,set',
             'worker' => 'required|string|max:100',
-            'count'  => 'nullable|integer|min:0',
+            'count' => 'nullable|integer|min:0',
         ]);
 
-        $char   = Character::findOrFail($charId);
+        $char = Character::findOrFail((int) $charId);
         $action = $request->action;
         $worker = $request->worker;
-        $count  = (int) $request->input('count', 0);
+        $count = (int) $request->input('count', 0);
 
         $beforeWorkerCount = (int) (($char->farmer_stats ?? [])[$worker] ?? 0);
         $beforeTotal = (int) $char->farm_count;
@@ -457,9 +460,9 @@ class AdminController extends Controller
 
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
-                'success'      => true,
-                'message'      => $msg,
-                'farm_count'   => $char->farm_count,
+                'success' => true,
+                'message' => $msg,
+                'farm_count' => $char->farm_count,
                 'farmer_stats' => $char->farmer_stats,
             ]);
         }

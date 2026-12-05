@@ -1,12 +1,17 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AdminController;
+use App\Http\Controllers\BotNotificationController;
 use App\Http\Controllers\CalculatorController;
+use App\Http\Controllers\GameAccountController;
 use App\Http\Controllers\KingdomController;
 use App\Http\Controllers\OrderController;
-use App\Http\Controllers\GameAccountController;
-use App\Http\Controllers\BotNotificationController;
-use App\Http\Controllers\AdminController;
+use App\Models\BotSetting;
+use App\Models\Character;
+use App\Models\Kingdom;
+use App\Services\FonnteService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return redirect('/stok');
@@ -16,22 +21,22 @@ Route::get('/ping-version', function () {
     return response()->json([
         'status' => 'live',
         'build' => 'get-ready-v1',
-        'time' => now()->toIso8601String()
+        'time' => now()->toIso8601String(),
     ]);
 });
 
 Route::middleware('auth')->group(function () {
     Route::get('/api/bot/debug', function () {
-        if (!auth()->user()->isAdmin()) {
+        if (! auth()->user()->isAdmin()) {
             return response()->json(['error' => 'Forbidden (Admin only)'], 403);
         }
 
-        $isAuto = \App\Models\BotSetting::getBoolean('is_auto_notify', true);
-        $phone = \App\Models\BotSetting::get('target_phone');
-        $token = \App\Models\BotSetting::get('fonnte_token');
+        $isAuto = BotSetting::getBoolean('is_auto_notify', true);
+        $phone = BotSetting::get('target_phone');
+        $token = BotSetting::get('fonnte_token');
 
-        $groupedByKD = \App\Models\Character::with('gameAccount')->get()->groupBy('kd_number')->sortKeys();
-        $kingdoms = \App\Models\Kingdom::all()->keyBy('kd_number');
+        $groupedByKD = Character::with('gameAccount')->get()->groupBy('kd_number')->sortKeys();
+        $kingdoms = Kingdom::all()->keyBy('kd_number');
 
         $diagnostics = [];
         foreach ($groupedByKD as $kd => $kChars) {
@@ -48,7 +53,7 @@ Route::middleware('auth')->group(function () {
                         $latestFarmedAt = $c->last_farmed_at;
                     }
                 }
-                if (!$c->last_farmed_at || now()->greaterThanOrEqualTo($c->last_farmed_at->copy()->addMinutes($cooldownMinutes))) {
+                if (! $c->last_farmed_at || now()->greaterThanOrEqualTo($c->last_farmed_at->copy()->addMinutes($cooldownMinutes))) {
                     $readyCount++;
                 }
             }
@@ -58,8 +63,8 @@ Route::middleware('auth')->group(function () {
 
             $diagnostics[] = [
                 'kd' => $kd,
-                'is_kd_muted' => \App\Models\BotSetting::getBoolean("kd_mute_{$kd}", false),
-                'raw_kd_mute' => \App\Models\BotSetting::get("kd_mute_{$kd}", null),
+                'is_kd_muted' => BotSetting::getBoolean("kd_mute_{$kd}", false),
+                'raw_kd_mute' => BotSetting::get("kd_mute_{$kd}", null),
                 'total_chars' => $kChars->count(),
                 'ready_count' => $readyCount,
                 'latest_farmed_at' => $latestFarmedAt ? $latestFarmedAt->toIso8601String() : null,
@@ -75,31 +80,32 @@ Route::middleware('auth')->group(function () {
 
         return response()->json([
             'is_auto' => $isAuto,
-            'has_phone' => !empty($phone),
-            'has_token' => !empty($token),
-            'backup_token_count' => count(\App\Services\FonnteService::parseBackupTokens()),
-            'fonnte_device' => \App\Services\FonnteService::checkDeviceStatus($token),
+            'has_phone' => ! empty($phone),
+            'has_token' => ! empty($token),
+            'backup_token_count' => count(FonnteService::parseBackupTokens()),
+            'fonnte_device' => FonnteService::checkDeviceStatus($token),
             'diagnostics' => $diagnostics,
         ]);
     });
 
     Route::get('/api/bot/unmute-all-kds', function () {
-        if (!auth()->user()->isAdmin()) {
+        if (! auth()->user()->isAdmin()) {
             return response()->json(['error' => 'Forbidden (Admin only)'], 403);
         }
 
-        $kds = \App\Models\Character::distinct()->pluck('kd_number')->toArray();
+        $kds = Character::distinct()->pluck('kd_number')->toArray();
         $unmuted = [];
         foreach ($kds as $kd) {
-            \App\Models\BotSetting::set("kd_mute_{$kd}", '0');
+            BotSetting::set("kd_mute_{$kd}", '0');
             $unmuted[] = $kd;
         }
-        \App\Models\BotSetting::set('is_auto_notify', '1');
+        BotSetting::set('is_auto_notify', '1');
+
         return response()->json([
             'success' => true,
             'message' => 'Semua KD dan Bot CD berhasil di-unmute (Bangun / Aktif)!',
             'unmuted_kds' => $unmuted,
-            'is_auto_notify' => true
+            'is_auto_notify' => true,
         ]);
     });
 });
@@ -116,7 +122,6 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/user/{id}/reset-password', [AdminController::class, 'resetPassword'])->name('admin.resetPassword');
     Route::post('/char/{id}/adjust-farm', [AdminController::class, 'adjustFarm'])->name('admin.adjustFarm');
 });
-
 
 // Semua halaman operasional joki diwajibkan login agar otomatis mengenali operator
 Route::middleware('auth')->group(function () {
@@ -183,20 +188,20 @@ Route::middleware('auth')->group(function () {
     Route::post('/bot/notify-all', [BotNotificationController::class, 'notifyAllKds']);
     Route::post('/bot/check-auto-notify', [BotNotificationController::class, 'checkAndAutoNotify']);
     Route::post('/bot/acknowledge-kd/{kd}', [BotNotificationController::class, 'acknowledgeKd']);
-    Route::get('/bot/{any}', fn() => redirect('/jadwal'))->where('any', '.*');
+    Route::get('/bot/{any}', fn () => redirect('/jadwal'))->where('any', '.*');
 
     // Graceful Fallback: Mencegah error "405 Method Not Allowed" jika ada yang akses URL aksi via GET (misal refresh/back browser)
-    Route::get('/stok/tambah', fn() => redirect('/stok'));
-    Route::get('/stok/{id}/hapus', fn() => redirect('/stok'));
-    Route::get('/stok/{id}/update', fn($id) => redirect("/stok/{$id}/edit"));
-    Route::get('/gaji/{any}', fn() => redirect('/stok'))->where('any', '.*');
-    Route::get('/kalkulator/hitung', fn() => redirect('/kalkulator'));
-    Route::get('/kalkulator/simpan', fn() => redirect('/kalkulator'));
-    Route::get('/riwayat/{any}', fn() => redirect('/riwayat'))->where('any', '.*');
-    Route::get('/akun/tambah', fn() => redirect('/akun'));
-    Route::get('/akun/tambah-char', fn() => redirect('/akun'));
-    Route::get('/akun/{any}', fn() => redirect('/akun'))->where('any', '.*');
-    Route::get('/jadwal/{any}', fn() => redirect('/jadwal'))->where('any', '.*');
+    Route::get('/stok/tambah', fn () => redirect('/stok'));
+    Route::get('/stok/{id}/hapus', fn () => redirect('/stok'));
+    Route::get('/stok/{id}/update', fn ($id) => redirect("/stok/{$id}/edit"));
+    Route::get('/gaji/{any}', fn () => redirect('/stok'))->where('any', '.*');
+    Route::get('/kalkulator/hitung', fn () => redirect('/kalkulator'));
+    Route::get('/kalkulator/simpan', fn () => redirect('/kalkulator'));
+    Route::get('/riwayat/{any}', fn () => redirect('/riwayat'))->where('any', '.*');
+    Route::get('/akun/tambah', fn () => redirect('/akun'));
+    Route::get('/akun/tambah-char', fn () => redirect('/akun'));
+    Route::get('/akun/{any}', fn () => redirect('/akun'))->where('any', '.*');
+    Route::get('/jadwal/{any}', fn () => redirect('/jadwal'))->where('any', '.*');
 });
 
 // Webhook Fonnte untuk menerima balasan chat WhatsApp dari member grup / user (tanpa CSRF & tanpa auth)
@@ -205,20 +210,18 @@ Route::match(['get', 'post'], '/bot/webhook', [BotNotificationController::class,
 
 // Trigger Cron Bot Pengingat / Spam (dipanggil GitHub Actions setiap 5 menit)
 // Dilindungi BOT_CRON_SECRET agar tidak bisa di-spam orang lain
-$handleBotCron = function (\Illuminate\Http\Request $request) {
-    $secret = env('BOT_CRON_SECRET', '');
+$handleBotCron = function (Request $request) {
+    $secret = (string) config('services.bot.cron_secret', '');
     $incoming = $request->bearerToken() ?? $request->input('secret', '');
 
-    if (!empty($secret) && $incoming !== $secret) {
+    if (! empty($secret) && $incoming !== $secret) {
         return response()->json(['error' => 'Unauthorized'], 401);
     }
 
-    return app(\App\Http\Controllers\BotNotificationController::class)->checkAndAutoNotify($request);
+    return app(BotNotificationController::class)->checkAndAutoNotify($request);
 };
 Route::match(['get', 'post'], '/api/bot/cron', $handleBotCron);
 Route::match(['get', 'post'], '/api/bot/check-auto-notify', $handleBotCron);
-
-
 
 // Serve satset.js directly with no-cache headers to bypass Vercel CDN static cache
 Route::get('/js/satset-v2.js', function () {

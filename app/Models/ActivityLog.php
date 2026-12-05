@@ -2,11 +2,32 @@
 
 namespace App\Models;
 
+use App\Services\OperatorRecapService;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * @property int $id
+ * @property int|null $user_id
+ * @property string $actor_name
+ * @property string $actor_role
+ * @property string|null $credited_worker
+ * @property string $category
+ * @property string $action
+ * @property int|null $kd_number
+ * @property string|null $target
+ * @property string $summary
+ * @property array<string, mixed>|null $details
+ * @property string|null $anomaly_flag
+ * @property string|null $ip_address
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
+ */
 class ActivityLog extends Model
 {
+    /** @use HasFactory<Factory<static>> */
     use HasFactory;
 
     protected $fillable = [
@@ -31,6 +52,8 @@ class ActivityLog extends Model
 
     /**
      * Catat aktivitas user (Operator maupun Admin) secara aman tanpa mengganggu alur utama.
+     *
+     * @param  array<string, mixed>  $data
      */
     public static function record(array $data): ?self
     {
@@ -60,7 +83,7 @@ class ActivityLog extends Model
                 'ip_address' => $data['ip_address'] ?? ($req ? $req->ip() : null),
             ]);
 
-            \App\Services\OperatorRecapService::clearCache();
+            OperatorRecapService::clearCache();
 
             return $log;
         } catch (\Throwable $e) {
@@ -99,6 +122,6 @@ class ActivityLog extends Model
             $flags[] = 'GANTI WORKER';
         }
 
-        return !empty($flags) ? implode(' | ', $flags) : null;
+        return ! empty($flags) ? implode(' | ', $flags) : null;
     }
 }

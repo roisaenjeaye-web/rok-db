@@ -2,11 +2,27 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property int $id
+ * @property string $email
+ * @property string|null $password
+ * @property string|null $notes
+ * @property string $status
+ * @property string|null $status_note
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
+ * @property-read Collection<int, Character> $characters
+ */
 class GameAccount extends Model
 {
+    /** @use HasFactory<Factory<static>> */
     use HasFactory;
 
     public const STATUS_LABELS = [
@@ -18,6 +34,9 @@ class GameAccount extends Model
 
     protected $fillable = ['email', 'password', 'notes', 'status', 'status_note'];
 
+    /**
+     * @return array{label: string, badge: string, icon: string}
+     */
     public function statusMeta(): array
     {
         return match ($this->status ?: 'aman') {
@@ -29,7 +48,10 @@ class GameAccount extends Model
     }
 
     // Relasi: 1 Akun Game memiliki Banyak Karakter
-    public function characters()
+    /**
+     * @return HasMany<Character, $this>
+     */
+    public function characters(): HasMany
     {
         return $this->hasMany(Character::class);
     }

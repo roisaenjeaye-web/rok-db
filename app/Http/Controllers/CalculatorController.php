@@ -4,16 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Models\Kingdom;
 use App\Services\RssCalculatorService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class CalculatorController extends Controller
 {
-    public function index()
+    public function index(): View
     {
         return view('calculator');
     }
 
-    public function calculate(Request $request, RssCalculatorService $rssCalc)
+    public function calculate(Request $request, RssCalculatorService $rssCalc): RedirectResponse
     {
         $request->validate([
             'calc_mode' => 'nullable|in:deduct_tax,target_net',
@@ -51,7 +53,7 @@ class CalculatorController extends Controller
         $savedToDashboard = false;
         if ($kdNumber) {
             $kingdom = Kingdom::firstOrNew(['kd_number' => $kdNumber]);
-            if (!$kingdom->exists) {
+            if (! $kingdom->exists) {
                 $kingdom->food = 0;
                 $kingdom->wood = 0;
                 $kingdom->stone = 0;

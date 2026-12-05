@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Http\Controllers\BotNotificationController;
+use Illuminate\Console\Command;
 
 class CheckFarmCooldownAndNotify extends Command
 {
@@ -26,23 +26,26 @@ class CheckFarmCooldownAndNotify extends Command
      */
     public function handle(): int
     {
-        $this->info("Menjalankan evaluasi bot pengingat farm RoK...");
+        $this->info('Menjalankan evaluasi bot pengingat farm RoK...');
 
         $result = BotNotificationController::evaluateAndNotifyKingdoms();
 
-        if (!($result['success'] ?? false)) {
-            $this->error("❌ Gagal: " . ($result['message'] ?? 'Unknown error'));
+        if (! ($result['success'] ?? false)) {
+            $this->error('❌ Gagal: '.($result['message'] ?? 'Unknown error'));
+
             return 1;
         }
 
-        if (!($result['auto_enabled'] ?? true)) {
-            $this->warn("⚠️ Auto-notify sedang dinonaktifkan di pengaturan bot.");
+        if (! ($result['auto_enabled'] ?? true)) {
+            $this->warn('⚠️ Auto-notify sedang dinonaktifkan di pengaturan bot.');
+
             return 0;
         }
 
         $notified = $result['notified_kds'] ?? [];
         if (empty($notified)) {
-            $this->info("ℹ️ Tidak ada notifikasi/spam baru yang perlu dikirim saat ini.");
+            $this->info('ℹ️ Tidak ada notifikasi/spam baru yang perlu dikirim saat ini.');
+
             return 0;
         }
 
@@ -61,7 +64,8 @@ class CheckFarmCooldownAndNotify extends Command
             }
         }
 
-        $this->info("✅ Sukses memproses " . count($notified) . " pengingat/spam bot WhatsApp.");
+        $this->info('✅ Sukses memproses '.count($notified).' pengingat/spam bot WhatsApp.');
+
         return 0;
     }
 }

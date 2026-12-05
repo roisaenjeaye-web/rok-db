@@ -637,7 +637,7 @@
                                 </div>
                                 <div class="mb-3">
                                     <label class="form-label small fw-bold text-muted">AKSI</label>
-                                    <select name="action" class="form-select form-select-sm" onchange="document.getElementById('customInputKD{{ $kd }}').classList.toggle('d-none', this.value !== 'set')">
+                                    <select name="action" class="form-select form-select-sm" data-toggle-set-target="#customInputKD{{ $kd }}">
                                         <option value="increment">Tambah 1 (+1)</option>
                                         <option value="decrement">Kurangi 1 (-1)</option>
                                         <option value="reset">Reset Jadi 0</option>
@@ -686,12 +686,12 @@
                                         <span class="input-group-text fw-bold">Jam Sekali</span>
                                     </div>
                                     <div class="d-flex flex-wrap gap-1 mt-2">
-                                        <button type="button" class="btn btn-xs btn-outline-secondary" onclick="document.getElementById('inputCooldownKD{{ $kd }}').value = 1;">1 Jam</button>
-                                        <button type="button" class="btn btn-xs btn-outline-secondary" onclick="document.getElementById('inputCooldownKD{{ $kd }}').value = 2;">2 Jam</button>
-                                        <button type="button" class="btn btn-xs btn-outline-secondary" onclick="document.getElementById('inputCooldownKD{{ $kd }}').value = 3;">3 Jam</button>
-                                        <button type="button" class="btn btn-xs btn-outline-primary fw-bold" onclick="document.getElementById('inputCooldownKD{{ $kd }}').value = 4;">4 Jam</button>
-                                        <button type="button" class="btn btn-xs btn-outline-secondary" onclick="document.getElementById('inputCooldownKD{{ $kd }}').value = 5;">5 Jam</button>
-                                        <button type="button" class="btn btn-xs btn-outline-secondary" onclick="document.getElementById('inputCooldownKD{{ $kd }}').value = 6;">6 Jam</button>
+                                        <button type="button" class="btn btn-xs btn-outline-secondary" data-set-target="#inputCooldownKD{{ $kd }}" data-set-value="1">1 Jam</button>
+                                        <button type="button" class="btn btn-xs btn-outline-secondary" data-set-target="#inputCooldownKD{{ $kd }}" data-set-value="2">2 Jam</button>
+                                        <button type="button" class="btn btn-xs btn-outline-secondary" data-set-target="#inputCooldownKD{{ $kd }}" data-set-value="3">3 Jam</button>
+                                        <button type="button" class="btn btn-xs btn-outline-primary fw-bold" data-set-target="#inputCooldownKD{{ $kd }}" data-set-value="4">4 Jam</button>
+                                        <button type="button" class="btn btn-xs btn-outline-secondary" data-set-target="#inputCooldownKD{{ $kd }}" data-set-value="5">5 Jam</button>
+                                        <button type="button" class="btn btn-xs btn-outline-secondary" data-set-target="#inputCooldownKD{{ $kd }}" data-set-value="6">6 Jam</button>
                                     </div>
                                 </div>
                                 <div class="alert alert-info py-2 px-3 small mb-3 border-0 bg-info bg-opacity-10 text-dark">
@@ -818,7 +818,7 @@
                     <div class="alert alert-success bg-success-subtle border border-success-subtle py-2 px-3 small mb-3">
                         <div class="fw-bold mb-1"><i class="bi bi-lightning-charge-fill text-success me-1"></i> Cara Pakai Bot Otomatis (100% Gratis):</div>
                         <ol class="ps-3 mb-0" style="font-size: 11px;">
-                            <li>Buka & daftar gratis di <a href="https://fonnte.com" target="_blank" class="fw-bold text-success text-decoration-underline">fonnte.com <i class="bi bi-box-arrow-up-right"></i></a>.</li>
+                            <li>Buka & daftar gratis di <a href="https://fonnte.com" target="_blank" rel="noopener noreferrer" class="fw-bold text-success text-decoration-underline">fonnte.com <i class="bi bi-box-arrow-up-right"></i></a>.</li>
                             <li>Scan QR dengan nomor WA Anda (sama seperti buka WhatsApp Web).</li>
                             <li>Salin <b>API Token</b> dari Fonnte dan tempel di bawah ini.</li>
                             <li>Aktifkan <b>Auto-Send</b>: Bot otomatis kirim notif saat KD siap panen tanpa Anda klik manual!</li>

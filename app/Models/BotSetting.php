@@ -2,11 +2,21 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * @property int $id
+ * @property string $key
+ * @property string|null $value
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
+ */
 class BotSetting extends Model
 {
+    /** @use HasFactory<Factory<static>> */
     use HasFactory;
 
     protected $fillable = ['key', 'value'];
@@ -51,11 +61,11 @@ class BotSetting extends Model
         static::$memo = null;
     }
 
-    public static function get(string $key, $default = null)
+    public static function get(string $key, mixed $default = null): mixed
     {
         static::warm();
 
-        if (array_key_exists($key, static::$memo)) {
+        if (static::$memo !== null && array_key_exists($key, static::$memo)) {
             return static::$memo[$key];
         }
 
@@ -78,10 +88,11 @@ class BotSetting extends Model
         if ($val === '0' || $val === 'false' || $val === 'off' || $val === 'no' || $val === '') {
             return false;
         }
+
         return $default;
     }
 
-    public static function set(string $key, $value): void
+    public static function set(string $key, mixed $value): void
     {
         static::updateOrCreate(
             ['key' => $key],

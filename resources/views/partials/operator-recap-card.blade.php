@@ -62,7 +62,7 @@
     ];
 @endphp
 
-<div class="card shadow-sm border-0 mb-3 recap-analytics-root" id="{{ $cardUid }}" data-collapse-id="{{ $collapseId }}">
+<div class="card shadow-sm border-0 mb-3 recap-analytics-root" id="{{ $cardUid }}" data-collapse-id="{{ $collapseId }}" data-recap-card="1" data-recap-payload="{{ json_encode($chartPayload) }}">
     <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3">
         <div class="d-flex align-items-center gap-2 flex-wrap">
             <span class="fw-bold text-dark">
@@ -235,7 +235,7 @@
                             <span class="text-muted" style="font-size: 10.5px;">Kemarin: <b>{{ $totals['yesterday_macul'] ?? 0 }}x</b></span>
                         </div>
                         <div class="progress mt-1 recap-col-target" style="height: 4px;">
-                            <div class="progress-bar bg-primary" style="width: {{ min(100, $totals['daily_pct'] ?? 0) }}%;"></div>
+                            <div class="progress-bar bg-primary" data-progress-width="{{ min(100, $totals['daily_pct'] ?? 0) }}"></div>
                         </div>
                         @if($payRate > 0)
                             <div class="mt-1 recap-col-salary" style="font-size: 11px;">
@@ -262,7 +262,7 @@
                             <span class="text-muted" style="font-size: 10.5px;">Mgg Lalu: <b>{{ $totals['last_week_macul'] ?? 0 }}x</b></span>
                         </div>
                         <div class="progress mt-1 recap-col-target" style="height: 4px;">
-                            <div class="progress-bar bg-info" style="width: {{ min(100, $totals['weekly_pct'] ?? 0) }}%;"></div>
+                            <div class="progress-bar bg-info" data-progress-width="{{ min(100, $totals['weekly_pct'] ?? 0) }}"></div>
                         </div>
                         @if($payRate > 0)
                             <div class="mt-1 recap-col-salary" style="font-size: 11px;">
@@ -288,7 +288,7 @@
                             <span class="text-muted" style="font-size: 10.5px;">Bln Lalu: <b>{{ $totals['last_month_macul'] ?? 0 }}x</b></span>
                         </div>
                         <div class="progress mt-1 recap-col-target" style="height: 4px;">
-                            <div class="progress-bar bg-success" style="width: {{ min(100, $totals['monthly_pct'] ?? 0) }}%;"></div>
+                            <div class="progress-bar bg-success" data-progress-width="{{ min(100, $totals['monthly_pct'] ?? 0) }}"></div>
                         </div>
                         @if($payRate > 0)
                             <div class="mt-1 recap-col-salary" style="font-size: 11px;">
@@ -441,7 +441,7 @@
                                                     <span class="fw-bold {{ $op['daily_achieved'] ? 'text-success' : 'text-primary' }}">{{ $op['daily_pct'] }}%</span>
                                                 </div>
                                                 <div class="progress mt-1" style="height: 5px;">
-                                                    <div class="progress-bar {{ $op['daily_achieved'] ? 'bg-success' : 'bg-primary' }}" style="width: {{ min(100, $op['daily_pct']) }}%;"></div>
+                                                    <div class="progress-bar {{ $op['daily_achieved'] ? 'bg-success' : 'bg-primary' }}" data-progress-width="{{ min(100, $op['daily_pct']) }}"></div>
                                                 </div>
                                             </td>
                                             <td class="recap-col-compare">
@@ -459,14 +459,14 @@
                                             <td class="recap-col-target">
                                                 <div class="small"><b>{{ $op['weekly_macul'] }}x</b> <span class="text-muted">/ {{ $op['weekly_target'] }}x</span></div>
                                                 <div class="progress mt-1" style="height: 4px;">
-                                                    <div class="progress-bar bg-info" style="width: {{ min(100, $op['weekly_pct']) }}%;"></div>
+                                                    <div class="progress-bar bg-info" data-progress-width="{{ min(100, $op['weekly_pct']) }}"></div>
                                                 </div>
                                                 <span class="text-muted" style="font-size: 10.5px;">{{ $op['weekly_pct'] }}%</span>
                                             </td>
                                             <td class="recap-col-target">
                                                 <div class="small"><b>{{ $op['monthly_macul'] }}x</b> <span class="text-muted">/ {{ $op['monthly_target'] }}x</span></div>
                                                 <div class="progress mt-1" style="height: 4px;">
-                                                    <div class="progress-bar bg-success" style="width: {{ min(100, $op['monthly_pct']) }}%;"></div>
+                                                    <div class="progress-bar bg-success" data-progress-width="{{ min(100, $op['monthly_pct']) }}"></div>
                                                 </div>
                                                 <span class="text-muted" style="font-size: 10.5px;">{{ $op['monthly_pct'] }}%</span>
                                             </td>
@@ -678,7 +678,7 @@
                                                     <span class="fw-bold {{ $kr['daily_achieved'] ? 'text-success' : 'text-primary' }}">{{ $kr['daily_pct'] }}%</span>
                                                 </div>
                                                 <div class="progress mt-1" style="height: 5px;">
-                                                    <div class="progress-bar {{ $kr['daily_achieved'] ? 'bg-success' : 'bg-primary' }}" style="width: {{ min(100, $kr['daily_pct']) }}%;"></div>
+                                                    <div class="progress-bar {{ $kr['daily_achieved'] ? 'bg-success' : 'bg-primary' }}" data-progress-width="{{ min(100, $kr['daily_pct']) }}"></div>
                                                 </div>
                                             </td>
                                             <td class="recap-col-compare">
@@ -707,13 +707,13 @@
                                             <td class="recap-col-target">
                                                 <div class="small"><b>{{ $kr['weekly_macul'] }}x</b> <span class="text-muted">/ {{ $kr['weekly_target'] }}x</span></div>
                                                 <div class="progress mt-1" style="height: 4px;">
-                                                    <div class="progress-bar bg-info" style="width: {{ min(100, $kr['weekly_pct']) }}%;"></div>
+                                                    <div class="progress-bar bg-info" data-progress-width="{{ min(100, $kr['weekly_pct']) }}"></div>
                                                 </div>
                                             </td>
                                             <td class="recap-col-target">
                                                 <div class="small"><b>{{ $kr['monthly_macul'] }}x</b> <span class="text-muted">/ {{ $kr['monthly_target'] }}x</span></div>
                                                 <div class="progress mt-1" style="height: 4px;">
-                                                    <div class="progress-bar bg-success" style="width: {{ min(100, $kr['monthly_pct']) }}%;"></div>
+                                                    <div class="progress-bar bg-success" data-progress-width="{{ min(100, $kr['monthly_pct']) }}"></div>
                                                 </div>
                                             </td>
                                             @if($payRate > 0)
@@ -780,7 +780,6 @@
 <script>
 (function () {
     const STORAGE_KEY = 'rok_recap_ui_v1';
-    const PAYLOAD = @json($chartPayload);
 
     const DEFAULT_CFG = {
         layout: 'both',
@@ -843,6 +842,18 @@
     function initCard(root) {
         if (!root || root.dataset.recapBound === '1') return;
         root.dataset.recapBound = '1';
+
+        let PAYLOAD = {};
+        try {
+            PAYLOAD = JSON.parse(root.getAttribute('data-recap-payload') || '{}');
+        } catch (e) {
+            PAYLOAD = {};
+        }
+
+        root.querySelectorAll('.progress-bar[data-progress-width]').forEach((bar) => {
+            const w = Math.max(0, Math.min(100, parseFloat(bar.getAttribute('data-progress-width') || '0') || 0));
+            bar.style.width = `${w}%`;
+        });
 
         const collapseId = root.dataset.collapseId;
         const collapseEl = collapseId ? document.getElementById(collapseId) : null;
@@ -1268,9 +1279,16 @@
         refreshAll();
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
-        const root = document.getElementById('{{ $cardUid }}');
-        initCard(root);
-    });
+    function bootRecapCards() {
+        document.querySelectorAll('[data-recap-card]:not([data-recap-bound])').forEach((root) => {
+            initCard(root);
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootRecapCards);
+    } else {
+        bootRecapCards();
+    }
 })();
 </script>

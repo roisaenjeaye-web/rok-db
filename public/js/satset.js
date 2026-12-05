@@ -31,6 +31,7 @@
         initActiveSessionLock();
         initPwaInstallation();
         initRefreshEngine();
+        initDeclarativeUiHelpers();
     });
 
     // Inisialisasi Tampilan Mobile Responsif (HP-Friendly)
@@ -2064,6 +2065,57 @@
         }
 
         syncAutoRefreshUI();
+    }
+
+    // Declarative HTML helpers (pengganti inline onsubmit/onclick/onchange dengan Blade)
+    function initDeclarativeUiHelpers() {
+        document.addEventListener('submit', function (e) {
+            const form = e.target;
+            if (!(form instanceof HTMLFormElement)) return;
+            if (form.dataset.satsetBound === 'true') return;
+
+            const confirmMsg = form.getAttribute('data-confirm');
+            if (confirmMsg && !window.confirm(confirmMsg)) {
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+
+            const reopenModal = form.getAttribute('data-reopen-modal');
+            if (reopenModal) {
+                sessionStorage.setItem('satset_reopen_modal', reopenModal);
+            }
+        }, true);
+
+        document.addEventListener('click', function (e) {
+            const confirmBtn = e.target.closest('button[data-confirm], [data-confirm-click]');
+            if (confirmBtn) {
+                const msg = confirmBtn.getAttribute('data-confirm') || confirmBtn.getAttribute('data-confirm-click');
+                if (msg && !window.confirm(msg)) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return;
+                }
+            }
+
+            const setter = e.target.closest('[data-set-target][data-set-value]');
+            if (setter) {
+                const targetEl = document.querySelector(setter.getAttribute('data-set-target'));
+                if (targetEl) {
+                    targetEl.value = setter.getAttribute('data-set-value') ?? '';
+                }
+            }
+        });
+
+        document.addEventListener('change', function (e) {
+            const toggleSelect = e.target.closest('[data-toggle-set-target]');
+            if (toggleSelect) {
+                const targetEl = document.querySelector(toggleSelect.getAttribute('data-toggle-set-target'));
+                if (targetEl) {
+                    targetEl.classList.toggle('d-none', toggleSelect.value !== 'set');
+                }
+            }
+        });
     }
 
     // Ekspor helper global jika dipanggil manual

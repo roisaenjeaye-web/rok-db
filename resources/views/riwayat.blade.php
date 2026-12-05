@@ -185,17 +185,17 @@
                             <td class="text-center pe-4">
                                 <div class="d-flex justify-content-center align-items-center gap-1">
                                     @if($order->status == 'pending')
-                                        <form action="/riwayat/{{ $order->id }}/selesai" method="POST" onsubmit="return confirm('Tandai selesai? Stok {{ $order->rss_type }} di KD #{{ $order->kd_number }} akan otomatis dipotong {{ $order->amount_to_send }}M.');" class="m-0">
+                                        <form action="/riwayat/{{ $order->id }}/selesai" method="POST" data-confirm="Tandai selesai? Stok {{ $order->rss_type }} di KD #{{ $order->kd_number }} akan otomatis dipotong {{ $order->amount_to_send }}M." class="m-0">
                                             @csrf
                                             <button type="submit" class="btn btn-sm btn-primary shadow-sm"><i class="bi bi-check2-all me-1"></i> Lunas &amp; Potong</button>
                                         </form>
                                     @else
-                                        <form action="/riwayat/{{ $order->id }}/batal-lunas" method="POST" onsubmit="return confirm('Batalkan status lunas pesanan {{ $order->buyer_name }}? Stok {{ $order->amount_to_send }}M di KD #{{ $order->kd_number }} akan dikembalikan.');" class="m-0">
+                                        <form action="/riwayat/{{ $order->id }}/batal-lunas" method="POST" data-confirm="Batalkan status lunas pesanan {{ $order->buyer_name }}? Stok {{ $order->amount_to_send }}M di KD #{{ $order->kd_number }} akan dikembalikan." class="m-0">
                                             @csrf
                                             <button type="submit" class="btn btn-sm btn-outline-warning text-dark" title="Batalkan Lunas &amp; Kembalikan Stok"><i class="bi bi-arrow-counterclockwise me-1"></i> Batal Lunas</button>
                                         </form>
                                     @endif
-                                    <form action="/riwayat/{{ $order->id }}/hapus" method="POST" onsubmit="return confirm('Hapus riwayat pesanan {{ $order->buyer_name }} ini?');" class="m-0">
+                                    <form action="/riwayat/{{ $order->id }}/hapus" method="POST" data-confirm="Hapus riwayat pesanan {{ $order->buyer_name }} ini?" class="m-0">
                                         @csrf
                                         <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus Pesanan"><i class="bi bi-trash-fill"></i></button>
                                     </form>

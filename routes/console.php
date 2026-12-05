@@ -11,4 +11,3 @@ Artisan::command('inspire', function () {
 // Jadwalkan pengecekan bot pengingat & spam anti-lupa farm setiap menit
 // Menggunakan withoutOverlapping agar tidak double-run jika proses belum selesai
 Schedule::command('bot:notify')->everyMinute()->withoutOverlapping();
-

@@ -67,7 +67,7 @@
 
 @php $isAdmin = $isAdmin ?? false; @endphp
 
-<div class="content">
+<div class="content" id="akunContentRoot" data-existing-emails="{{ json_encode($accounts->mapWithKeys(fn($a) => [strtolower(trim($a->email)) => $a->id])) }}">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
             <h3 class="fw-bold text-dark m-0">Manajemen Akun & Karakter (Ternak)</h3>
@@ -235,7 +235,7 @@
                                         <button type="button" class="btn btn-xs btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEditAcc{{ $acc->id }}" title="Edit Akun & Kelola Karakter">
                                             <i class="bi bi-pencil-square"></i>
                                         </button>
-                                        <form action="/akun/{{ $acc->id }}/hapus" method="POST" class="m-0 d-inline" onsubmit="return confirm('Yakin ingin menghapus akun {{ $acc->email }} beserta SEMUA karakternya? Data tidak bisa dikembalikan!');">
+                                        <form action="/akun/{{ $acc->id }}/hapus" method="POST" class="m-0 d-inline" data-confirm="Yakin ingin menghapus akun {{ $acc->email }} beserta SEMUA karakternya? Data tidak bisa dikembalikan!">
                                             @csrf
                                             <button type="submit" class="btn btn-xs btn-outline-danger" title="Hapus Akun">
                                                 <i class="bi bi-trash"></i>
@@ -495,7 +495,7 @@
                                                                         <i class="bi bi-pencil"></i>
                                                                     </button>
                                                                     @if($isAdmin)
-                                                                    <form action="/akun/char/{{ $char->id }}/hapus" method="POST" class="m-0 d-inline" onsubmit="return confirm('⚠️ Yakin hapus karakter {{ $char->ign }} dari KD #{{ $char->kd_number }}?');">
+                                                                    <form action="/akun/char/{{ $char->id }}/hapus" method="POST" class="m-0 d-inline" data-confirm="⚠️ Yakin hapus karakter {{ $char->ign }} dari KD #{{ $char->kd_number }}?">
                                                                         @csrf
                                                                         <button type="submit" class="btn btn-xs btn-outline-danger py-0 px-1" title="Hapus Karakter">
                                                                             <i class="bi bi-trash"></i>
@@ -520,7 +520,7 @@
                                                                             <li><hr class="dropdown-divider my-1"></li>
                                                                             @if($isAdmin)
                                                                             <li>
-                                                                                <form action="/akun/char/{{ $char->id }}/hapus" method="POST" class="m-0" onsubmit="return confirm('Yakin hapus karakter {{ $char->ign }}?');">
+                                                                                <form action="/akun/char/{{ $char->id }}/hapus" method="POST" class="m-0" data-confirm="Yakin hapus karakter {{ $char->ign }}?">
                                                                                     @csrf
                                                                                     <button type="submit" class="dropdown-item text-danger py-1">
                                                                                         <i class="bi bi-trash me-2"></i> Hapus Karakter
@@ -607,7 +607,7 @@
                                             <button type="button" class="btn btn-xs btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalEditAcc{{ $uAcc->id }}" title="Edit Akun">
                                                 <i class="bi bi-pencil"></i>
                                             </button>
-                                            <form action="/akun/{{ $uAcc->id }}/hapus" method="POST" class="m-0 d-inline" onsubmit="return confirm('Yakin ingin menghapus akun {{ $uAcc->email }}?');">
+                                            <form action="/akun/{{ $uAcc->id }}/hapus" method="POST" class="m-0 d-inline" data-confirm="Yakin ingin menghapus akun {{ $uAcc->email }}?">
                                                 @csrf
                                                 <button type="submit" class="btn btn-xs btn-outline-danger" title="Hapus Akun">
                                                     <i class="bi bi-trash"></i>
@@ -725,7 +725,8 @@
                                             <!-- Tombol Hapus Char 1 per 1 -->
                                             @if($isAdmin)
                                             <form action="/akun/char/{{ $c->id }}/hapus" method="POST" class="m-0 d-inline"
-                                                  onsubmit="sessionStorage.setItem('satset_reopen_modal', '#modalEditAcc{{ $acc->id }}'); return confirm('⚠️ Yakin hapus karakter {{ $c->ign }} dari KD #{{ $c->kd_number }}?');">
+                                                  data-reopen-modal="#modalEditAcc{{ $acc->id }}"
+                                                  data-confirm="⚠️ Yakin hapus karakter {{ $c->ign }} dari KD #{{ $c->kd_number }}?">
                                                 @csrf
                                                 <button type="submit" class="btn btn-xs btn-outline-danger px-2" title="Hapus Karakter Ini">
                                                     <i class="bi bi-trash-fill me-1"></i> Hapus
@@ -791,7 +792,8 @@
                 <div class="modal-footer bg-light p-2 d-flex justify-content-between">
                     @if($isAdmin)
                     <form action="/akun/char/{{ $char->id }}/hapus" method="POST" class="m-0"
-                          onsubmit="sessionStorage.setItem('satset_reopen_modal', '#modalEditAcc{{ $char->game_account_id }}'); return confirm('⚠️ Yakin hapus karakter {{ $char->ign }} permanen?');">
+                          data-reopen-modal="#modalEditAcc{{ $char->game_account_id }}"
+                          data-confirm="⚠️ Yakin hapus karakter {{ $char->ign }} permanen?">
                         @csrf
                         <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus Karakter Ini">
                             <i class="bi bi-trash-fill me-1"></i> Hapus Karakter
@@ -832,7 +834,7 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label small fw-bold text-muted">AKSI PENGATURAN</label>
-                            <select name="action" class="form-select form-select-sm" onchange="document.getElementById('customInputChar{{ $char->id }}').classList.toggle('d-none', this.value !== 'set')">
+                            <select name="action" class="form-select form-select-sm" data-toggle-set-target="#customInputChar{{ $char->id }}">
                                 <option value="reset_cooldown">✨ Reset Jeda (Langsung Jadikan Siap Panen)</option>
                                 <option value="decrement">Kurangi Log 1 (-1)</option>
                                 <option value="reset">Reset Log Jadi 0</option>
@@ -874,7 +876,12 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // Validasi realtime agar Gmail yang sudah terdaftar tidak bisa diinput ulang
-    const existingEmailsMap = @json($accounts->mapWithKeys(fn($a) => [strtolower(trim($a->email)) => $a->id]));
+    let existingEmailsMap = {};
+    try {
+        existingEmailsMap = JSON.parse(document.getElementById('akunContentRoot')?.dataset.existingEmails || '{}');
+    } catch (e) {
+        existingEmailsMap = {};
+    }
 
     function syncEmailDuplicateState(input) {
         const form = input.closest('form');

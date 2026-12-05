@@ -2,16 +2,21 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\ActivityLog;
-use App\Models\GameAccount;
+use App\Models\BotSetting;
 use App\Models\Character;
+use App\Models\GameAccount;
 use App\Models\KdFarmerStat;
 use App\Models\Kingdom;
-use App\Models\BotSetting;
+use App\Models\User;
 use App\Services\FonnteService;
 use App\Services\OperatorRecapService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 class GameAccountController extends Controller
 {
@@ -19,55 +24,67 @@ class GameAccountController extends Controller
     public function getActiveWorker(?Request $request = null): string
     {
         // 1. Jika user yang login adalah Operator biasa -> kunci mutlak ke akun dirinya sendiri
-        if (auth()->check() && !auth()->user()->isAdmin()) {
+        if (auth()->check() && ! auth()->user()->isAdmin()) {
             return auth()->user()->name;
         }
 
         // 2. Jika Admin sedang memilih operator di session (dan bukan admin)
         if (session()->has('active_worker')) {
             $sw = session('active_worker');
-            $isAdmin = \App\Models\User::where('name', $sw)->where('is_admin', true)->exists();
-            if (!$isAdmin && !empty($sw)) {
+            $isAdmin = User::where('name', $sw)->where('is_admin', true)->exists();
+            if (! $isAdmin && ! empty($sw)) {
                 return $sw;
             }
         }
 
         // 3. Default operator pertama (bukan admin)
-        $firstOperator = \App\Models\User::where('is_admin', false)->value('name');
+        $firstOperator = User::where('is_admin', false)->value('name');
+
         return $firstOperator ?: 'Therta';
     }
 
     // Helper untuk mengambil daftar semua nama operator joki yang terdaftar di database User (tidak termasuk admin)
+    /**
+     * @return list<string>
+     */
     public function getKnownWorkers(): array
     {
-        $dbUsers = \App\Models\User::where('is_admin', false)->pluck('name')->unique()->values()->toArray();
-        return !empty($dbUsers) ? $dbUsers : ['Therta'];
+        $dbUsers = User::where('is_admin', false)
+            ->pluck('name')
+            ->map(fn ($name): string => (string) $name)
+            ->unique()
+            ->values()
+            ->all();
+
+        return ! empty($dbUsers) ? array_values($dbUsers) : ['Therta'];
     }
 
     // Mengganti operator aktif (KHUSUS ADMIN — operator tidak bisa switch atas nama operator lain)
-    public function setActiveWorker(Request $request)
+    public function setActiveWorker(Request $request): RedirectResponse|JsonResponse
     {
-        if (auth()->check() && !auth()->user()->isAdmin()) {
+        if (auth()->check() && ! auth()->user()->isAdmin()) {
             $msg = '❌ Akun Operator terkunci ke nama Anda sendiri! Hanya Admin yang bisa mengganti operator aktif.';
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => $msg], 403);
             }
+
             return back()->with('error', $msg);
         }
 
-        $firstOp = \App\Models\User::where('is_admin', false)->value('name') ?: 'Therta';
+        $firstOp = User::where('is_admin', false)->value('name') ?: 'Therta';
         $worker = trim($request->input('worker_name', $firstOp));
         if (empty($worker)) {
             $worker = $firstOp;
         }
 
         // Admin tidak boleh dijadikan worker macul
-        $isAdmin = \App\Models\User::where('name', $worker)->where('is_admin', true)->exists();
+        $isAdmin = User::where('name', $worker)->where('is_admin', true)->exists();
         if ($isAdmin) {
             $msg = "❌ {$worker} adalah Admin dan tidak ikutan macul!";
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => $msg], 422);
             }
+
             return back()->with('error', $msg);
         }
 
@@ -80,13 +97,13 @@ class GameAccountController extends Controller
             'category' => 'Cooldown & Anti-Cheat',
             'action' => 'switch_worker',
             'target' => $worker,
-            'summary' => "Mengganti worker aktif: " . ($previousWorker ?: '-') . " -> {$worker}",
+            'summary' => 'Mengganti worker aktif: '.($previousWorker ?: '-')." -> {$worker}",
             'details' => ['before' => $previousWorker, 'after' => $worker],
         ]);
 
         // Simpan ke list worker jika nama baru
         $customWorkers = session('custom_workers', []);
-        if (!in_array($worker, $customWorkers)) {
+        if (! in_array($worker, $customWorkers)) {
             $customWorkers[] = $worker;
             session(['custom_workers' => $customWorkers]);
         }
@@ -103,10 +120,10 @@ class GameAccountController extends Controller
     }
 
     // Nampilin dashboard Akun & Char (dikelompokkan per KD seperti jadwal macul)
-    public function index()
+    public function index(): View
     {
         $accounts = GameAccount::with('characters')->orderBy('created_at', 'desc')->get();
-        
+
         // Ambil semua karakter beserta data akunnya, lalu kelompokkan berdasarkan Nomor KD
         $characters = Character::with('gameAccount')->get();
         $groupedByKD = $characters->groupBy('kd_number')->sortKeys();
@@ -116,7 +133,7 @@ class GameAccountController extends Controller
             return $acc->characters->isEmpty();
         });
 
-        $adminNames = \App\Models\User::where('is_admin', true)->pluck('name')->toArray();
+        $adminNames = User::where('is_admin', true)->pluck('name')->toArray();
         $kdStats = KdFarmerStat::whereNotIn('worker_name', $adminNames)->get()->groupBy('kd_number');
         $knownWorkers = $this->getKnownWorkers();
         $activeWorker = $this->getActiveWorker(request());
@@ -157,7 +174,7 @@ class GameAccountController extends Controller
     }
 
     // Nyimpen Akun Gmail Baru
-    public function storeAccount(Request $request)
+    public function storeAccount(Request $request): RedirectResponse
     {
         $email = $this->validateAndNormalizeEmail($request);
         $request->validate([
@@ -181,13 +198,13 @@ class GameAccountController extends Controller
             'details' => ['notes' => $account->notes, 'status' => $account->status],
         ]);
 
-        return back()->with('success', 'Akun Gmail ' . $email . ' berhasil dicatat!');
+        return back()->with('success', 'Akun Gmail '.$email.' berhasil dicatat!');
     }
 
     // Update / Edit Akun Gmail
-    public function updateAccount(Request $request, $id)
+    public function updateAccount(Request $request, int $id): RedirectResponse
     {
-        $account = GameAccount::findOrFail($id);
+        $account = GameAccount::findOrFail((int) $id);
         $oldEmail = $account->email;
         $oldNotes = $account->notes;
         $email = $this->validateAndNormalizeEmail($request, (int) $id);
@@ -212,25 +229,25 @@ class GameAccountController extends Controller
             'details' => ['before_email' => $oldEmail, 'after_email' => $account->email, 'before_notes' => $oldNotes, 'after_notes' => $account->notes, 'status' => $account->status],
         ]);
 
-        return back()->with('success', 'Akun Gmail ' . $account->email . ' berhasil diperbarui!');
+        return back()->with('success', 'Akun Gmail '.$account->email.' berhasil diperbarui!');
     }
 
     // Tandai cepat status akun (Aman / Verifikasi CAPTCHA / Banned / Bermasalah)
-    public function updateAccountStatus(Request $request, $id)
+    public function updateAccountStatus(Request $request, int $id): RedirectResponse|JsonResponse
     {
         $request->validate([
             'status' => 'required|in:aman,captcha,banned,maintenance',
             'status_note' => 'nullable|string|max:255',
         ]);
 
-        $account = GameAccount::findOrFail($id);
+        $account = GameAccount::findOrFail((int) $id);
         $beforeStatus = $account->status ?: 'aman';
         $account->status = $request->input('status');
         $account->status_note = $request->input('status_note');
         $account->save();
 
         $meta = $account->statusMeta();
-        $msg = "Status akun {$account->email} diubah ke [{$meta['label']}]" . ($account->status_note ? " ({$account->status_note})" : '');
+        $msg = "Status akun {$account->email} diubah ke [{$meta['label']}]".($account->status_note ? " ({$account->status_note})" : '');
 
         ActivityLog::record([
             'category' => 'Akun & Char',
@@ -254,9 +271,9 @@ class GameAccountController extends Controller
     }
 
     // Hapus Akun Gmail Beserta Semua Karakter di Dalamnya
-    public function destroyAccount($id)
+    public function destroyAccount(int $id): RedirectResponse
     {
-        $account = GameAccount::findOrFail($id);
+        $account = GameAccount::findOrFail((int) $id);
         $email = $account->email;
         $charCount = $account->characters()->count();
 
@@ -277,19 +294,19 @@ class GameAccountController extends Controller
     }
 
     // Nyimpen Char ke dalam Gmail (Bisa banyak sekaligus)
-    public function storeCharacter(Request $request)
+    public function storeCharacter(Request $request): RedirectResponse
     {
         $request->validate([
             'game_account_id' => 'required|exists:game_accounts,id',
             'kd_number' => 'required|numeric',
-            'jumlah' => 'required|numeric|min:1'
+            'jumlah' => 'required|numeric|min:1',
         ]);
 
         for ($i = 0; $i < $request->jumlah; $i++) {
             Character::create([
                 'game_account_id' => $request->game_account_id,
                 'kd_number' => $request->kd_number,
-                'ign' => $request->ign ? $request->ign . ' ' . ($i + 1) : 'Farm KD ' . $request->kd_number, 
+                'ign' => $request->ign ? $request->ign.' '.($i + 1) : 'Farm KD '.$request->kd_number,
                 'status' => 'aktif',
                 'farmer_stats' => [],
             ]);
@@ -301,23 +318,23 @@ class GameAccountController extends Controller
             ['food' => 0, 'wood' => 0, 'stone' => 0, 'gold' => 0, 'cooldown_hours' => 4.0]
         );
 
-        $accEmail = GameAccount::whereKey($request->game_account_id)->value('email') ?? ('#' . $request->game_account_id);
+        $accEmail = GameAccount::whereKey($request->game_account_id)->value('email') ?? ('#'.$request->game_account_id);
         ActivityLog::record([
             'category' => 'Akun & Char',
             'action' => 'suntik_char',
             'kd_number' => (int) $request->kd_number,
             'target' => $accEmail,
             'summary' => "Menambahkan {$request->jumlah} char ke akun {$accEmail} di KD #{$request->kd_number}",
-            'details' => ['jumlah' => (int) $request->jumlah, 'ign' => $request->ign ?: ('Farm KD ' . $request->kd_number)],
+            'details' => ['jumlah' => (int) $request->jumlah, 'ign' => $request->ign ?: ('Farm KD '.$request->kd_number)],
         ]);
 
-        return back()->with('success', $request->jumlah . ' Karakter berhasil dimasukkan ke KD #' . $request->kd_number . '!');
+        return back()->with('success', $request->jumlah.' Karakter berhasil dimasukkan ke KD #'.$request->kd_number.'!');
     }
 
     // Update / Edit Karakter (Ubah IGN / Pindah KD)
-    public function updateCharacter(Request $request, $id)
+    public function updateCharacter(Request $request, int $id): RedirectResponse
     {
-        $char = Character::findOrFail($id);
+        $char = Character::findOrFail((int) $id);
         $request->validate([
             'ign' => 'required|string|max:100',
             'kd_number' => 'required|numeric',
@@ -348,17 +365,18 @@ class GameAccountController extends Controller
     }
 
     // Hapus Karakter Permanen (Admin Only)
-    public function destroyCharacter($id)
+    public function destroyCharacter(int $id): RedirectResponse|JsonResponse
     {
         // Hanya admin yang boleh hapus karakter
-        if (auth()->check() && !auth()->user()->isAdmin()) {
+        if (auth()->check() && ! auth()->user()->isAdmin()) {
             if (request()->ajax() || request()->wantsJson()) {
                 return response()->json(['success' => false, 'message' => '❌ Akses ditolak! Hanya Admin yang bisa menghapus karakter.'], 403);
             }
+
             return back()->with('error', '❌ Akses ditolak! Hanya Admin yang bisa menghapus karakter.');
         }
 
-        $char = Character::findOrFail($id);
+        $char = Character::findOrFail((int) $id);
         $ign = $char->ign;
         $kdNum = $char->kd_number;
         $farmCount = (int) $char->farm_count;
@@ -377,9 +395,9 @@ class GameAccountController extends Controller
     }
 
     // Menandai satu char selesai difarm dengan pencatatan nama joki
-    public function farmDone(Request $request, $id)
+    public function farmDone(Request $request, int $id): RedirectResponse|JsonResponse
     {
-        $char = Character::findOrFail($id);
+        $char = Character::findOrFail((int) $id);
         $worker = $this->getActiveWorker($request);
 
         // Ambil cooldown SEKALI di depan (hindari 2x query Kingdom di dalam + luar transaksi)
@@ -389,20 +407,20 @@ class GameAccountController extends Controller
 
         DB::transaction(function () use ($char, $worker, $cdMins) {
             $char->recordFarm($worker);
-            KdFarmerStat::incrementCount((int)$char->kd_number, $worker, 1);
+            KdFarmerStat::incrementCount((int) $char->kd_number, $worker, 1);
 
             // Cek sisa char siap panen -> 1 query COUNT (dulu pakai exists() terpisah)
             $hasReady = Character::where('kd_number', $char->kd_number)
                 ->where(function ($q) use ($cdMins) {
                     $q->whereNull('last_farmed_at')
-                      ->orWhere('last_farmed_at', '<=', now()->subMinutes($cdMins));
+                        ->orWhere('last_farmed_at', '<=', now()->subMinutes($cdMins));
                 })->exists();
 
-            if (!$hasReady) {
+            if (! $hasReady) {
                 Kingdom::where('kd_number', $char->kd_number)->update([
-                    'replied_at'     => null,
-                    'replied_by'     => null,
-                    'ready_since'    => null,
+                    'replied_at' => null,
+                    'replied_by' => null,
+                    'ready_since' => null,
                     'reminder_count' => 0,
                 ]);
             }
@@ -427,7 +445,7 @@ class GameAccountController extends Controller
                 'char_id' => $char->id,
                 'ign' => $char->ign,
                 'farm_count' => $char->farm_count,
-                'cooldown_hours' => $cooldownHours
+                'cooldown_hours' => $cooldownHours,
             ]);
         }
 
@@ -435,7 +453,7 @@ class GameAccountController extends Controller
     }
 
     // Menandai SEMUA char di satu KD dalam satu akun selesai difarm
-    public function farmDoneBulk(Request $request)
+    public function farmDoneBulk(Request $request): RedirectResponse|JsonResponse
     {
         $request->validate([
             'game_account_id' => 'required|exists:game_accounts,id',
@@ -452,12 +470,12 @@ class GameAccountController extends Controller
         $updatedCount = DB::transaction(function () use ($request, $worker, $cooldownMinutes) {
             // Ambil 1 query saja (dulu: get() semua lalu difilter di PHP + recordFarm per char = N query)
             $chars = Character::where('game_account_id', $request->game_account_id)
-                              ->where('kd_number', $request->kd_number)
-                              ->where(function ($query) use ($cooldownMinutes) {
-                                  $query->whereNull('last_farmed_at')
-                                        ->orWhere('last_farmed_at', '<=', now()->subMinutes($cooldownMinutes));
-                              })
-                              ->get();
+                ->where('kd_number', $request->kd_number)
+                ->where(function ($query) use ($cooldownMinutes) {
+                    $query->whereNull('last_farmed_at')
+                        ->orWhere('last_farmed_at', '<=', now()->subMinutes($cooldownMinutes));
+                })
+                ->get();
 
             $count = 0;
             foreach ($chars as $char) {
@@ -466,7 +484,7 @@ class GameAccountController extends Controller
             }
 
             if ($count > 0) {
-                KdFarmerStat::incrementCount((int)$request->kd_number, $worker, 1);
+                KdFarmerStat::incrementCount((int) $request->kd_number, $worker, 1);
             }
 
             return $count;
@@ -477,10 +495,10 @@ class GameAccountController extends Controller
                 $hasReady = Character::where('kd_number', $kd)
                     ->where(function ($q) use ($cooldownMinutes) {
                         $q->whereNull('last_farmed_at')
-                          ->orWhere('last_farmed_at', '<=', now()->subMinutes($cooldownMinutes));
+                            ->orWhere('last_farmed_at', '<=', now()->subMinutes($cooldownMinutes));
                     })->exists();
 
-                if (!$hasReady) {
+                if (! $hasReady) {
                     $kingdom->replied_at = null;
                     $kingdom->replied_by = null;
                     $kingdom->ready_since = null;
@@ -491,7 +509,7 @@ class GameAccountController extends Controller
 
             $msg = "{$updatedCount} Char di KD #{$request->kd_number} selesai difarm oleh {$worker}! Jeda {$cooldownHours} jam dimulai.";
 
-            $accEmail = GameAccount::whereKey($request->game_account_id)->value('email') ?? ('#' . $request->game_account_id);
+            $accEmail = GameAccount::whereKey($request->game_account_id)->value('email') ?? ('#'.$request->game_account_id);
             ActivityLog::record([
                 'credited_worker' => $worker,
                 'category' => 'Panen',
@@ -505,6 +523,7 @@ class GameAccountController extends Controller
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json(['success' => true, 'message' => $msg, 'count' => $updatedCount]);
             }
+
             return back()->with('success', $msg);
         }
 
@@ -512,11 +531,12 @@ class GameAccountController extends Controller
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json(['success' => false, 'message' => $errMsg], 400);
         }
+
         return back()->with('error', $errMsg);
     }
 
     // Menampilkan Jadwal Farm KD (Minimalist View)
-    public function jadwal()
+    public function jadwal(): View
     {
         // 1. Warm in-memory cache BotSetting (1 query instan untuk seluruh setting)
         BotSetting::warm();
@@ -535,7 +555,7 @@ class GameAccountController extends Controller
         $charKds = $characters->pluck('kd_number')->unique()->filter()->values()->toArray();
         $existingKds = $kingdoms->keys()->toArray();
         $missingKds = array_diff($charKds, $existingKds);
-        if (!empty($missingKds)) {
+        if (! empty($missingKds)) {
             $now = now();
             $insertRows = [];
             foreach ($missingKds as $mKd) {
@@ -561,7 +581,7 @@ class GameAccountController extends Controller
         }
 
         // 6. Worker & statistik: hanya yang NON-admin, di-group sekali (dulu difilter di PHP per KD)
-        $adminNames = \App\Models\User::where('is_admin', true)->pluck('name')->toArray();
+        $adminNames = User::where('is_admin', true)->pluck('name')->toArray();
         $kdStats = KdFarmerStat::whereNotIn('worker_name', $adminNames)->get()->groupBy('kd_number');
         $knownWorkers = $this->getKnownWorkers();
         $activeWorker = $this->getActiveWorker(request());
@@ -583,7 +603,7 @@ class GameAccountController extends Controller
     }
 
     // Panen Super Bulk satu Kingdom serentak dengan pencatatan nama joki
-    public function farmDoneSuperBulk(Request $request, $kd)
+    public function farmDoneSuperBulk(Request $request, int $kd): RedirectResponse|JsonResponse
     {
         $worker = $this->getActiveWorker($request);
 
@@ -596,7 +616,7 @@ class GameAccountController extends Controller
             $chars = Character::where('kd_number', $kd)
                 ->where(function ($query) use ($cooldownMinutes) {
                     $query->whereNull('last_farmed_at')
-                          ->orWhere('last_farmed_at', '<=', now()->subMinutes($cooldownMinutes));
+                        ->orWhere('last_farmed_at', '<=', now()->subMinutes($cooldownMinutes));
                 })
                 ->get();
 
@@ -609,7 +629,7 @@ class GameAccountController extends Controller
             }
 
             // Tambah hitungan di level Kingdom untuk worker tersebut
-            $stat = KdFarmerStat::incrementCount((int)$kd, $worker, 1);
+            $stat = KdFarmerStat::incrementCount((int) $kd, $worker, 1);
 
             return [
                 'count' => $chars->count(),
@@ -617,11 +637,12 @@ class GameAccountController extends Controller
             ];
         });
 
-        if (!$result) {
+        if (! $result) {
             $errMsg = "Semua char di KD #{$kd} masih dalam masa jeda ({$cooldownHours} Jam).";
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => $errMsg], 400);
             }
+
             return back()->with('error', $errMsg);
         }
 
@@ -641,9 +662,9 @@ class GameAccountController extends Controller
             // Kirim notifikasi panen selesai ke grup WA jika bot aktif
             $isAuto = BotSetting::getBoolean('is_auto_notify', true);
             $phone = BotSetting::get('target_phone');
-            if ($isAuto && !empty($phone)) {
-                $jamSelesai = now()->setTimezone('Asia/Jakarta')->addMinutes($cooldownMinutes)->format('H:i') . ' WIB';
-                $cdStr = ((float)$cooldownHours == (int)$cooldownHours) ? (int)$cooldownHours : $cooldownHours;
+            if ($isAuto && ! empty($phone)) {
+                $jamSelesai = now()->setTimezone('Asia/Jakarta')->addMinutes($cooldownMinutes)->format('H:i').' WIB';
+                $cdStr = ((float) $cooldownHours == (int) $cooldownHours) ? (int) $cooldownHours : $cooldownHours;
                 $dashUrl = BotNotificationController::resolveDashboardUrl();
 
                 $selesaiMsg = "✅ *PANEN SERENTAK KD #{$kd} SELESAI!* 🌾🚜\n";
@@ -654,7 +675,7 @@ class GameAccountController extends Controller
                 $selesaiMsg .= "🎯 *Estimasi Siap Berikutnya:* pk {$jamSelesai}\n";
                 $selesaiMsg .= "━━━━━━━━━━━━━━━━━\n";
                 $selesaiMsg .= "🔗 *Buka Dashboard:* {$dashUrl}\n";
-                $selesaiMsg .= "_Spam pengingat resmi dinonaktifkan. Terima kasih tim!_ ✨";
+                $selesaiMsg .= '_Spam pengingat resmi dinonaktifkan. Terima kasih tim!_ ✨';
 
                 $waRes = FonnteService::sendMessage($phone, $selesaiMsg);
             }
@@ -681,7 +702,7 @@ class GameAccountController extends Controller
                 'worker' => $worker,
                 'cooldown_hours' => $cooldownHours,
                 'wa_sent' => $waRes ? ($waRes['success'] ?? false) : null,
-                'wa_error' => ($waRes && !($waRes['success'] ?? false)) ? ($waRes['message'] ?? 'Gagal kirim notif WA') : null,
+                'wa_error' => ($waRes && ! ($waRes['success'] ?? false)) ? ($waRes['message'] ?? 'Gagal kirim notif WA') : null,
             ]);
         }
 
@@ -689,7 +710,7 @@ class GameAccountController extends Controller
     }
 
     // Fitur Set Waktu Jeda Macul per Kingdom (KD)
-    public function setKdCooldown(Request $request, $kd)
+    public function setKdCooldown(Request $request, int $kd): RedirectResponse|JsonResponse
     {
         $request->validate([
             'cooldown_hours' => 'required|numeric|min:0.1|max:48',
@@ -726,7 +747,7 @@ class GameAccountController extends Controller
                 'success' => true,
                 'message' => $msg,
                 'kd_number' => (int) $kd,
-                'cooldown_hours' => $cooldownHours
+                'cooldown_hours' => $cooldownHours,
             ]);
         }
 
@@ -734,14 +755,14 @@ class GameAccountController extends Controller
     }
 
     // Fitur Matikan / Jeda Cooldown KD Tertentu (Mode Tidur KD) - Admin & Operator
-    public function togglePauseKdCd(Request $request, $kd)
+    public function togglePauseKdCd(Request $request, int $kd): RedirectResponse|JsonResponse
     {
-        if (!auth()->check()) {
+        if (! auth()->check()) {
             abort(401, 'Silakan login terlebih dahulu.');
         }
 
         $current = BotSetting::getBoolean("kd_mute_{$kd}", false);
-        $newStatus = !$current;
+        $newStatus = ! $current;
         BotSetting::set("kd_mute_{$kd}", $newStatus ? '1' : '0');
 
         $user = auth()->user()->name ?? 'Operator';
@@ -771,15 +792,15 @@ class GameAccountController extends Controller
     }
 
     // Fitur Direct Pengingat WhatsApp (Server-Side Fallback)
-    public function waReminder(Request $request, $kd = null)
+    public function waReminder(Request $request, int|string|null $kd = null): RedirectResponse
     {
         $worker = $this->getActiveWorker($request);
         $phone = preg_replace('/[^0-9]/', '', $request->input('phone', ''));
         if (str_starts_with($phone, '08')) {
-            $phone = '628' . substr($phone, 2);
+            $phone = '628'.substr($phone, 2);
         }
 
-        $nowStr = now()->setTimezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB';
+        $nowStr = now()->setTimezone('Asia/Jakarta')->format('d M Y, H:i').' WIB';
         $currentUrl = url('/jadwal');
 
         if ($kd !== null) {
@@ -792,7 +813,7 @@ class GameAccountController extends Controller
             $maxCooldownEnd = null;
 
             foreach ($chars as $c) {
-                if (!$c->last_farmed_at || now()->greaterThanOrEqualTo($c->last_farmed_at->copy()->addMinutes($cooldownMinutes))) {
+                if (! $c->last_farmed_at || now()->greaterThanOrEqualTo($c->last_farmed_at->copy()->addMinutes($cooldownMinutes))) {
                     $readyCount++;
                 } else {
                     $end = $c->last_farmed_at->copy()->addMinutes($cooldownMinutes);
@@ -802,26 +823,26 @@ class GameAccountController extends Controller
                 }
             }
 
-            $cdStr = ((float)$cooldownHours == (int)$cooldownHours) ? (int)$cooldownHours : $cooldownHours;
+            $cdStr = ((float) $cooldownHours == (int) $cooldownHours) ? (int) $cooldownHours : $cooldownHours;
             $currentUrl = BotNotificationController::resolveDashboardUrl();
 
-            if ($readyCount > 0 || !$maxCooldownEnd || now()->greaterThanOrEqualTo($maxCooldownEnd)) {
+            if ($readyCount > 0 || ! $maxCooldownEnd || now()->greaterThanOrEqualTo($maxCooldownEnd)) {
                 $text = "🚨 *PANGGILAN PANEN FARM RoK* 🚨\n";
                 $text .= "━━━━━━━━━━━━━━━━━\n";
                 $text .= "🏰 *Kingdom:* KD #{$kd}\n";
                 $text .= "✅ *Status:* SUDAH SIAP PANEN!\n";
-                $text .= "👥 *Total Char:* " . ($readyCount ?: $chars->count()) . " Char Siap\n";
+                $text .= '👥 *Total Char:* '.($readyCount ?: $chars->count())." Char Siap\n";
                 $text .= "⏱️ *Siklus:* Tiap {$cdStr} Jam\n";
                 $text .= "@all\n";
                 $text .= "━━━━━━━━━━━━━━━━━\n";
                 $text .= "🔗 *Buka Dashboard:* {$currentUrl}\n";
-                $text .= "_Pesan otomatis dari Bot RoK Joki. Yuk gas macul sekarang!_ 🌾🚜";
+                $text .= '_Pesan otomatis dari Bot RoK Joki. Yuk gas macul sekarang!_ 🌾🚜';
             } else {
                 $sisaMenit = abs((int) round(now()->diffInMinutes($maxCooldownEnd)));
                 $jam = floor($sisaMenit / 60);
                 $menit = $sisaMenit % 60;
-                $sisaStr = ($jam > 0 ? "{$jam} Jam " : "") . "{$menit} Menit";
-                $jamSelesai = $maxCooldownEnd->copy()->setTimezone('Asia/Jakarta')->format('H:i') . ' WIB';
+                $sisaStr = ($jam > 0 ? "{$jam} Jam " : '')."{$menit} Menit";
+                $jamSelesai = $maxCooldownEnd->copy()->setTimezone('Asia/Jakarta')->format('H:i').' WIB';
 
                 $text = "🔔 *PENGINGAT JADWAL FARM RoK* 🔔\n";
                 $text .= "━━━━━━━━━━━━━━━━━\n";
@@ -829,7 +850,7 @@ class GameAccountController extends Controller
                 $text .= "⏳ *Status:* Sedang Masa Jeda (Cooldown)\n";
                 $text .= "⏱️ *Sisa Waktu:* {$sisaStr} lagi\n";
                 $text .= "🎯 *Estimasi Siap:* pk {$jamSelesai}\n";
-                $text .= "👥 *Target Char:* " . $chars->count() . " Char\n";
+                $text .= '👥 *Target Char:* '.$chars->count()." Char\n";
                 $text .= "⏱️ *Siklus:* Tiap {$cdStr} Jam\n";
                 $text .= "@all\n";
                 $text .= "━━━━━━━━━━━━━━━━━\n";
@@ -846,13 +867,13 @@ class GameAccountController extends Controller
             $cooldownList = [];
 
             foreach ($groupedByKD as $kNum => $kChars) {
-                $kdCdHours = isset($kingdoms[$kNum]) ? (float)$kingdoms[$kNum]->cooldown_hours : 4.0;
+                $kdCdHours = isset($kingdoms[$kNum]) ? (float) $kingdoms[$kNum]->cooldown_hours : 4.0;
                 $kdCdMinutes = (int) round($kdCdHours * 60);
                 $rCount = 0;
                 $maxEnd = null;
 
                 foreach ($kChars as $kc) {
-                    if (!$kc->last_farmed_at || now()->greaterThanOrEqualTo($kc->last_farmed_at->copy()->addMinutes($kdCdMinutes))) {
+                    if (! $kc->last_farmed_at || now()->greaterThanOrEqualTo($kc->last_farmed_at->copy()->addMinutes($kdCdMinutes))) {
                         $rCount++;
                     } else {
                         $e = $kc->last_farmed_at->copy()->addMinutes($kdCdMinutes);
@@ -862,14 +883,14 @@ class GameAccountController extends Controller
                     }
                 }
 
-                if ($rCount > 0 || !$maxEnd) {
-                    $readyList[] = "• *KD #{$kNum}*: " . ($rCount ?: $kChars->count()) . " Char Siap Panen!";
+                if ($rCount > 0 || ! $maxEnd) {
+                    $readyList[] = "• *KD #{$kNum}*: ".($rCount ?: $kChars->count()).' Char Siap Panen!';
                 } else {
                     $sisaM = abs((int) round(now()->diffInMinutes($maxEnd)));
                     $j = floor($sisaM / 60);
                     $m = $sisaM % 60;
-                    $sStr = ($j > 0 ? "{$j}j " : "") . "{$m}m";
-                    $cooldownList[] = "• *KD #{$kNum}*: Tunggu {$sStr} (pk " . $maxEnd->copy()->setTimezone('Asia/Jakarta')->format('H:i') . " WIB)";
+                    $sStr = ($j > 0 ? "{$j}j " : '')."{$m}m";
+                    $cooldownList[] = "• *KD #{$kNum}*: Tunggu {$sStr} (pk ".$maxEnd->copy()->setTimezone('Asia/Jakarta')->format('H:i').' WIB)';
                 }
             }
 
@@ -877,40 +898,41 @@ class GameAccountController extends Controller
             $text .= "🗓️ *Waktu:* {$nowStr}\n";
             $text .= "━━━━━━━━━━━━━━━━━\n\n";
 
-            if (!empty($readyList)) {
-                $text .= "🟢 *SIAP PANEN (READY - " . count($readyList) . " KD):*\n";
-                $text .= implode("\n", $readyList) . "\n\n";
+            if (! empty($readyList)) {
+                $text .= '🟢 *SIAP PANEN (READY - '.count($readyList)." KD):*\n";
+                $text .= implode("\n", $readyList)."\n\n";
             } else {
                 $text .= "🟢 *SIAP PANEN:* (Semua KD sedang masa jeda)\n\n";
             }
 
-            if (!empty($cooldownList)) {
-                $text .= "⏳ *SEDANG JEDA (COOLDOWN - " . count($cooldownList) . " KD):*\n";
-                $text .= implode("\n", $cooldownList) . "\n\n";
+            if (! empty($cooldownList)) {
+                $text .= '⏳ *SEDANG JEDA (COOLDOWN - '.count($cooldownList)." KD):*\n";
+                $text .= implode("\n", $cooldownList)."\n\n";
             }
 
             $text .= "@all\n";
             $text .= "━━━━━━━━━━━━━━━━━\n";
             $text .= "🔗 *Buka Dashboard:* {$currentUrl}\n";
-            $text .= "_Update langsung dari RoK Joki Admin Satset!_ 🌾🚜";
+            $text .= '_Update langsung dari RoK Joki Admin Satset!_ 🌾🚜';
         }
 
-        $waUrl = !empty($phone)
-            ? 'https://api.whatsapp.com/send?phone=' . $phone . '&text=' . rawurlencode($text)
-            : 'https://api.whatsapp.com/send?text=' . rawurlencode($text);
+        $waUrl = ! empty($phone)
+            ? 'https://api.whatsapp.com/send?phone='.$phone.'&text='.rawurlencode($text)
+            : 'https://api.whatsapp.com/send?text='.rawurlencode($text);
 
         return redirect()->away($waUrl);
     }
 
     // Fitur Kurangi / Tambah / Reset / Atur Angka Log per KD (Khusus Admin)
-    public function adjustKdLog(Request $request, $kd)
+    public function adjustKdLog(Request $request, int $kd): RedirectResponse|JsonResponse
     {
         // Hanya Admin yang boleh mengubah atau mereset jumlah hitungan macul
-        if (!auth()->check() || !auth()->user()->isAdmin()) {
+        if (! auth()->check() || ! auth()->user()->isAdmin()) {
             $msg = '❌ Akses ditolak! Hanya Admin yang berhak mengubah atau mereset jumlah macul.';
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => $msg], 403);
             }
+
             return back()->with('error', $msg);
         }
 
@@ -927,7 +949,7 @@ class GameAccountController extends Controller
         // Anti-Double-Submit Debounce Guard (cegah klik ganda / duplicate AJAX dalam 600ms)
         if (in_array($action, ['increment', 'decrement'])) {
             $debounceKey = "debounce_adjust_{$kd}_{$worker}_{$action}";
-            if (\Illuminate\Support\Facades\Cache::has($debounceKey)) {
+            if (Cache::has($debounceKey)) {
                 $stat = KdFarmerStat::where('kd_number', $kd)->where('worker_name', $worker)->first();
                 $curCount = $stat ? $stat->farm_count : 0;
                 if ($request->ajax() || $request->wantsJson()) {
@@ -935,25 +957,26 @@ class GameAccountController extends Controller
                         'success' => true,
                         'message' => "Log farm {$worker} di KD #{$kd}: {$curCount}x.",
                         'worker' => $worker,
-                        'farm_count' => $curCount
+                        'farm_count' => $curCount,
                     ]);
                 }
+
                 return back();
             }
-            \Illuminate\Support\Facades\Cache::put($debounceKey, true, now()->addMilliseconds(600));
+            Cache::put($debounceKey, true, now()->addMilliseconds(600));
         }
 
         $beforeKdCount = (int) (KdFarmerStat::where('kd_number', $kd)->where('worker_name', $worker)->value('farm_count') ?? 0);
 
         $stat = DB::transaction(function () use ($kd, $worker, $action, $customCount, $request) {
             if ($action === 'decrement') {
-                $s = KdFarmerStat::decrementCount((int)$kd, $worker, 1);
+                $s = KdFarmerStat::decrementCount((int) $kd, $worker, 1);
             } elseif ($action === 'increment') {
-                $s = KdFarmerStat::incrementCount((int)$kd, $worker, 1);
+                $s = KdFarmerStat::incrementCount((int) $kd, $worker, 1);
             } elseif ($action === 'reset') {
-                $s = KdFarmerStat::setCount((int)$kd, $worker, 0);
+                $s = KdFarmerStat::setCount((int) $kd, $worker, 0);
             } else {
-                $s = KdFarmerStat::setCount((int)$kd, $worker, $customCount);
+                $s = KdFarmerStat::setCount((int) $kd, $worker, $customCount);
             }
 
             // Jika dicentang untuk update juga karakter di KD tersebut
@@ -998,7 +1021,7 @@ class GameAccountController extends Controller
                 'success' => true,
                 'message' => $msg,
                 'worker' => $worker,
-                'farm_count' => $stat->farm_count
+                'farm_count' => $stat->farm_count,
             ]);
         }
 
@@ -1006,7 +1029,7 @@ class GameAccountController extends Controller
     }
 
     // Fitur Kurangi / Reset / Atur Angka Log per Karakter (Log Admin Only, Reset Cooldown Semua User)
-    public function adjustCharLog(Request $request, $id)
+    public function adjustCharLog(Request $request, int $id): RedirectResponse|JsonResponse
     {
         $request->validate([
             'worker_name' => 'nullable|string',
@@ -1017,15 +1040,16 @@ class GameAccountController extends Controller
         $action = $request->input('action');
 
         // Jika mengubah hitungan macul (bukan cuma reset jeda), wajib Admin
-        if ($action !== 'reset_cooldown' && (!auth()->check() || !auth()->user()->isAdmin())) {
+        if ($action !== 'reset_cooldown' && (! auth()->check() || ! auth()->user()->isAdmin())) {
             $msg = '❌ Akses ditolak! Hanya Admin yang berhak mengubah jumlah hitungan macul karakter.';
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => $msg], 403);
             }
+
             return back()->with('error', $msg);
         }
 
-        $char = Character::findOrFail($id);
+        $char = Character::findOrFail((int) $id);
         $worker = $request->input('worker_name', $this->getActiveWorker());
         $customCount = (int) $request->input('custom_count', 0);
 
@@ -1067,7 +1091,7 @@ class GameAccountController extends Controller
                 'success' => true,
                 'message' => $msg,
                 'worker' => $worker,
-                'farm_count' => $char->farm_count
+                'farm_count' => $char->farm_count,
             ]);
         }
 
@@ -1075,7 +1099,7 @@ class GameAccountController extends Controller
     }
 
     // Fitur Force Ready: Reset Cooldown SEMUA Char di satu KD sekaligus (Get Ready) - Atomic & Super Satset
-    public function forceReadyKd(Request $request, $kd)
+    public function forceReadyKd(Request $request, int $kd): RedirectResponse|JsonResponse
     {
         $charsCount = Character::where('kd_number', $kd)->count();
 
@@ -1084,6 +1108,7 @@ class GameAccountController extends Controller
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => $msg], 404);
             }
+
             return back()->with('error', $msg);
         }
 
@@ -1126,9 +1151,9 @@ class GameAccountController extends Controller
     }
 
     // Fitur Get Ready per Karakter Tunggal (Reset jeda cooldown jadi siap panen sekarang)
-    public function forceReadyChar(Request $request, $id)
+    public function forceReadyChar(Request $request, int $id): RedirectResponse|JsonResponse
     {
-        $char = Character::findOrFail($id);
+        $char = Character::findOrFail((int) $id);
         $char->last_farmed_at = null;
         $char->save();
 
@@ -1154,7 +1179,7 @@ class GameAccountController extends Controller
     }
 
     // Fitur Tambah Waktu Cooldown KD Saat Ini (Kendala Lapangan / Molor)
-    public function extendKdCooldown(Request $request, $kd)
+    public function extendKdCooldown(Request $request, int $kd): RedirectResponse|JsonResponse
     {
         $request->validate([
             'minutes' => 'required|numeric|min:1|max:1440',
@@ -1168,19 +1193,20 @@ class GameAccountController extends Controller
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => $msg], 404);
             }
+
             return back()->with('error', $msg);
         }
 
         $kingdom = Kingdom::where('kd_number', $kd)->first();
-        $cdHours = $kingdom ? (float)$kingdom->cooldown_hours : 4.0;
+        $cdHours = $kingdom ? (float) $kingdom->cooldown_hours : 4.0;
         $cdMinutes = (int) round($cdHours * 60);
 
         DB::transaction(function () use ($kd, $minutes, $cdMinutes, $kingdom) {
             // Karakter yang sedang cooldown (last_farmed_at NOT NULL): majukan last_farmed_at
-            DB::statement("UPDATE characters SET last_farmed_at = DATE_ADD(last_farmed_at, INTERVAL ? MINUTE) WHERE kd_number = ? AND last_farmed_at IS NOT NULL", [$minutes, $kd]);
+            DB::statement('UPDATE characters SET last_farmed_at = DATE_ADD(last_farmed_at, INTERVAL ? MINUTE) WHERE kd_number = ? AND last_farmed_at IS NOT NULL', [$minutes, $kd]);
 
             // Karakter yang siap panen (last_farmed_at IS NULL): beri cooldown sebesar $minutes
-            DB::statement("UPDATE characters SET last_farmed_at = DATE_ADD(DATE_SUB(NOW(), INTERVAL ? MINUTE), INTERVAL ? MINUTE) WHERE kd_number = ? AND last_farmed_at IS NULL", [$cdMinutes, $minutes, $kd]);
+            DB::statement('UPDATE characters SET last_farmed_at = DATE_ADD(DATE_SUB(NOW(), INTERVAL ? MINUTE), INTERVAL ? MINUTE) WHERE kd_number = ? AND last_farmed_at IS NULL', [$cdMinutes, $minutes, $kd]);
 
             // Reset status pengingat bot untuk siklus ini
             if ($kingdom) {
@@ -1217,17 +1243,17 @@ class GameAccountController extends Controller
     }
 
     // Fitur Tambah Waktu Cooldown Char Tunggal Saat Ini
-    public function extendCharCooldown(Request $request, $id)
+    public function extendCharCooldown(Request $request, int $id): RedirectResponse|JsonResponse
     {
         $request->validate([
             'minutes' => 'required|numeric|min:1|max:1440',
         ]);
 
         $minutes = (int) $request->input('minutes');
-        $char = Character::findOrFail($id);
+        $char = Character::findOrFail((int) $id);
 
         $kingdom = Kingdom::where('kd_number', $char->kd_number)->first();
-        $cdHours = $kingdom ? (float)$kingdom->cooldown_hours : 4.0;
+        $cdHours = $kingdom ? (float) $kingdom->cooldown_hours : 4.0;
         $cdMinutes = (int) round($cdHours * 60);
 
         if ($char->last_farmed_at !== null) {
@@ -1262,7 +1288,7 @@ class GameAccountController extends Controller
     }
 
     // Fitur Kunci Sesi KD (Anti-Tabrakan Joki)
-    public function toggleLockKd(Request $request, $kd)
+    public function toggleLockKd(Request $request, int $kd): RedirectResponse|JsonResponse
     {
         $worker = $this->getActiveWorker($request);
         $isAdmin = auth()->check() ? auth()->user()->isAdmin() : false;
@@ -1276,7 +1302,7 @@ class GameAccountController extends Controller
         $currentLocker = $kingdom->getActiveLockHolder();
 
         // 1. Jika KD sedang dikunci orang lain dan yang request bukan si pengunci dan bukan admin
-        if ($isCurrentlyLocked && $currentLocker !== $worker && !$isAdmin && !$request->boolean('force')) {
+        if ($isCurrentlyLocked && $currentLocker !== $worker && ! $isAdmin && ! $request->boolean('force')) {
             $minsAgo = $kingdom->locked_at ? (int) abs(now()->diffInMinutes($kingdom->locked_at)) : 0;
             $msg = "⚠️ KD #{$kd} sedang dikerjakan oleh {$currentLocker} sejak {$minsAgo} menit yang lalu! Jangan tabrakan akun.";
             if ($request->ajax() || $request->wantsJson()) {
@@ -1287,6 +1313,7 @@ class GameAccountController extends Controller
                     'message' => $msg,
                 ], 409);
             }
+
             return back()->with('error', $msg);
         }
 
@@ -1302,7 +1329,7 @@ class GameAccountController extends Controller
                 'action' => 'lepas_kunci_kd',
                 'kd_number' => (int) $kd,
                 'target' => "KD #{$kd}",
-                'summary' => "Melepas kunci sesi KD #{$kd} (pengunci sebelumnya: " . ($currentLocker ?: '-') . ")",
+                'summary' => "Melepas kunci sesi KD #{$kd} (pengunci sebelumnya: ".($currentLocker ?: '-').')',
                 'details' => ['previous_locker' => $currentLocker],
             ]);
 
@@ -1317,6 +1344,7 @@ class GameAccountController extends Controller
                     'message' => $msg,
                 ]);
             }
+
             return back()->with('success', $msg);
         }
 
@@ -1346,13 +1374,14 @@ class GameAccountController extends Controller
                 'message' => $msg,
             ]);
         }
+
         return back()->with('success', $msg);
     }
 
     // Atur Gaji Joki (Admin Only - via KingdomController, tapi guard bisa dipakai dari sini juga)
-    public static function checkAdminOrFail()
+    public static function checkAdminOrFail(): void
     {
-        if (auth()->check() && !auth()->user()->isAdmin()) {
+        if (auth()->check() && ! auth()->user()->isAdmin()) {
             abort(403, 'Akses ditolak! Hanya Admin yang bisa melakukan aksi ini.');
         }
     }

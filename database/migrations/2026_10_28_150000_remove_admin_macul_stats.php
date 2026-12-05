@@ -1,9 +1,9 @@
 <?php
 
-use Illuminate\Database\Migrations\Migration;
-use App\Models\User;
 use App\Models\Character;
 use App\Models\KdFarmerStat;
+use App\Models\User;
+use Illuminate\Database\Migrations\Migration;
 
 return new class extends Migration
 {
@@ -35,10 +35,10 @@ return new class extends Migration
             }
 
             if ($changed || in_array($char->last_farmed_by, $adminNames)) {
-                $char->farmer_stats = !empty($stats) ? $stats : null;
-                $char->farm_count = !empty($stats) ? array_sum($stats) : 0;
+                $char->farmer_stats = ! empty($stats) ? $stats : null;
+                $char->farm_count = ! empty($stats) ? array_sum($stats) : 0;
                 if (in_array($char->last_farmed_by, $adminNames)) {
-                    $char->last_farmed_by = !empty($stats) ? array_key_first($stats) : null;
+                    $char->last_farmed_by = ! empty($stats) ? array_key_first($stats) : null;
                 }
                 $char->save();
             }

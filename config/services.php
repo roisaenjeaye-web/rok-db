@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'fonnte' => [
+        'token' => env('FONNTE_TOKEN'),
+    ],
+
+    'bot' => [
+        'cron_secret' => env('BOT_CRON_SECRET', ''),
+    ],
+
 ];

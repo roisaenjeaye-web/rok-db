@@ -2,14 +2,20 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\ActivityLog;
 use App\Models\BotSetting;
-use App\Models\Kingdom;
 use App\Models\Character;
+use App\Models\Kingdom;
 use App\Services\FonnteService;
 use App\Services\OperatorRecapService;
+use App\Services\RssCalculatorService;
 use App\Services\WhatsAppCommandService;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 class BotNotificationController extends Controller
@@ -19,7 +25,7 @@ class BotNotificationController extends Controller
      */
     private function requireAdmin(): void
     {
-        if (!auth()->check() || !auth()->user()->isAdmin()) {
+        if (! auth()->check() || ! auth()->user()->isAdmin()) {
             abort(403, '❌ Akses ditolak! Fitur ini hanya untuk Admin.');
         }
     }
@@ -31,25 +37,27 @@ class BotNotificationController extends Controller
     public static function isQuietHours(): bool
     {
         $quietEnabled = BotSetting::getBoolean('quiet_hours_enabled', true);
-        if (!$quietEnabled) {
+        if (! $quietEnabled) {
             return false;
         }
 
         $nowWib = now()->setTimezone('Asia/Jakarta');
-        $hour   = (int) $nowWib->format('H'); // 0 sampai 23
+        $hour = (int) $nowWib->format('H'); // 0 sampai 23
 
         $quietStart = (int) BotSetting::get('quiet_hours_start', 0); // 0 = 00:00 (12 malam)
-        $quietEnd   = (int) BotSetting::get('quiet_hours_end', 8);   // 8 = 08:00 pagi
+        $quietEnd = (int) BotSetting::get('quiet_hours_end', 8);   // 8 = 08:00 pagi
 
         if ($quietStart < $quietEnd) {
-            return ($hour >= $quietStart && $hour < $quietEnd);
+            return $hour >= $quietStart && $hour < $quietEnd;
         } else {
-            return ($hour >= $quietStart || $hour < $quietEnd);
+            return $hour >= $quietStart || $hour < $quietEnd;
         }
     }
 
     /**
      * Helper untuk mengambil seluruh pengaturan bot saat ini
+     *
+     * @return array<string, mixed>
      */
     private function currentSettings(): array
     {
@@ -74,7 +82,7 @@ class BotNotificationController extends Controller
     }
 
     // Ambil setting bot
-    public function getSettings()
+    public function getSettings(): JsonResponse
     {
         return response()->json(array_merge(
             ['success' => true],
@@ -84,18 +92,18 @@ class BotNotificationController extends Controller
     }
 
     // Toggle Cepat Matikan / Aktifkan Bot CD (Mode Tidur) - Admin & Operator
-    public function toggleAutoNotify(Request $request)
+    public function toggleAutoNotify(Request $request): RedirectResponse|JsonResponse
     {
-        if (!auth()->check()) {
+        if (! auth()->check()) {
             abort(401, 'Silakan login terlebih dahulu.');
         }
 
         $current = BotSetting::getBoolean('is_auto_notify', true);
-        $newStatus = !$current;
+        $newStatus = ! $current;
         BotSetting::set('is_auto_notify', $newStatus ? '1' : '0');
 
         $actorName = auth()->user()->name ?? 'Operator';
-        $roleName  = (auth()->user()->isAdmin()) ? 'Admin' : 'Operator';
+        $roleName = (auth()->user()->isAdmin()) ? 'Admin' : 'Operator';
         $msg = $newStatus
             ? "🔔 Bot Pengingat CD berhasil diaktifkan kembali oleh {$roleName} {$actorName}!"
             : "😴 Bot Pengingat CD dimatikan (Mode Tidur) oleh {$roleName} {$actorName}! Pengingat & spam dinonaktifkan.";
@@ -104,7 +112,7 @@ class BotNotificationController extends Controller
             'category' => 'Bot WA',
             'action' => 'toggle_bot_cd',
             'target' => 'Global Bot CD',
-            'summary' => $newStatus ? "Mengaktifkan Bot Pengingat CD (Global)" : "Mematikan Bot Pengingat CD (Mode Tidur Global)",
+            'summary' => $newStatus ? 'Mengaktifkan Bot Pengingat CD (Global)' : 'Mematikan Bot Pengingat CD (Mode Tidur Global)',
             'details' => ['before' => $current, 'after' => $newStatus],
         ]);
 
@@ -120,7 +128,7 @@ class BotNotificationController extends Controller
     }
 
     // Simpan setting bot (Admin Only)
-    public function saveSettings(Request $request)
+    public function saveSettings(Request $request): JsonResponse
     {
         $this->requireAdmin();
 
@@ -144,7 +152,7 @@ class BotNotificationController extends Controller
         if ($request->has('fonnte_backup_tokens')) {
             $cleanedBackups = FonnteService::parseBackupTokens((string) $request->input('fonnte_backup_tokens', ''));
             $activeMain = trim((string) BotSetting::get('fonnte_token', ''));
-            $cleanedBackups = array_values(array_filter($cleanedBackups, fn($t) => $t !== $activeMain));
+            $cleanedBackups = array_values(array_filter($cleanedBackups, fn ($t) => $t !== $activeMain));
             BotSetting::set('fonnte_backup_tokens', implode("\n", $cleanedBackups));
         }
 
@@ -182,12 +190,12 @@ class BotNotificationController extends Controller
 
         $targetPhone = (string) BotSetting::get('target_phone', '');
         if ($targetPhone !== '') {
-            \Illuminate\Support\Facades\Cache::forget("fonnte_members_{$targetPhone}");
+            Cache::forget("fonnte_members_{$targetPhone}");
         }
 
         $webhookUrl = $this->getWebhookUrl();
         $fonnteToken = BotSetting::get('fonnte_token', '');
-        if (!empty($fonnteToken)) {
+        if (! empty($fonnteToken)) {
             FonnteService::updateDeviceWebhook($webhookUrl, $fonnteToken);
             FonnteService::checkDeviceStatus($fonnteToken);
         }
@@ -196,7 +204,7 @@ class BotNotificationController extends Controller
             'category' => 'Bot WA',
             'action' => 'update_setting_bot',
             'target' => 'Setting Bot Fonnte',
-            'summary' => 'Memperbarui konfigurasi Bot WhatsApp Fonnte (' . count(FonnteService::parseBackupTokens()) . ' token cadangan)',
+            'summary' => 'Memperbarui konfigurasi Bot WhatsApp Fonnte ('.count(FonnteService::parseBackupTokens()).' token cadangan)',
             'details' => [
                 'target_phone' => $targetPhone,
                 'backup_token_count' => count(FonnteService::parseBackupTokens()),
@@ -216,7 +224,7 @@ class BotNotificationController extends Controller
     }
 
     // Cek status device Fonnte (Admin Only)
-    public function testConnection(Request $request)
+    public function testConnection(Request $request): JsonResponse
     {
         $this->requireAdmin();
         $token = $request->input('fonnte_token') ?: BotSetting::get('fonnte_token');
@@ -226,7 +234,7 @@ class BotNotificationController extends Controller
     }
 
     // Ambil daftar grup WhatsApp (Admin Only)
-    public function getGroups(Request $request)
+    public function getGroups(Request $request): JsonResponse
     {
         $this->requireAdmin();
         $token = $request->input('fonnte_token') ?: BotSetting::get('fonnte_token');
@@ -236,7 +244,7 @@ class BotNotificationController extends Controller
     }
 
     // Tes kirim pesan manual via bot (Admin Only)
-    public function testSend(Request $request)
+    public function testSend(Request $request): JsonResponse
     {
         $this->requireAdmin();
         $phone = $request->input('target_phone') ?: BotSetting::get('target_phone');
@@ -247,15 +255,15 @@ class BotNotificationController extends Controller
             return response()->json(['success' => false, 'message' => 'Nomor WhatsApp tujuan belum diisi!'], 400);
         }
 
-        $nowStr = now()->setTimezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB';
+        $nowStr = now()->setTimezone('Asia/Jakarta')->format('d M Y, H:i').' WIB';
         $testMsg = "🤖 *TES BOT WHATSAPP RoK JOKI BERHASIL!* 🚀\n";
         $testMsg .= "━━━━━━━━━━━━━━━━━\n";
         $testMsg .= "✅ Sistem Bot Fonnte berhasil terhubung & siap mengirim pengingat panen otomatis serta sistem anti-lupa (spam pengingat)!\n";
         $testMsg .= "📅 Waktu: {$nowStr}\n";
         $testMsg .= "@all\n";
         $testMsg .= "━━━━━━━━━━━━━━━━━\n";
-        $testMsg .= "🔗 *Buka Dashboard:* " . $this->getDashboardUrl() . "\n";
-        $testMsg .= "_Semangat macul & panen RSS!_ 🌾🚜";
+        $testMsg .= '🔗 *Buka Dashboard:* '.$this->getDashboardUrl()."\n";
+        $testMsg .= '_Semangat macul & panen RSS!_ 🌾🚜';
 
         // Bila admin menguji token spesifik dari input form, jangan auto-failover agar hasil tes akurat untuk token tersebut
         $allowFailover = ($token === null);
@@ -265,7 +273,7 @@ class BotNotificationController extends Controller
     }
 
     // Kirim notifikasi bot untuk 1 KD tertentu
-    public function notifySingleKd(Request $request, $kd)
+    public function notifySingleKd(Request $request, int $kd): JsonResponse
     {
         $phone = $request->input('target_phone') ?: BotSetting::get('target_phone');
         if (empty($phone)) {
@@ -284,7 +292,7 @@ class BotNotificationController extends Controller
         $maxCooldownEnd = null;
 
         foreach ($chars as $c) {
-            if (!$c->last_farmed_at || now()->greaterThanOrEqualTo($c->last_farmed_at->copy()->addMinutes($cooldownMinutes))) {
+            if (! $c->last_farmed_at || now()->greaterThanOrEqualTo($c->last_farmed_at->copy()->addMinutes($cooldownMinutes))) {
                 $readyCount++;
             } else {
                 $end = $c->last_farmed_at->copy()->addMinutes($cooldownMinutes);
@@ -299,7 +307,7 @@ class BotNotificationController extends Controller
 
         if ($result['success'] && $kingdom) {
             $kingdom->last_notified_at = now();
-            if ($readyCount > 0 && !$kingdom->ready_since) {
+            if ($readyCount > 0 && ! $kingdom->ready_since) {
                 $kingdom->ready_since = now();
             }
             $kingdom->save();
@@ -309,7 +317,7 @@ class BotNotificationController extends Controller
     }
 
     // Kirim rekap bot untuk semua KD
-    public function notifyAllKds(Request $request)
+    public function notifyAllKds(Request $request): JsonResponse
     {
         $phone = $request->input('target_phone') ?: BotSetting::get('target_phone');
         if (empty($phone)) {
@@ -326,10 +334,10 @@ class BotNotificationController extends Controller
     }
 
     // Tandai KD sudah dibalas secara manual lewat Web Dashboard
-    public function acknowledgeKd(Request $request, $kd)
+    public function acknowledgeKd(Request $request, int $kd): JsonResponse
     {
         $kingdom = Kingdom::where('kd_number', $kd)->first();
-        if (!$kingdom) {
+        if (! $kingdom) {
             $kingdom = Kingdom::firstOrCreate(['kd_number' => $kd]);
         }
 
@@ -351,13 +359,13 @@ class BotNotificationController extends Controller
         $spamOverdueInterval = (int) BotSetting::get('spam_overdue_interval', 15);
 
         $targetPhone = BotSetting::get('target_phone');
-        if (!empty($targetPhone)) {
+        if (! empty($targetPhone)) {
             $msg = "👍 *INFO: KD #{$kd} SEDANG DIKERJAKAN!* 🎯\n";
             $msg .= "━━━━━━━━━━━━━━━━━\n";
             $msg .= "👤 *Operator:* {$worker} (via Web Dashboard)\n";
             $msg .= "⏱️ *Tenggat Waktu:* {$maxWorkMinutes} Menit dari sekarang\n";
             $msg .= "━━━━━━━━━━━━━━━━━\n";
-            $msg .= "🔗 *Buka Dashboard:* " . $this->getDashboardUrl() . "\n";
+            $msg .= '🔗 *Buka Dashboard:* '.$this->getDashboardUrl()."\n";
             $msg .= "_Spam pengingat dijeda {$maxWorkMinutes} menit. Selesaikan panen sebelum spam overdue aktif!_ 🌾🚜";
 
             FonnteService::sendMessage($targetPhone, $msg);
@@ -372,7 +380,7 @@ class BotNotificationController extends Controller
     }
 
     // Webhook Fonnte untuk menerima balasan chat dari member grup atau nomor user
-    public function handleWebhook(Request $request)
+    public function handleWebhook(Request $request): JsonResponse
     {
         $payload = $request->all();
         if (empty($payload) || empty($payload['sender'])) {
@@ -385,10 +393,10 @@ class BotNotificationController extends Controller
             }
         }
 
-        Log::info('Fonnte Webhook Received: ' . json_encode($payload));
+        Log::info('Fonnte Webhook Received: '.json_encode($payload));
 
         // Abaikan webhook status pengiriman pesan (delivery receipt: sent, delivered, pending, failed)
-        if (!empty($payload['status']) && in_array(strtolower($payload['status']), ['sent', 'delivered', 'pending', 'failed', 'read']) && empty($payload['message'])) {
+        if (! empty($payload['status']) && in_array(strtolower($payload['status']), ['sent', 'delivered', 'pending', 'failed', 'read']) && empty($payload['message'])) {
             return response()->json(['status' => true, 'message' => 'Status delivery diabaikan']);
         }
 
@@ -410,12 +418,12 @@ class BotNotificationController extends Controller
         // Resolusi nama pengirim: cek ikatan nomor WA di wa_phone_map, lalu WA name/pushname
         $phoneMapRaw = (string) BotSetting::get('wa_phone_map', '');
         $phoneMap = $phoneMapRaw !== '' ? (json_decode($phoneMapRaw, true) ?: []) : [];
-        if ($senderPhone !== '' && !empty($phoneMap[$senderPhone])) {
+        if ($senderPhone !== '' && ! empty($phoneMap[$senderPhone])) {
             $name = (string) $phoneMap[$senderPhone];
-        } elseif (!empty($rawName) && $rawName !== 'Anggota Grup') {
+        } elseif (! empty($rawName) && $rawName !== 'Anggota Grup') {
             $name = $rawName;
-        } elseif (!empty($senderPhone)) {
-            $name = '+' . $senderPhone;
+        } elseif (! empty($senderPhone)) {
+            $name = '+'.$senderPhone;
         } else {
             $name = 'Operator';
         }
@@ -460,34 +468,34 @@ class BotNotificationController extends Controller
 
         // 2. Abaikan jika pesan dikirim oleh nomor bot aktif sendiri (agar tidak looping self-reply)
         $knownBotNumbers = array_values(array_filter(array_unique(['6289506819226', $cleanDevice, $botSnapDevice])));
-        if ((!empty($cleanMember) && in_array($cleanMember, $knownBotNumbers, true))
-            || (!empty($cleanSender) && in_array($cleanSender, $knownBotNumbers, true))) {
+        if ((! empty($cleanMember) && in_array($cleanMember, $knownBotNumbers, true))
+            || (! empty($cleanSender) && in_array($cleanSender, $knownBotNumbers, true))) {
             return response()->json(['status' => true, 'message' => 'Abaikan pesan sendiri dari bot']);
         }
 
         // 3. Debounce antrean duplikat pesan yang sama dalam 15 detik
-        $debounceKey = 'fonnte_msg_' . md5($sender . '_' . $member . '_' . $message);
-        if (\Illuminate\Support\Facades\Cache::has($debounceKey)) {
+        $debounceKey = 'fonnte_msg_'.md5($sender.'_'.$member.'_'.$message);
+        if (Cache::has($debounceKey)) {
             return response()->json(['status' => true, 'message' => 'Pesan duplikat diabaikan (debounce)']);
         }
-        \Illuminate\Support\Facades\Cache::put($debounceKey, true, now()->addSeconds(15));
+        Cache::put($debounceKey, true, now()->addSeconds(15));
 
         $targetPhone = (string) BotSetting::get('target_phone', '');
-        if (!empty($targetPhone)) {
+        if (! empty($targetPhone)) {
             $cleanTarget = preg_replace('/[^0-9]/', '', $targetPhone);
 
             // Validasi apakah pesan berasal dari grup target, member grup target, atau japri langsung ke bot
             $isTargetGroup = ($cleanSender && $cleanTarget && $cleanSender === $cleanTarget)
                 || str_contains($targetPhone, $sender)
-                || (!empty($cleanSender) && str_contains($sender, $cleanTarget))
-                || (!empty($cleanTarget) && str_contains($cleanSender, $cleanTarget));
+                || (! empty($cleanSender) && str_contains($sender, $cleanTarget))
+                || (! empty($cleanTarget) && str_contains($cleanSender, $cleanTarget));
             $isTargetDirect = ($member && str_contains($targetPhone, $member))
-                || (!empty($cleanMember) && !empty($cleanTarget) && str_contains($cleanTarget, $cleanMember));
+                || (! empty($cleanMember) && ! empty($cleanTarget) && str_contains($cleanTarget, $cleanMember));
             $isSenderDirect = ($sender === $targetPhone)
-                || (!empty($cleanSender) && !empty($cleanTarget) && $cleanSender === $cleanTarget);
-            $isPrivateChat = !str_contains($sender, '@g.us');
+                || (! empty($cleanSender) && ! empty($cleanTarget) && $cleanSender === $cleanTarget);
+            $isPrivateChat = ! str_contains($sender, '@g.us');
 
-            if (!$isTargetGroup && !$isTargetDirect && !$isSenderDirect && !$isPrivateChat) {
+            if (! $isTargetGroup && ! $isTargetDirect && ! $isSenderDirect && ! $isPrivateChat) {
                 return response()->json(['status' => true, 'message' => 'Pesan dari luar target diabaikan']);
             }
         }
@@ -495,22 +503,23 @@ class BotNotificationController extends Controller
         // 4. Cek apakah pesan mengandung negasi / pembatalan untuk kalimat natural (contoh: "belum selesai 4180", "ga bisa otw")
         // Lewati guard ini untuk perintah eksplisit berawalan ! / / (misal "!lapor sventh banned Akun belum verified") atau blok RSS f/w/s/g
         $isPrefixedCmd = str_starts_with($message, '!') || str_starts_with($message, '/');
-        $isRssBlockMsg = app(\App\Services\RssCalculatorService::class)->parseWhatsAppRssMessage($message) !== null;
-        if (!$isPrefixedCmd && !$isRssBlockMsg && preg_match('/\b(ga|gak|ngga|nggak|bukan|belum|blm|jangan|batal|cancel)\b/i', $message)) {
+        $isRssBlockMsg = app(RssCalculatorService::class)->parseWhatsAppRssMessage($message) !== null;
+        if (! $isPrefixedCmd && ! $isRssBlockMsg && preg_match('/\b(ga|gak|ngga|nggak|bukan|belum|blm|jangan|batal|cancel)\b/i', $message)) {
             return response()->json(['status' => true, 'message' => 'Pesan mengandung negasi/pembatalan, diabaikan']);
         }
 
         // 5. KONTROL PENUH VIA WHATSAPP (Panen/Selesai, +CD, Set CD, Get Ready, Kunci/Buka, Tidur/Bangun, Cek Jadwal/Rekap/Akun, Lapor Akun)
-        $phoneToSend = (str_contains($sender, '@g.us') && !empty($sender))
+        $phoneToSend = ($sender !== '' && str_contains($sender, '@g.us'))
             ? $sender
-            : (!empty($sender) ? $sender : $targetPhone);
+            : ($sender !== '' ? $sender : $targetPhone);
 
         $cmdResult = app(WhatsAppCommandService::class)->handle($message, $name, $senderPhone);
         if ($cmdResult !== null) {
             $sendRes = ['success' => false];
-            if (!empty($phoneToSend) && !empty($cmdResult['reply'])) {
+            if (! empty($phoneToSend) && ! empty($cmdResult['reply'])) {
                 $sendRes = FonnteService::sendMessage($phoneToSend, $cmdResult['reply'], null, $inboxid ?: null);
             }
+
             return response()->json([
                 'status' => true,
                 'command' => $cmdResult['action'] ?? 'cmd',
@@ -539,7 +548,7 @@ class BotNotificationController extends Controller
         $isAckKeyword = $isActionKeyword || $isShortAck;
 
         // Jika tidak ada nomor KD valid dan juga bukan kata kunci konfirmasi, abaikan agar obrolan biasa di grup tidak memicu bot
-        if ($targetKd === null && !$isAckKeyword) {
+        if ($targetKd === null && ! $isAckKeyword) {
             return response()->json(['status' => true, 'message' => 'Bukan pesan konfirmasi KD']);
         }
 
@@ -554,7 +563,7 @@ class BotNotificationController extends Controller
 
         foreach ($groupedByKD as $kd => $kChars) {
             // Jika user menyebut KD spesifik, hanya proses KD tersebut
-            if ($targetKd !== null && (int)$kd !== $targetKd) {
+            if ($targetKd !== null && (int) $kd !== $targetKd) {
                 continue;
             }
 
@@ -565,7 +574,7 @@ class BotNotificationController extends Controller
             // Hitung jumlah char yang siap panen
             $readyCount = 0;
             foreach ($kChars as $c) {
-                if (!$c->last_farmed_at || now()->greaterThanOrEqualTo($c->last_farmed_at->copy()->addMinutes($cooldownMinutes))) {
+                if (! $c->last_farmed_at || now()->greaterThanOrEqualTo($c->last_farmed_at->copy()->addMinutes($cooldownMinutes))) {
                     $readyCount++;
                 }
             }
@@ -574,12 +583,13 @@ class BotNotificationController extends Controller
             // Jika semua char masih cooldown atau baru selesai panen, JANGAN PERNAH tandai sedang dikerjakan!
             if ($readyCount === 0) {
                 if ($kingdom && ($kingdom->replied_at || $kingdom->ready_since || ($kingdom->reminder_count ?? 0) > 0)) {
-                    $kingdom->replied_at       = null;
-                    $kingdom->replied_by       = null;
-                    $kingdom->ready_since      = null;
-                    $kingdom->reminder_count   = 0;
+                    $kingdom->replied_at = null;
+                    $kingdom->replied_by = null;
+                    $kingdom->ready_since = null;
+                    $kingdom->reminder_count = 0;
                     $kingdom->save();
                 }
+
                 continue;
             }
 
@@ -602,19 +612,19 @@ class BotNotificationController extends Controller
                     ($kingdom->last_notified_at && $kingdom->last_notified_at->greaterThanOrEqualTo(now()->subHours(2)))
                     || $kingdom->ready_since !== null
                 );
-                if (!$hasActiveNotif) {
+                if (! $hasActiveNotif) {
                     continue;
                 }
             }
 
             // Lolos semua kriteria -> Tandai KD sedang dikerjakan oleh joki
-            if (!$kingdom) {
+            if (! $kingdom) {
                 $kingdom = Kingdom::firstOrCreate(['kd_number' => $kd]);
             }
 
             $kingdom->replied_at = now();
             $kingdom->replied_by = $name;
-            if (!$kingdom->ready_since) {
+            if (! $kingdom->ready_since) {
                 $kingdom->ready_since = now();
             }
             $kingdom->save();
@@ -629,18 +639,18 @@ class BotNotificationController extends Controller
         // Jika tidak ada KD yang siap panen atau task sedang jalan, bot diam dan tidak mengirim apa-apa.
 
         // Jika ada KD yang diakui balasan, kirim balasan otomatis ke grup
-        if (!empty($acknowledgedKds)) {
-            $kdListStr = implode(', ', array_map(fn($item) => "KD #{$item['kd']}", $acknowledgedKds));
+        if (! empty($acknowledgedKds)) {
+            $kdListStr = implode(', ', array_map(fn ($item) => "KD #{$item['kd']}", $acknowledgedKds));
             $replyMsg = "👍 *BALASAN DITERIMA DARI {$name}!* 🎯\n";
             $replyMsg .= "━━━━━━━━━━━━━━━━━\n";
             $replyMsg .= "🏰 *Target:* {$kdListStr}\n";
             $replyMsg .= "⏳ *Status:* Ditandai sedang dikerjakan!\n";
             $replyMsg .= "⏱️ *Tenggat Waktu:* {$maxWorkMinutes} Menit dari sekarang.\n";
             $replyMsg .= "━━━━━━━━━━━━━━━━━\n";
-            $replyMsg .= "🔗 *Buka & Ceklis di Web:* " . $this->getDashboardUrl() . "\n";
+            $replyMsg .= '🔗 *Buka & Ceklis di Web:* '.$this->getDashboardUrl()."\n";
             $replyMsg .= "_Jika dalam {$maxWorkMinutes} menit belum selesai/diceklis di web, bot akan spam tiap {$spamOverdueInterval} menit. Semangat macul!_ 🌾🚜";
 
-            $phoneToSend = (str_contains($sender, '@g.us') && !empty($sender)) ? $sender : ($targetPhone ?: $sender);
+            $phoneToSend = ($sender !== '' && str_contains($sender, '@g.us')) ? $sender : ($targetPhone ?: $sender);
             FonnteService::sendMessage($phoneToSend, $replyMsg, null, $inboxid ?: null);
 
             return response()->json([
@@ -658,7 +668,7 @@ class BotNotificationController extends Controller
     }
 
     // Heartbeat Auto-Notify: Dipanggil oleh browser satset.js
-    public function checkAndAutoNotify(Request $request)
+    public function checkAndAutoNotify(Request $request): JsonResponse
     {
         $gameCtrl = app(GameAccountController::class);
         $worker = $gameCtrl->getActiveWorker($request);
@@ -683,6 +693,8 @@ class BotNotificationController extends Controller
     /**
      * Kirim rekap pengerjaan operator otomatis tepat pada jam malam yang diatur admin (default 00:00 WIB),
      * atau kirim manual jika $forceManual = true.
+     *
+     * @return array<string, mixed>
      */
     public static function maybeSendMidnightRecap(bool $forceManual = false, ?string $reportDateWib = null): array
     {
@@ -694,8 +706,8 @@ class BotNotificationController extends Controller
             $nowWib = now()->setTimezone(OperatorRecapService::TZ);
             $recapHour = $settings['daily_recap_hour'];
 
-            if (!$forceManual) {
-                if (!$settings['daily_recap_enabled']) {
+            if (! $forceManual) {
+                if (! $settings['daily_recap_enabled']) {
                     return ['sent' => false, 'reason' => 'disabled'];
                 }
                 if ((int) $nowWib->format('G') !== $recapHour) {
@@ -714,7 +726,7 @@ class BotNotificationController extends Controller
                 }
             }
 
-            if (!$forceManual && BotSetting::get('daily_recap_last_sent_date') === $reportDateWib) {
+            if (! $forceManual && BotSetting::get('daily_recap_last_sent_date') === $reportDateWib) {
                 return ['sent' => false, 'reason' => 'already_sent_today', 'date' => $reportDateWib];
             }
 
@@ -724,7 +736,7 @@ class BotNotificationController extends Controller
                 return ['sent' => false, 'reason' => 'missing_wa_credentials'];
             }
 
-            if (!$forceManual && !\Illuminate\Support\Facades\Cache::add("daily_recap_lock_{$reportDateWib}", true, 120)) {
+            if (! $forceManual && ! Cache::add("daily_recap_lock_{$reportDateWib}", true, 120)) {
                 return ['sent' => false, 'reason' => 'locked'];
             }
 
@@ -732,7 +744,7 @@ class BotNotificationController extends Controller
             $message = $recapService->formatWhatsAppRecapMessage($recap);
 
             $res = FonnteService::sendMessage($phone, $message);
-            if (!($res['success'] ?? false)) {
+            if (! ($res['success'] ?? false)) {
                 return [
                     'sent' => false,
                     'reason' => 'fonnte_failed',
@@ -740,10 +752,10 @@ class BotNotificationController extends Controller
                 ];
             }
 
-            if (!$forceManual) {
+            if (! $forceManual) {
                 BotSetting::set('daily_recap_last_sent_date', $reportDateWib);
             }
-            BotSetting::set('daily_recap_last_sent_at', $nowWib->format('d M Y H:i') . ' WIB');
+            BotSetting::set('daily_recap_last_sent_at', $nowWib->format('d M Y H:i').' WIB');
 
             ActivityLog::record([
                 'actor_name' => $forceManual && auth()->check() ? auth()->user()->name : 'Bot System',
@@ -751,7 +763,7 @@ class BotNotificationController extends Controller
                 'category' => 'Bot WA',
                 'action' => $forceManual ? 'kirim_rekap_manual' : 'kirim_rekap_malam',
                 'target' => "Rekap {$recap['periods']['day_label']}",
-                'summary' => ($forceManual ? 'Kirim manual' : 'Bot otomatis kirim') . " rekap operator tgl {$recap['periods']['day_label']} (Total 1 Hari: {$recap['totals']['daily_macul']}x)",
+                'summary' => ($forceManual ? 'Kirim manual' : 'Bot otomatis kirim')." rekap operator tgl {$recap['periods']['day_label']} (Total 1 Hari: {$recap['totals']['daily_macul']}x)",
                 'details' => [
                     'report_date' => $reportDateWib,
                     'daily_total' => $recap['totals']['daily_macul'],
@@ -766,17 +778,21 @@ class BotNotificationController extends Controller
                 'message' => 'Rekap operator berhasil dikirim ke grup WhatsApp!',
             ];
         } catch (\Throwable $e) {
-            Log::warning('Midnight recap error: ' . $e->getMessage());
+            Log::warning('Midnight recap error: '.$e->getMessage());
+
             return ['sent' => false, 'reason' => 'exception', 'message' => $e->getMessage()];
         }
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public static function evaluateAndNotifyKingdoms(?string $worker = null): array
     {
         $recapStatus = self::maybeSendMidnightRecap(false);
 
         $isAuto = BotSetting::getBoolean('is_auto_notify', true);
-        if (!$isAuto) {
+        if (! $isAuto) {
             return ['success' => true, 'auto_enabled' => false, 'notified_count' => 0, 'notified_kds' => [], 'daily_recap' => $recapStatus];
         }
 
@@ -803,14 +819,14 @@ class BotNotificationController extends Controller
         $lastSentIso = BotSetting::get('bot_last_bundled_sent_at');
         if ($lastSentIso) {
             try {
-                $lastSentTime = \Carbon\Carbon::parse($lastSentIso);
+                $lastSentTime = Carbon::parse($lastSentIso);
                 if ($lastSentTime->greaterThan(now()->subSeconds(90))) {
                     return [
                         'success' => true,
                         'throttled' => true,
                         'message' => 'Notifikasi bot baru saja dikirim dalam 90 detik terakhir.',
                         'notified_count' => 0,
-                        'notified_kds' => []
+                        'notified_kds' => [],
                     ];
                 }
             } catch (\Throwable $e) {
@@ -822,13 +838,13 @@ class BotNotificationController extends Controller
         $kingdoms = Kingdom::all()->keyBy('kd_number');
 
         $spamUnrepliedInterval = (int) BotSetting::get('spam_unreplied_interval', 30);
-        $maxWorkMinutes        = (int) BotSetting::get('max_work_minutes', 30);
-        $spamOverdueInterval   = (int) BotSetting::get('spam_overdue_interval', 15);
+        $maxWorkMinutes = (int) BotSetting::get('max_work_minutes', 30);
+        $spamOverdueInterval = (int) BotSetting::get('spam_overdue_interval', 15);
 
         $unrepliedCandidates = [];
-        $overdueCandidates   = [];
+        $overdueCandidates = [];
 
-        $hasNewReadyTrigger   = false;
+        $hasNewReadyTrigger = false;
         $hasNewOverdueTrigger = false;
 
         foreach ($groupedByKD as $kd => $kChars) {
@@ -856,7 +872,7 @@ class BotNotificationController extends Controller
                         $latestFarmedAt = $c->last_farmed_at;
                     }
                 }
-                if (!$c->last_farmed_at || now()->greaterThanOrEqualTo($c->last_farmed_at->copy()->addMinutes($cooldownMinutes))) {
+                if (! $c->last_farmed_at || now()->greaterThanOrEqualTo($c->last_farmed_at->copy()->addMinutes($cooldownMinutes))) {
                     $readyCount++;
                 }
             }
@@ -864,18 +880,19 @@ class BotNotificationController extends Controller
             // KASUS 0: Semua char masih cooldown -- bersihkan state KD
             if ($readyCount === 0) {
                 if ($kingdom && ($kingdom->replied_at || $kingdom->ready_since || ($kingdom->reminder_count ?? 0) > 0 || $kingdom->last_notified_at)) {
-                    $kingdom->replied_at       = null;
-                    $kingdom->replied_by       = null;
-                    $kingdom->ready_since      = null;
-                    $kingdom->reminder_count   = 0;
+                    $kingdom->replied_at = null;
+                    $kingdom->replied_by = null;
+                    $kingdom->ready_since = null;
+                    $kingdom->reminder_count = 0;
                     $kingdom->last_notified_at = null;
                     $kingdom->save();
                 }
+
                 continue;
             }
 
             // Pastikan record Kingdom ada
-            if (!$kingdom) {
+            if (! $kingdom) {
                 $kingdom = Kingdom::firstOrCreate(['kd_number' => $kd]);
             }
 
@@ -886,24 +903,24 @@ class BotNotificationController extends Controller
             );
 
             if ($isNewCycle) {
-                $kingdom->ready_since      = now();
-                $kingdom->reminder_count   = 0;
+                $kingdom->ready_since = now();
+                $kingdom->reminder_count = 0;
                 $kingdom->last_notified_at = null;
-                $kingdom->replied_at       = null;
-                $kingdom->replied_by       = null;
+                $kingdom->replied_at = null;
+                $kingdom->replied_by = null;
                 $kingdom->save();
             } elseif ($kingdom->ready_since === null) {
-                $kingdom->ready_since    = now();
+                $kingdom->ready_since = now();
                 $kingdom->reminder_count = 0;
                 $kingdom->save();
             }
 
             $lastNotified = $kingdom->last_notified_at;
-            $repliedAt    = $kingdom->replied_at;
+            $repliedAt = $kingdom->replied_at;
 
             // KASUS A: Belum dibalas (replied_at === null)
             if ($repliedAt === null) {
-                $minsSinceReady = $kingdom->ready_since ? (int) round(now()->diffInMinutes($kingdom->ready_since, true)) : 0;
+                $minsSinceReady = (int) round(now()->diffInMinutes($kingdom->ready_since, true));
                 $minsSinceLastNotif = $lastNotified ? (int) round(now()->diffInMinutes($lastNotified, true)) : null;
 
                 $isNewReady = ($lastNotified === null);
@@ -912,16 +929,16 @@ class BotNotificationController extends Controller
                 }
 
                 $unrepliedCandidates[] = [
-                    'category'              => 'unreplied',
-                    'kd'                    => $kd,
-                    'ready_count'           => $readyCount,
-                    'total_chars'           => $kChars->count(),
-                    'cooldown_hours'        => $cooldownHours,
-                    'kingdom'               => $kingdom,
-                    'mins_since_ready'      => $minsSinceReady,
+                    'category' => 'unreplied',
+                    'kd' => $kd,
+                    'ready_count' => $readyCount,
+                    'total_chars' => $kChars->count(),
+                    'cooldown_hours' => $cooldownHours,
+                    'kingdom' => $kingdom,
+                    'mins_since_ready' => $minsSinceReady,
                     'mins_since_last_notif' => $minsSinceLastNotif,
-                    'is_new_ready'          => $isNewReady,
-                    'reminder_count'        => (int) ($kingdom->reminder_count ?? 0),
+                    'is_new_ready' => $isNewReady,
+                    'reminder_count' => (int) ($kingdom->reminder_count ?? 0),
                 ];
             }
             // KASUS B: Sudah dibalas (replied_at !== null)
@@ -942,18 +959,18 @@ class BotNotificationController extends Controller
                     }
 
                     $overdueCandidates[] = [
-                        'category'              => 'overdue',
-                        'kd'                    => $kd,
-                        'ready_count'           => $readyCount,
-                        'total_chars'           => $kChars->count(),
-                        'cooldown_hours'        => $cooldownHours,
-                        'kingdom'               => $kingdom,
-                        'mins_since_reply'      => $minsSinceReply,
-                        'mins_overdue'          => $minsOverdue,
-                        'replied_by'            => $kingdom->replied_by ?: 'Anggota Tim',
+                        'category' => 'overdue',
+                        'kd' => $kd,
+                        'ready_count' => $readyCount,
+                        'total_chars' => $kChars->count(),
+                        'cooldown_hours' => $cooldownHours,
+                        'kingdom' => $kingdom,
+                        'mins_since_reply' => $minsSinceReply,
+                        'mins_overdue' => $minsOverdue,
+                        'replied_by' => $kingdom->replied_by ?: 'Anggota Tim',
                         'mins_since_last_notif' => $minsSinceLastNotif,
-                        'is_new_overdue'        => $isNewOverdue,
-                        'reminder_count'        => (int) ($kingdom->reminder_count ?? 0),
+                        'is_new_overdue' => $isNewOverdue,
+                        'reminder_count' => (int) ($kingdom->reminder_count ?? 0),
                     ];
                 }
             }
@@ -964,7 +981,7 @@ class BotNotificationController extends Controller
         //    - Ada yang baru ready ($hasNewReadyTrigger = true), ATAU
         //    - Jeda dari pengingat terbaru sudah mencapai $spamUnrepliedInterval (misal 30 menit)
         $unrepliedDue = false;
-        if (!empty($unrepliedCandidates)) {
+        if (! empty($unrepliedCandidates)) {
             if ($hasNewReadyTrigger) {
                 $unrepliedDue = true;
             } else {
@@ -984,7 +1001,7 @@ class BotNotificationController extends Controller
         //    - Ada yang baru overdue ($hasNewOverdueTrigger = true), ATAU
         //    - Jeda dari pengingat terbaru sudah mencapai $spamOverdueInterval (misal 15 menit)
         $overdueDue = false;
-        if (!empty($overdueCandidates)) {
+        if (! empty($overdueCandidates)) {
             if ($hasNewOverdueTrigger) {
                 $overdueDue = true;
             } else {
@@ -1001,14 +1018,14 @@ class BotNotificationController extends Controller
         }
 
         // Jika tidak ada yang jatuh tempo kirim, keluar tanpa kirim apa-apa
-        if (!$unrepliedDue && !$overdueDue) {
+        if (! $unrepliedDue && ! $overdueDue) {
             return [
-                'success'         => true,
-                'auto_enabled'    => true,
-                'notified_count'  => 0,
-                'notified_kds'    => [],
+                'success' => true,
+                'auto_enabled' => true,
+                'notified_count' => 0,
+                'notified_kds' => [],
                 'unreplied_count' => count($unrepliedCandidates),
-                'overdue_count'   => count($overdueCandidates),
+                'overdue_count' => count($overdueCandidates),
             ];
         }
 
@@ -1017,6 +1034,7 @@ class BotNotificationController extends Controller
             if ($a['is_new_ready'] !== $b['is_new_ready']) {
                 return $b['is_new_ready'] <=> $a['is_new_ready'];
             }
+
             return $b['mins_since_ready'] <=> $a['mins_since_ready'];
         });
 
@@ -1024,6 +1042,7 @@ class BotNotificationController extends Controller
             if ($a['is_new_overdue'] !== $b['is_new_overdue']) {
                 return $b['is_new_overdue'] <=> $a['is_new_overdue'];
             }
+
             return $b['mins_overdue'] <=> $a['mins_overdue'];
         });
 
@@ -1040,16 +1059,17 @@ class BotNotificationController extends Controller
         // Kirim HANYA 1 CHAT ke WhatsApp via Fonnte (dengan auto-failover token cadangan bila limit)
         $res = FonnteService::sendMessage($phone, $bundledMsg);
 
-        if (!$res['success']) {
+        if (! $res['success']) {
             $errReason = $res['message'] ?? 'Gagal mengirim pesan via Fonnte';
             Log::warning("Bot Auto-Notify bundled message failed: {$errReason}");
             $deviceHealth = FonnteService::checkDeviceStatus();
+
             return [
-                'success'        => false,
-                'message'        => $errReason,
-                'device_health'  => $deviceHealth,
+                'success' => false,
+                'message' => $errReason,
+                'device_health' => $deviceHealth,
                 'notified_count' => 0,
-                'notified_kds'   => [],
+                'notified_kds' => [],
             ];
         }
 
@@ -1059,38 +1079,54 @@ class BotNotificationController extends Controller
         $notifiedKds = [];
         $now = now();
 
-        $allIncluded = array_merge($unrepliedCandidates, $overdueCandidates);
-        foreach ($allIncluded as $c) {
+        foreach ($unrepliedCandidates as $c) {
             $kdModel = $c['kingdom'];
             $kdModel->last_notified_at = $now;
-            $kdModel->reminder_count   = ($kdModel->reminder_count ?? 0) + 1;
+            $kdModel->reminder_count = ($kdModel->reminder_count ?? 0) + 1;
             $kdModel->save();
 
-            $isUnreplied = ($c['category'] === 'unreplied');
             $notifiedKds[] = [
-                'kd'             => $c['kd'],
-                'ready_count'    => $c['ready_count'],
-                'type'           => $isUnreplied ? ($c['is_new_ready'] ? 'initial_ready' : 'spam_unreplied') : ($c['is_new_overdue'] ? 'initial_overdue' : 'spam_overdue'),
+                'kd' => $c['kd'],
+                'ready_count' => $c['ready_count'],
+                'type' => ! empty($c['is_new_ready']) ? 'initial_ready' : 'spam_unreplied',
                 'reminder_count' => $kdModel->reminder_count,
-                'delay_minutes'  => $isUnreplied ? $c['mins_since_ready'] : $c['mins_overdue'],
+                'delay_minutes' => $c['mins_since_ready'],
+            ];
+        }
+
+        foreach ($overdueCandidates as $c) {
+            $kdModel = $c['kingdom'];
+            $kdModel->last_notified_at = $now;
+            $kdModel->reminder_count = ($kdModel->reminder_count ?? 0) + 1;
+            $kdModel->save();
+
+            $notifiedKds[] = [
+                'kd' => $c['kd'],
+                'ready_count' => $c['ready_count'],
+                'type' => ! empty($c['is_new_overdue']) ? 'initial_overdue' : 'spam_overdue',
+                'reminder_count' => $kdModel->reminder_count,
+                'delay_minutes' => $c['mins_overdue'],
             ];
         }
 
         BotSetting::set('bot_last_bundled_sent_at', $now->toIso8601String());
 
         return [
-            'success'        => true,
-            'auto_enabled'   => true,
-            'bundled'        => true,
-            'message'        => 'Notifikasi gabungan 1 chat berhasil dikirim ke grup WhatsApp!',
+            'success' => true,
+            'auto_enabled' => true,
+            'bundled' => true,
+            'message' => 'Notifikasi gabungan 1 chat berhasil dikirim ke grup WhatsApp!',
             'notified_count' => count($notifiedKds),
-            'notified_kds'   => $notifiedKds,
+            'notified_kds' => $notifiedKds,
         ];
     }
 
     /**
      * Format pesan WhatsApp Tunggal (Bundled Single Chat) untuk semua KD yang butuh perhatian.
      * Menggabungkan KD Siap Panen (Belum Dibalas) dan KD Overdue dalam 1 pesan hemat token Fonnte.
+     *
+     * @param  list<array<string, mixed>>  $unrepliedList
+     * @param  list<array<string, mixed>>  $overdueList
      */
     protected static function buildBundledNotificationText(
         array $unrepliedList,
@@ -1100,11 +1136,11 @@ class BotNotificationController extends Controller
         int $maxWorkMinutes,
         ?string $worker = null
     ): string {
-        $nowStr = now()->setTimezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB';
+        $nowStr = now()->setTimezone('Asia/Jakarta')->format('d M Y, H:i').' WIB';
         $currentUrl = self::resolveDashboardUrl();
 
-        $hasUnreplied = !empty($unrepliedList);
-        $hasOverdue   = !empty($overdueList);
+        $hasUnreplied = ! empty($unrepliedList);
+        $hasOverdue = ! empty($overdueList);
 
         if ($hasUnreplied && $hasOverdue) {
             $text = "🚨 *PANGGILAN PANEN & PERINGATAN OVERDUE* 🚨\n";
@@ -1126,12 +1162,12 @@ class BotNotificationController extends Controller
                 $kd = $item['kd'];
                 $readyCount = $item['ready_count'];
                 $cdHours = $item['cooldown_hours'];
-                $cdStr = ((float)$cdHours == (int)$cdHours) ? (int)$cdHours : $cdHours;
+                $cdStr = ((float) $cdHours == (int) $cdHours) ? (int) $cdHours : $cdHours;
                 $minsReady = $item['mins_since_ready'];
                 $isNew = $item['is_new_ready'];
 
                 if ($isNew || $minsReady <= 2) {
-                    $statusStr = "✨ Baru Saja Siap";
+                    $statusStr = '✨ Baru Saja Siap';
                 } else {
                     $statusStr = "⏳ Menunggu Balasan: {$minsReady} Menit";
                 }
@@ -1176,16 +1212,16 @@ class BotNotificationController extends Controller
             $text .= "💬 _Ketik balasan di WA (contoh: *otw* atau *otw {$firstKd}*) agar bot tidak spam tiap {$spamUnrepliedInterval} menit!_ 🌾🚜\n";
         }
 
-        $text .= "@all";
+        $text .= '@all';
 
         return $text;
     }
 
     // Format pesan: Notif Siap Panen Pertama atau Spam jika belum dibalas
-    protected static function buildReadyOrSpam5Text($kd, $readyCount, $totalChars, $cooldownHours, $kingdom, $isSpam, $worker, $spamInterval = 15)
+    protected static function buildReadyOrSpam5Text(int $kd, int $readyCount, int $totalChars, float $cooldownHours, Kingdom $kingdom, bool $isSpam, string $worker, int $spamInterval = 15): string
     {
         $currentUrl = self::resolveDashboardUrl();
-        $cdStr = ((float)$cooldownHours == (int)$cooldownHours) ? (int)$cooldownHours : $cooldownHours;
+        $cdStr = ((float) $cooldownHours == (int) $cooldownHours) ? (int) $cooldownHours : $cooldownHours;
 
         if ($isSpam) {
             $minsSinceReady = $kingdom->ready_since ? abs((int) round(now()->diffInMinutes($kingdom->ready_since))) : $spamInterval;
@@ -1219,10 +1255,10 @@ class BotNotificationController extends Controller
     }
 
     // Format pesan: Spam Overdue (Sudah dibalas tapi > maxWorkMinutes belum diceklis selesai)
-    protected static function buildOverdueSpam5Text($kd, $readyCount, $totalChars, $cooldownHours, $kingdom, $minsSinceReply, $maxWorkMinutes = 30, $spamOverdueInterval = 5)
+    protected static function buildOverdueSpam5Text(int $kd, int $readyCount, int $totalChars, float $cooldownHours, Kingdom $kingdom, int $minsSinceReply, int $maxWorkMinutes = 30, int $spamOverdueInterval = 5): string
     {
         $currentUrl = self::resolveDashboardUrl();
-        $cdStr = ((float)$cooldownHours == (int)$cooldownHours) ? (int)$cooldownHours : $cooldownHours;
+        $cdStr = ((float) $cooldownHours == (int) $cooldownHours) ? (int) $cooldownHours : $cooldownHours;
         $repliedBy = $kingdom->replied_by ?: 'Anggota Tim';
         $count = ($kingdom->reminder_count ?? 0) + 1;
 
@@ -1243,13 +1279,13 @@ class BotNotificationController extends Controller
     }
 
     // Helper format teks pesan 1 KD manual
-    protected function buildSingleKdText($kd, $readyCount, $totalChars, $cooldownHours, $maxCooldownEnd, $worker)
+    protected function buildSingleKdText(int $kd, int $readyCount, int $totalChars, float $cooldownHours, ?CarbonInterface $maxCooldownEnd, string $worker): string
     {
         $currentUrl = $this->getDashboardUrl();
-        $cdStr = ((float)$cooldownHours == (int)$cooldownHours) ? (int)$cooldownHours : $cooldownHours;
+        $cdStr = ((float) $cooldownHours == (int) $cooldownHours) ? (int) $cooldownHours : $cooldownHours;
         $spamUnrepliedInterval = (int) BotSetting::get('spam_unreplied_interval', 30);
 
-        if ($readyCount > 0 || !$maxCooldownEnd || now()->greaterThanOrEqualTo($maxCooldownEnd)) {
+        if ($readyCount > 0 || ! $maxCooldownEnd || now()->greaterThanOrEqualTo($maxCooldownEnd)) {
             $text = "🚨 *PANGGILAN PANEN FARM RoK (AUTO BOT)* 🚨\n";
             $text .= "━━━━━━━━━━━━━━━━━\n";
             $text .= "🏰 *Kingdom:* KD #{$kd}\n";
@@ -1264,8 +1300,8 @@ class BotNotificationController extends Controller
             $sisaMenit = abs((int) round(now()->diffInMinutes($maxCooldownEnd)));
             $jam = floor($sisaMenit / 60);
             $menit = $sisaMenit % 60;
-            $sisaStr = ($jam > 0 ? "{$jam} Jam " : "") . "{$menit} Menit";
-            $jamSelesai = $maxCooldownEnd->copy()->setTimezone('Asia/Jakarta')->format('H:i') . ' WIB';
+            $sisaStr = ($jam > 0 ? "{$jam} Jam " : '')."{$menit} Menit";
+            $jamSelesai = $maxCooldownEnd->copy()->setTimezone('Asia/Jakarta')->format('H:i').' WIB';
 
             $text = "🔔 *PENGINGAT JADWAL FARM RoK* 🔔\n";
             $text .= "━━━━━━━━━━━━━━━━━\n";
@@ -1285,9 +1321,9 @@ class BotNotificationController extends Controller
     }
 
     // Helper format teks pesan Semua KD
-    protected function buildAllKdsText($worker)
+    protected function buildAllKdsText(string $worker): string
     {
-        $nowStr = now()->setTimezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB';
+        $nowStr = now()->setTimezone('Asia/Jakarta')->format('d M Y, H:i').' WIB';
         $currentUrl = $this->getDashboardUrl();
 
         $groupedByKD = Character::with('gameAccount')->get()->groupBy('kd_number')->sortKeys();
@@ -1297,13 +1333,13 @@ class BotNotificationController extends Controller
         $cooldownList = [];
 
         foreach ($groupedByKD as $kNum => $kChars) {
-            $kdCdHours = isset($kingdoms[$kNum]) ? (float)$kingdoms[$kNum]->cooldown_hours : 4.0;
+            $kdCdHours = isset($kingdoms[$kNum]) ? (float) $kingdoms[$kNum]->cooldown_hours : 4.0;
             $kdCdMinutes = (int) round($kdCdHours * 60);
             $rCount = 0;
             $maxEnd = null;
 
             foreach ($kChars as $kc) {
-                if (!$kc->last_farmed_at || now()->greaterThanOrEqualTo($kc->last_farmed_at->copy()->addMinutes($kdCdMinutes))) {
+                if (! $kc->last_farmed_at || now()->greaterThanOrEqualTo($kc->last_farmed_at->copy()->addMinutes($kdCdMinutes))) {
                     $rCount++;
                 } else {
                     $e = $kc->last_farmed_at->copy()->addMinutes($kdCdMinutes);
@@ -1313,14 +1349,14 @@ class BotNotificationController extends Controller
                 }
             }
 
-            if ($rCount > 0 || !$maxEnd) {
-                $readyList[] = "• *KD #{$kNum}*: " . ($rCount ?: $kChars->count()) . " Char Siap Panen!";
+            if ($rCount > 0 || ! $maxEnd) {
+                $readyList[] = "• *KD #{$kNum}*: ".($rCount ?: $kChars->count()).' Char Siap Panen!';
             } else {
                 $sisaM = abs((int) round(now()->diffInMinutes($maxEnd)));
                 $j = floor($sisaM / 60);
                 $m = $sisaM % 60;
-                $sStr = ($j > 0 ? "{$j}j " : "") . "{$m}m";
-                $cooldownList[] = "• *KD #{$kNum}*: Tunggu {$sStr} (pk " . $maxEnd->copy()->setTimezone('Asia/Jakarta')->format('H:i') . " WIB)";
+                $sStr = ($j > 0 ? "{$j}j " : '')."{$m}m";
+                $cooldownList[] = "• *KD #{$kNum}*: Tunggu {$sStr} (pk ".$maxEnd->copy()->setTimezone('Asia/Jakarta')->format('H:i').' WIB)';
             }
         }
 
@@ -1328,22 +1364,22 @@ class BotNotificationController extends Controller
         $text .= "🗓️ *Waktu:* {$nowStr}\n";
         $text .= "━━━━━━━━━━━━━━━━━\n\n";
 
-        if (!empty($readyList)) {
-            $text .= "🟢 *SIAP PANEN (READY - " . count($readyList) . " KD):*\n";
-            $text .= implode("\n", $readyList) . "\n\n";
+        if (! empty($readyList)) {
+            $text .= '🟢 *SIAP PANEN (READY - '.count($readyList)." KD):*\n";
+            $text .= implode("\n", $readyList)."\n\n";
         } else {
             $text .= "🟢 *SIAP PANEN:* (Semua KD sedang masa jeda)\n\n";
         }
 
-        if (!empty($cooldownList)) {
-            $text .= "⏳ *SEDANG JEDA (COOLDOWN - " . count($cooldownList) . " KD):*\n";
-            $text .= implode("\n", $cooldownList) . "\n\n";
+        if (! empty($cooldownList)) {
+            $text .= '⏳ *SEDANG JEDA (COOLDOWN - '.count($cooldownList)." KD):*\n";
+            $text .= implode("\n", $cooldownList)."\n\n";
         }
 
         $text .= "@all\n";
         $text .= "━━━━━━━━━━━━━━━━━\n";
         $text .= "🔗 *Buka Dashboard:* {$currentUrl}\n";
-        $text .= "_Kirim otomatis oleh Bot RoK Joki Fonnte!_ 🌾🚜";
+        $text .= '_Kirim otomatis oleh Bot RoK Joki Fonnte!_ 🌾🚜';
 
         return $text;
     }
@@ -1356,13 +1392,17 @@ class BotNotificationController extends Controller
 
     public static function resolveDashboardUrl(): string
     {
-        if (request() && request()->getHttpHost() && !in_array(request()->getHost(), ['localhost', '127.0.0.1'])) {
-            return request()->getSchemeAndHttpHost() . '/jadwal';
+        if (app()->bound('request')) {
+            $req = request();
+            if ($req->getHttpHost() !== '' && ! in_array($req->getHost(), ['localhost', '127.0.0.1'], true)) {
+                return $req->getSchemeAndHttpHost().'/jadwal';
+            }
         }
-        $appUrl = env('APP_URL') ?: config('app.url');
-        if ($appUrl && !str_contains($appUrl, 'localhost') && !str_contains($appUrl, '127.0.0.1')) {
-            return rtrim($appUrl, '/') . '/jadwal';
+        $appUrl = (string) config('app.url');
+        if ($appUrl !== '' && ! str_contains($appUrl, 'localhost') && ! str_contains($appUrl, '127.0.0.1')) {
+            return rtrim($appUrl, '/').'/jadwal';
         }
+
         return 'https://rok-db.vercel.app/jadwal';
     }
 
@@ -1374,13 +1414,17 @@ class BotNotificationController extends Controller
 
     public static function resolveWebhookUrl(): string
     {
-        if (request() && request()->getHttpHost() && !in_array(request()->getHost(), ['localhost', '127.0.0.1'])) {
-            return request()->getSchemeAndHttpHost() . '/api/fonnte/webhook';
+        if (app()->bound('request')) {
+            $req = request();
+            if ($req->getHttpHost() !== '' && ! in_array($req->getHost(), ['localhost', '127.0.0.1'], true)) {
+                return $req->getSchemeAndHttpHost().'/api/fonnte/webhook';
+            }
         }
-        $appUrl = env('APP_URL') ?: config('app.url');
-        if ($appUrl && !str_contains($appUrl, 'localhost') && !str_contains($appUrl, '127.0.0.1')) {
-            return rtrim($appUrl, '/') . '/api/fonnte/webhook';
+        $appUrl = (string) config('app.url');
+        if ($appUrl !== '' && ! str_contains($appUrl, 'localhost') && ! str_contains($appUrl, '127.0.0.1')) {
+            return rtrim($appUrl, '/').'/api/fonnte/webhook';
         }
+
         return 'https://rok-db.vercel.app/api/fonnte/webhook';
     }
 }

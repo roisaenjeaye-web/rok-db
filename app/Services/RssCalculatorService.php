@@ -41,15 +41,17 @@ class RssCalculatorService
                     $numStr .= $clean[$i];
                     $i++;
                 }
-                if (!is_numeric($numStr)) {
+                if (! is_numeric($numStr)) {
                     return 0.0;
                 }
                 $tokens[] = (float) $numStr;
+
                 continue;
             }
             if (in_array($ch, ['+', '-', '*', '/', '(', ')'], true)) {
                 $tokens[] = $ch;
                 $i++;
+
                 continue;
             }
             $i++;
@@ -61,9 +63,13 @@ class RssCalculatorService
 
         $pos = 0;
         $val = $this->evalExpr($tokens, $pos);
+
         return max(0.0, round((float) $val, 4));
     }
 
+    /**
+     * @param  list<string|float|int>  $tokens
+     */
     private function evalExpr(array $tokens, int &$pos): float
     {
         $left = $this->evalTerm($tokens, $pos);
@@ -72,9 +78,13 @@ class RssCalculatorService
             $right = $this->evalTerm($tokens, $pos);
             $left = ($op === '+') ? ($left + $right) : ($left - $right);
         }
+
         return $left;
     }
 
+    /**
+     * @param  list<string|float|int>  $tokens
+     */
     private function evalTerm(array $tokens, int &$pos): float
     {
         $left = $this->evalFactor($tokens, $pos);
@@ -87,9 +97,13 @@ class RssCalculatorService
                 $left = ($right != 0.0) ? ($left / $right) : 0.0;
             }
         }
+
         return $left;
     }
 
+    /**
+     * @param  list<string|float|int>  $tokens
+     */
     private function evalFactor(array $tokens, int &$pos): float
     {
         if ($pos >= count($tokens)) {
@@ -98,10 +112,12 @@ class RssCalculatorService
         $tok = $tokens[$pos];
         if ($tok === '+') {
             $pos++;
+
             return $this->evalFactor($tokens, $pos);
         }
         if ($tok === '-') {
             $pos++;
+
             return -$this->evalFactor($tokens, $pos);
         }
         if ($tok === '(') {
@@ -110,17 +126,23 @@ class RssCalculatorService
             if ($pos < count($tokens) && $tokens[$pos] === ')') {
                 $pos++;
             }
+
             return $val;
         }
         if (is_float($tok) || is_int($tok)) {
             $pos++;
+
             return (float) $tok;
         }
+
         return 0.0;
     }
 
     /**
      * Hitung F, W, S, G lengkap (gross, pajak, net, harga) beserta ringkasan order.
+     *
+     * @param  array<string, mixed>  $rawInputs
+     * @return array<string, mixed>
      */
     public function computeTotals(array $rawInputs, string $mode = 'deduct_tax', float $taxPercentage = 8.0, float $pricePerM = 0.0): array
     {
@@ -176,12 +198,12 @@ class RssCalculatorService
         $rssTypeLabel = 'Paket FWSG';
         if (count($nonZeroKeys) === 1) {
             $rssTypeLabel = ucfirst($nonZeroKeys[0]);
-        } elseif (!empty($nonZeroKeys)) {
+        } elseif (! empty($nonZeroKeys)) {
             $shortMap = ['food' => 'F', 'wood' => 'W', 'stone' => 'S', 'gold' => 'G'];
             $parts = [];
             foreach (self::RES_KEYS as $k) {
                 if ($breakdownGross[$k] > 0) {
-                    $parts[] = $shortMap[$k] . ':' . $this->fmtNum($breakdownGross[$k]);
+                    $parts[] = $shortMap[$k].':'.$this->fmtNum($breakdownGross[$k]);
                 }
             }
             $rssTypeLabel = implode(' ', $parts);
@@ -210,6 +232,8 @@ class RssCalculatorService
      *   s 1+3
      *   g 3+5
      * Mengembalikan null jika pesan bukan blok hitung/kirim RSS.
+     *
+     * @return array<string, mixed>|null
      */
     public function parseWhatsAppRssMessage(string $message): ?array
     {
@@ -231,7 +255,9 @@ class RssCalculatorService
         $normalizedLines = [];
         foreach ($lines as $ln) {
             $trimLn = trim($ln);
-            if ($trimLn === '') continue;
+            if ($trimLn === '') {
+                continue;
+            }
 
             // Jika dalam 1 baris ada > 1 pasangan f/w/s/g angka, pecah ke per-baris
             $inlineSplit = preg_replace('/\s+(?=(?:f|food|w|wood|s|stone|g|gold)\s*[:=]?\s*\d)/i', "\n", $trimLn);
@@ -248,11 +274,12 @@ class RssCalculatorService
             if (preg_match('/^(f|food|w|wood|s|stone|g|gold)\s*[:=]?\s*([0-9]+(?:[.,][0-9]+)?\s*m?(?:\s*[\+\-\*\/]\s*[0-9]+(?:[.,][0-9]+)?\s*m?)*)$/i', $line, $m)) {
                 $key = $aliasMap[strtolower($m[1])];
                 $expr = trim(preg_replace('/\s*m\b/i', '', $m[2]));
-                $rawInputs[$key] = $rawInputs[$key] === '' ? $expr : ($rawInputs[$key] . ' + ' . $expr);
+                $rawInputs[$key] = $rawInputs[$key] === '' ? $expr : ($rawInputs[$key].' + '.$expr);
                 $matchedRssLines++;
                 if (preg_match('/[\+\-\*\/]/', $expr)) {
                     $hasArithmeticOrMultiLine = true;
                 }
+
                 continue;
             }
 
@@ -260,20 +287,21 @@ class RssCalculatorService
             if (preg_match('/^[!\/]?(?:kirim(?:\s*rss)?|order|catat\s*order|stok|masuk|tambah\s*stok|hitung|cek\s*rss|pajak|tp|tax|harga|rate|bersih|net|mode)\b/i', $line)
                 || preg_match('/^(?:kd\s*#?|#)\d{3,5}\b/i', $line)) {
                 $headerLines[] = $line;
+
                 continue;
             }
 
             $proseLines[] = $line;
         }
 
-        if ($matchedRssLines === 0 || !empty($proseLines)) {
+        if ($matchedRssLines === 0 || ! empty($proseLines)) {
             return null;
         }
 
         $headerAll = trim(implode(' ', $headerLines));
 
         // Guard anti-false-positive jika cuma 1 baris tanpa header dan tanpa tanda hitung (misal "f 1")
-        if ($matchedRssLines === 1 && empty($headerLines) && !$hasArithmeticOrMultiLine) {
+        if ($matchedRssLines === 1 && empty($headerLines) && ! $hasArithmeticOrMultiLine) {
             return null;
         }
 
@@ -312,7 +340,7 @@ class RssCalculatorService
         $tmpHeader = preg_replace('/\brp\s*[\d.,]+/i', ' ', $tmpHeader);
         if (preg_match('/(?:kd\s*#?|#)?\b(\d{3,5})\b/i', $tmpHeader, $km)) {
             $kdNumber = (int) $km[1];
-            $tmpHeader = preg_replace('/(?:kd\s*#?|#)?\b' . $km[1] . '\b/i', ' ', $tmpHeader, 1);
+            $tmpHeader = preg_replace('/(?:kd\s*#?|#)?\b'.$km[1].'\b/i', ' ', $tmpHeader, 1);
         }
 
         // Sisa teks bersih menjadi nama pembeli (jika ada)
@@ -338,6 +366,7 @@ class RssCalculatorService
         if (abs($num - round($num)) < 0.001) {
             return number_format($num, 0, ',', '.');
         }
+
         return rtrim(rtrim(number_format($num, 2, ',', '.'), '0'), ',');
     }
 }

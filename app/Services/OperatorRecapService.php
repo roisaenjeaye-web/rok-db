@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Http\Controllers\BotNotificationController;
 use App\Models\ActivityLog;
 use App\Models\BotSetting;
 use App\Models\Character;
@@ -32,6 +33,8 @@ class OperatorRecapService
 
     /**
      * Ambil pengaturan target global, gaji per 1x macul, & jadwal rekap malam dari BotSetting.
+     *
+     * @return array<string, mixed>
      */
     public function getSettings(): array
     {
@@ -54,6 +57,8 @@ class OperatorRecapService
     /**
      * Hitung statistik pengerjaan PER OPERATOR × PER KD (1 Hari, Kemarin, Minggu Ini vs Minggu Kemarin,
      * Bulan Ini vs Bulan Kemarin, Tren Harian 30 Hari, Total DB) beserta kalkulasi estimasi gaji.
+     *
+     * @return array<string, mixed>
      */
     public function buildRecapData(?string $reportDateWib = null): array
     {
@@ -64,7 +69,8 @@ class OperatorRecapService
         // Lewati cache bila berada di dalam transaksi DB (misal unit test) agar mutasi uncommitted langsung terbaca
         if (DB::transactionLevel() === 0) {
             $ver = (int) Cache::get('operator_recap_cache_ver', 1);
-            $cacheKey = 'operator_recap_v2_' . $ver . '_' . $anchor->toDateString();
+            $cacheKey = 'operator_recap_v2_'.$ver.'_'.$anchor->toDateString();
+
             return Cache::remember($cacheKey, 30, function () use ($anchor) {
                 return $this->computeRecapData($anchor);
             });
@@ -73,6 +79,9 @@ class OperatorRecapService
         return $this->computeRecapData($anchor);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function computeRecapData(Carbon $anchor): array
     {
         BotSetting::warm();
@@ -135,8 +144,8 @@ class OperatorRecapService
             ->merge($allKdStats->pluck('kd_number'))
             ->merge($allOpKdTargets->pluck('kd_number'))
             ->merge($relevantLogs->pluck('kd_number')->filter())
-            ->map(fn($k) => (int) $k)
-            ->filter(fn($k) => $k > 0)
+            ->map(fn ($k) => (int) $k)
+            ->filter(fn ($k) => $k > 0)
             ->unique()
             ->sort()
             ->values();
@@ -146,7 +155,7 @@ class OperatorRecapService
             ->merge($allKdStats->pluck('worker_name'))
             ->merge($allOpKdTargets->pluck('worker_name'))
             ->merge($relevantLogs->pluck('credited_worker')->filter())
-            ->reject(fn($n) => empty($n) || in_array($n, $adminNames, true))
+            ->reject(fn ($n) => empty($n) || in_array($n, $adminNames, true))
             ->unique()
             ->values();
 
@@ -172,7 +181,7 @@ class OperatorRecapService
             $dKey = $dObj->toDateString();
             $trendBuckets[$dKey] = [
                 'date' => $dKey,
-                'label' => $dObj->copy()->locale('id')->translatedFormat('d M'),
+                'label' => $this->formatIdDate($dObj, 'd M'),
                 'short_label' => $dObj->format('d/m'),
                 'total' => 0,
                 'ops' => [],
@@ -309,7 +318,7 @@ class OperatorRecapService
             }
             ksort($assignedKdMap);
 
-            $hasCustomAssignments = !empty($assignedKdMap);
+            $hasCustomAssignments = ! empty($assignedKdMap);
             $kdItems = [];
             $seenKds = [];
 
@@ -337,7 +346,7 @@ class OperatorRecapService
 
             // Jika operator tetap macul di KD lain di luar jatah wajib, tetap tampilkan sebagai ekstra
             foreach ($dKds as $kdNum => $kdActual) {
-                if (!isset($seenKds[$kdNum])) {
+                if (! isset($seenKds[$kdNum])) {
                     $kdItems[] = [
                         'kd_number' => (int) $kdNum,
                         'daily_actual' => (int) $kdActual,
@@ -502,31 +511,31 @@ class OperatorRecapService
         }
 
         ksort($dailyByKdTeam);
-        usort($operators, fn($a, $b) => [$b['daily_macul'], $b['weekly_macul'], $b['alltime_macul']] <=> [$a['daily_macul'], $a['weekly_macul'], $a['alltime_macul']]);
+        usort($operators, fn ($a, $b) => [$b['daily_macul'], $b['weekly_macul'], $b['alltime_macul']] <=> [$a['daily_macul'], $a['weekly_macul'], $a['alltime_macul']]);
 
         $totals['daily_pct'] = $totals['daily_target_team'] > 0 ? round(($totals['daily_macul'] / $totals['daily_target_team']) * 100, 1) : 0;
         $totals['weekly_pct'] = $totals['weekly_target_team'] > 0 ? round(($totals['weekly_macul'] / $totals['weekly_target_team']) * 100, 1) : 0;
         $totals['monthly_pct'] = $totals['monthly_target_team'] > 0 ? round(($totals['monthly_macul'] / $totals['monthly_target_team']) * 100, 1) : 0;
 
-        $dayLabel = $anchor->copy()->locale('id')->translatedFormat('d M Y');
-        $yesterdayLabel = $yesterdayStartWib->copy()->locale('id')->translatedFormat('d M Y');
-        $weekLabel = $weekStartWib->format('d M') . ' - ' . $weekEndWib->format('d M Y');
-        $lastWeekLabel = $lastWeekStartWib->format('d M') . ' - ' . $lastWeekEndWib->format('d M Y');
-        $monthLabel = $monthStartWib->copy()->locale('id')->translatedFormat('F Y');
-        $lastMonthLabel = $lastMonthStartWib->copy()->locale('id')->translatedFormat('F Y');
+        $dayLabel = $this->formatIdDate($anchor, 'd M Y');
+        $yesterdayLabel = $this->formatIdDate($yesterdayStartWib, 'd M Y');
+        $weekLabel = $weekStartWib->format('d M').' - '.$weekEndWib->format('d M Y');
+        $lastWeekLabel = $lastWeekStartWib->format('d M').' - '.$lastWeekEndWib->format('d M Y');
+        $monthLabel = $this->formatIdDate($monthStartWib, 'F Y');
+        $lastMonthLabel = $this->formatIdDate($lastMonthStartWib, 'F Y');
 
         $comparisons = [
             'day' => array_merge(
                 $this->buildComparison($totals['daily_macul'], $totals['yesterday_macul'], $rate),
-                ['current_label' => 'Hari Ini (' . $dayLabel . ')', 'previous_label' => 'Kemarin (' . $yesterdayLabel . ')']
+                ['current_label' => 'Hari Ini ('.$dayLabel.')', 'previous_label' => 'Kemarin ('.$yesterdayLabel.')']
             ),
             'week' => array_merge(
                 $this->buildComparison($totals['weekly_macul'], $totals['last_week_macul'], $rate),
-                ['current_label' => 'Minggu Ini (' . $weekLabel . ')', 'previous_label' => 'Minggu Kemarin (' . $lastWeekLabel . ')']
+                ['current_label' => 'Minggu Ini ('.$weekLabel.')', 'previous_label' => 'Minggu Kemarin ('.$lastWeekLabel.')']
             ),
             'month' => array_merge(
                 $this->buildComparison($totals['monthly_macul'], $totals['last_month_macul'], $rate),
-                ['current_label' => 'Bulan Ini (' . $monthLabel . ')', 'previous_label' => 'Bulan Kemarin (' . $lastMonthLabel . ')']
+                ['current_label' => 'Bulan Ini ('.$monthLabel.')', 'previous_label' => 'Bulan Kemarin ('.$lastMonthLabel.')']
             ),
         ];
 
@@ -569,6 +578,8 @@ class OperatorRecapService
     /**
      * Format pesan rekap WhatsApp lengkap: Per Operator × Jatah KD (min 1 hari), Target Mingguan (x7) & Bulanan (x30),
      * Total 1 Hari, serta Estimasi Gaji kalau laku per 1x macul.
+     *
+     * @param  array<string, mixed>  $recap
      */
     public function formatWhatsAppRecapMessage(array $recap): string
     {
@@ -588,18 +599,18 @@ class OperatorRecapService
         } else {
             foreach ($recap['operators'] as $op) {
                 $statusIcon = $op['daily_target'] > 0
-                    ? ($op['daily_achieved'] ? '✅ TERCAPAI' : '⏳ Kurang ' . max(0, $op['daily_target'] - $op['daily_macul']) . 'x')
+                    ? ($op['daily_achieved'] ? '✅ TERCAPAI' : '⏳ Kurang '.max(0, $op['daily_target'] - $op['daily_macul']).'x')
                     : '➖';
                 $targetPart = $op['daily_target'] > 0 ? "/ Target {$op['daily_target']}x ({$op['daily_pct']}%)" : '';
                 $msg .= "\n👤 *{$op['name']}* — *{$op['daily_macul']}x* {$targetPart} | {$statusIcon}\n";
 
-                if (!empty($op['kd_items'])) {
+                if (! empty($op['kd_items'])) {
                     foreach ($op['kd_items'] as $item) {
                         if ($item['daily_target'] > 0) {
-                            $kIcon = $item['achieved'] ? '✅' : '⏳ kurang ' . max(0, $item['daily_target'] - $item['daily_actual']) . 'x';
+                            $kIcon = $item['achieved'] ? '✅' : '⏳ kurang '.max(0, $item['daily_target'] - $item['daily_actual']).'x';
                             $msg .= "   • KD #{$item['kd_number']}: *{$item['daily_actual']}x* / {$item['daily_target']}x {$kIcon}\n";
                         } else {
-                            $msg .= "   • KD #{$item['kd_number']}: *{$item['daily_actual']}x*" . ($item['is_extra'] ? ' _(Ekstra)_' : '') . "\n";
+                            $msg .= "   • KD #{$item['kd_number']}: *{$item['daily_actual']}x*".($item['is_extra'] ? ' _(Ekstra)_' : '')."\n";
                         }
                     }
                 } else {
@@ -607,10 +618,10 @@ class OperatorRecapService
                 }
 
                 if ($rate > 0) {
-                    $gajiStr = 'Rp ' . number_format($op['daily_salary'], 0, ',', '.');
-                    $potensiStr = 'Rp ' . number_format($op['daily_target_salary'], 0, ',', '.');
+                    $gajiStr = 'Rp '.number_format($op['daily_salary'], 0, ',', '.');
+                    $potensiStr = 'Rp '.number_format($op['daily_target_salary'], 0, ',', '.');
                     $msg .= "   💵 *Est. Gaji Hari Ini (kalau laku):* *{$gajiStr}*";
-                    if ($op['daily_target'] > 0 && !$op['daily_achieved']) {
+                    if ($op['daily_target'] > 0 && ! $op['daily_achieved']) {
                         $msg .= " (Jika capai target: {$potensiStr})";
                     }
                     $msg .= "\n";
@@ -625,27 +636,27 @@ class OperatorRecapService
         $msg .= "\n";
 
         if ($rate > 0) {
-            $totGajiStr = 'Rp ' . number_format($t['daily_salary'], 0, ',', '.');
-            $rateStr = 'Rp ' . number_format($rate, 0, ',', '.');
+            $totGajiStr = 'Rp '.number_format($t['daily_salary'], 0, ',', '.');
+            $rateStr = 'Rp '.number_format($rate, 0, ',', '.');
             $msg .= "💰 *Total Estimasi Gaji Hari Ini:* *{$totGajiStr}* (@ {$rateStr}/1x macul)\n";
         }
 
-        if (!empty($recap['daily_by_kd'])) {
+        if (! empty($recap['daily_by_kd'])) {
             $kdAll = [];
             foreach ($recap['daily_by_kd'] as $kNum => $kCnt) {
                 $kdAll[] = "KD #{$kNum} ({$kCnt}x)";
             }
-            $msg .= "🏰 *Rincian Per KD Hari Ini:* " . implode(' • ', $kdAll) . "\n";
+            $msg .= '🏰 *Rincian Per KD Hari Ini:* '.implode(' • ', $kdAll)."\n";
         }
 
         if ($s['recap_include_weekly']) {
             $msg .= "\n📆 *2. REKAP MINGGUAN — Otomatis ×7 ({$p['week_label']}):*\n";
             foreach ($recap['operators'] as $op) {
                 $wBadge = $op['weekly_target'] > 0 ? ($op['weekly_achieved'] ? '✅' : '⏳') : '➖';
-                $gajiW = $rate > 0 ? ' → Rp ' . number_format($op['weekly_salary'], 0, ',', '.') : '';
+                $gajiW = $rate > 0 ? ' → Rp '.number_format($op['weekly_salary'], 0, ',', '.') : '';
                 $msg .= "• *{$op['name']}*: {$op['weekly_macul']}x / {$op['weekly_target']}x ({$op['weekly_pct']}%) {$wBadge}{$gajiW}\n";
             }
-            $totGajiW = $rate > 0 ? ' | Est. Rp ' . number_format($t['weekly_salary'], 0, ',', '.') : '';
+            $totGajiW = $rate > 0 ? ' | Est. Rp '.number_format($t['weekly_salary'], 0, ',', '.') : '';
             $msg .= "Total Minggu Ini: *{$t['weekly_macul']}x* / {$t['weekly_target_team']}x ({$t['weekly_pct']}%){$totGajiW}\n";
         }
 
@@ -653,24 +664,35 @@ class OperatorRecapService
             $msg .= "\n🗓️ *3. REKAP BULANAN — Otomatis ×30 ({$p['month_label']}):*\n";
             foreach ($recap['operators'] as $op) {
                 $mBadge = $op['monthly_target'] > 0 ? ($op['monthly_achieved'] ? '✅' : '⏳') : '➖';
-                $gajiM = $rate > 0 ? ' → Rp ' . number_format($op['monthly_salary'], 0, ',', '.') : '';
+                $gajiM = $rate > 0 ? ' → Rp '.number_format($op['monthly_salary'], 0, ',', '.') : '';
                 $msg .= "• *{$op['name']}*: {$op['monthly_macul']}x / {$op['monthly_target']}x ({$op['monthly_pct']}%) {$mBadge}{$gajiM}\n";
             }
-            $totGajiM = $rate > 0 ? ' | Est. Rp ' . number_format($t['monthly_salary'], 0, ',', '.') : '';
+            $totGajiM = $rate > 0 ? ' | Est. Rp '.number_format($t['monthly_salary'], 0, ',', '.') : '';
             $msg .= "Total Bulan Ini: *{$t['monthly_macul']}x* / {$t['monthly_target_team']}x ({$t['monthly_pct']}%){$totGajiM}\n";
         }
 
-        $dashUrl = \App\Http\Controllers\BotNotificationController::resolveDashboardUrl();
+        $dashUrl = BotNotificationController::resolveDashboardUrl();
         $msg .= "\n━━━━━━━━━━━━━━━━━\n";
         $msg .= "🔗 *Lihat Statistik Dashboard:* {$dashUrl}\n";
-        $msg .= "_Selamat beristirahat tim! Notifikasi aktif lagi pukul 08:00 WIB._ 🌙✨";
+        $msg .= '_Selamat beristirahat tim! Notifikasi aktif lagi pukul 08:00 WIB._ 🌙✨';
 
         return $msg;
     }
 
+    private function formatIdDate(Carbon $date, string $format): string
+    {
+        $copy = $date->copy();
+        $copy->locale('id');
+
+        return $copy->translatedFormat($format);
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>>  $buckets
+     */
     private function accumulateOperator(array &$buckets, string $worker, int $kd, int $delta, int $charsDelta): void
     {
-        if (!isset($buckets[$worker])) {
+        if (! isset($buckets[$worker])) {
             $buckets[$worker] = ['total' => 0, 'chars' => 0, 'kds' => []];
         }
         $buckets[$worker]['total'] += $delta;
@@ -680,9 +702,12 @@ class OperatorRecapService
         }
     }
 
+    /**
+     * @param  array<int, array<string, mixed>>  $buckets
+     */
     private function accumulateKd(array &$buckets, int $kd, string $worker, int $delta, int $charsDelta): void
     {
-        if (!isset($buckets[$kd])) {
+        if (! isset($buckets[$kd])) {
             $buckets[$kd] = ['total' => 0, 'chars' => 0, 'ops' => []];
         }
         $buckets[$kd]['total'] += $delta;
@@ -690,6 +715,9 @@ class OperatorRecapService
         $buckets[$kd]['ops'][$worker] = ($buckets[$kd]['ops'][$worker] ?? 0) + $delta;
     }
 
+    /**
+     * @return array<string, int|float|string>
+     */
     private function buildComparison(int $current, int $previous, int $rate): array
     {
         $current = max(0, $current);
@@ -711,6 +739,10 @@ class OperatorRecapService
         ];
     }
 
+    /**
+     * @param  array<int|string, mixed>  $map
+     * @return array<int|string, int>
+     */
     private function cleanPositiveMap(array $map): array
     {
         $out = [];
@@ -719,6 +751,7 @@ class OperatorRecapService
                 $out[$k] = (int) $v;
             }
         }
+
         return $out;
     }
 }

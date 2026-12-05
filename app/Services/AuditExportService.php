@@ -16,14 +16,17 @@ class AuditExportService
 
     /**
      * Kumpulkan seluruh data audit (Operator & Admin) untuk tampilan panel admin & export CSV/Excel.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
      */
     public function collectAuditData(array $filters = []): array
     {
-        $fromDate = !empty($filters['from']) ? trim((string) $filters['from']) : null;
-        $toDate = !empty($filters['to']) ? trim((string) $filters['to']) : null;
-        $actorFilter = !empty($filters['actor']) && $filters['actor'] !== 'ALL' ? trim((string) $filters['actor']) : null;
-        $categoryFilter = !empty($filters['category']) && $filters['category'] !== 'ALL' ? trim((string) $filters['category']) : null;
-        $onlyAnomaly = !empty($filters['only_anomaly']);
+        $fromDate = ! empty($filters['from']) ? trim((string) $filters['from']) : null;
+        $toDate = ! empty($filters['to']) ? trim((string) $filters['to']) : null;
+        $actorFilter = ! empty($filters['actor']) && $filters['actor'] !== 'ALL' ? trim((string) $filters['actor']) : null;
+        $categoryFilter = ! empty($filters['category']) && $filters['category'] !== 'ALL' ? trim((string) $filters['category']) : null;
+        $onlyAnomaly = ! empty($filters['only_anomaly']);
 
         $fromUtc = null;
         $toUtc = null;
@@ -51,7 +54,7 @@ class AuditExportService
         if ($actorFilter) {
             $logQuery->where(function ($q) use ($actorFilter) {
                 $q->where('actor_name', $actorFilter)
-                  ->orWhere('credited_worker', $actorFilter);
+                    ->orWhere('credited_worker', $actorFilter);
             });
         }
         if ($categoryFilter) {
@@ -153,8 +156,8 @@ class AuditExportService
             $panenCount = $actorLogs->whereIn('action', ['panen_char', 'panen_bulk_akun', 'panen_serentak_kd'])->count();
             $resetCdCount = $actorLogs->whereIn('action', ['get_ready_kd', 'get_ready_char', 'reset_cooldown_char'])->count();
             $adjustCount = $actorLogs->whereIn('action', ['adjust_kd_log', 'adjust_char_log', 'admin_adjust_char'])->count();
-            $deleteCount = $actorLogs->filter(fn($l) => str_starts_with((string) $l->action, 'hapus_'))->count();
-            $anomalyCount = $actorLogs->filter(fn($l) => !empty($l->anomaly_flag))->count();
+            $deleteCount = $actorLogs->filter(fn ($l) => str_starts_with((string) $l->action, 'hapus_'))->count();
+            $anomalyCount = $actorLogs->filter(fn ($l) => ! empty($l->anomaly_flag))->count();
             $lastLog = $actorLogs->sortByDesc('id')->first();
 
             $kdStatSum = (int) $kdStats->where('worker_name', $person)->sum('farm_count');
@@ -183,6 +186,7 @@ class AuditExportService
             if ($roleCmp !== 0) {
                 return $roleCmp;
             }
+
             return [$b['total_actions'], $b['kd_stat_total']] <=> [$a['total_actions'], $a['kd_stat_total']];
         });
 
@@ -200,6 +204,9 @@ class AuditExportService
 
     /**
      * Siapkan array dataset terstruktur untuk export CSV maupun multi-sheet Excel (.xlsx).
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, array{title: string, headers: array<int, string>, rows: array<int, array<int, mixed>>}>
      */
     public function buildDatasets(array $data): array
     {
@@ -211,7 +218,7 @@ class AuditExportService
         $logRows = [];
         foreach ($data['logs'] as $log) {
             $detailStr = '';
-            if (!empty($log->details) && is_array($log->details)) {
+            if (! empty($log->details) && is_array($log->details)) {
                 $parts = [];
                 foreach ($log->details as $k => $v) {
                     $val = is_array($v) ? json_encode($v, JSON_UNESCAPED_UNICODE) : (is_bool($v) ? ($v ? 'Ya' : 'Tidak') : (string) $v);
@@ -242,7 +249,7 @@ class AuditExportService
             'Total Flag Anomali', 'Total Macul KD (DB)', 'Total Macul Char Raw (DB)',
             'Total Gaji (Rp)', 'Aktivitas Terakhir (WIB)',
         ];
-        $summaryRows = array_map(fn($u) => [
+        $summaryRows = array_map(fn ($u) => [
             $u['name'],
             $u['role'],
             $u['email'],
@@ -278,7 +285,7 @@ class AuditExportService
         foreach ($data['characters'] as $c) {
             $decoded = is_string($c->farmer_stats) ? json_decode($c->farmer_stats, true) : $c->farmer_stats;
             $breakdown = '-';
-            if (is_array($decoded) && !empty($decoded)) {
+            if (is_array($decoded) && ! empty($decoded)) {
                 $items = [];
                 foreach ($decoded as $k => $v) {
                     $items[] = "{$k}: {$v}x";
@@ -364,20 +371,25 @@ class AuditExportService
 
     /**
      * Render dataset menjadi UTF-8 BOM CSV aman (terhindar dari CSV formula injection).
+     *
+     * @param  array<string, array{title: string, headers: array<int, string>, rows: array<int, array<int, mixed>>}>  $datasets
      */
     public function toCsv(array $datasets, string $datasetKey = 'activity'): string
     {
         $fp = fopen('php://temp', 'r+');
+        if ($fp === false) {
+            throw new \RuntimeException('Gagal membuka stream CSV sementara.');
+        }
         fwrite($fp, "\xEF\xBB\xBF");
 
         if ($datasetKey === 'all') {
             $first = true;
             foreach ($datasets as $sheet) {
-                if (!$first) {
+                if (! $first) {
                     fputcsv($fp, []);
                 }
                 $first = false;
-                fputcsv($fp, ['=== ' . strtoupper($sheet['title']) . ' ===']);
+                fputcsv($fp, ['=== '.strtoupper($sheet['title']).' ===']);
                 fputcsv($fp, array_map([$this, 'sanitizeCsvCell'], $sheet['headers']));
                 foreach ($sheet['rows'] as $row) {
                     fputcsv($fp, array_map([$this, 'sanitizeCsvCell'], $row));
@@ -400,6 +412,8 @@ class AuditExportService
 
     /**
      * Render seluruh datasets menjadi file Excel asli Multi-Sheet (.xlsx OOXML).
+     *
+     * @param  array<string, array{title: string, headers: array<int, string>, rows: array<int, array<int, mixed>>}>  $datasets
      */
     public function toXlsx(array $datasets): string
     {
@@ -413,71 +427,75 @@ class AuditExportService
         foreach ($sheets as $index => $sheet) {
             $sheetNum = $index + 1;
             $sheetName = $this->sanitizeSheetName($sheet['title']);
-            $rId = 'rId' . $sheetNum;
+            $rId = 'rId'.$sheetNum;
 
-            $sheetOverrides .= '<Override PartName="/xl/worksheets/sheet' . $sheetNum . '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
-            $workbookSheets .= '<sheet name="' . $this->xmlEscape($sheetName) . '" sheetId="' . $sheetNum . '" r:id="' . $rId . '"/>';
-            $workbookRels .= '<Relationship Id="' . $rId . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' . $sheetNum . '.xml"/>';
+            $sheetOverrides .= '<Override PartName="/xl/worksheets/sheet'.$sheetNum.'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+            $workbookSheets .= '<sheet name="'.$this->xmlEscape($sheetName).'" sheetId="'.$sheetNum.'" r:id="'.$rId.'"/>';
+            $workbookRels .= '<Relationship Id="'.$rId.'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'.$sheetNum.'.xml"/>';
 
-            $files['xl/worksheets/sheet' . $sheetNum . '.xml'] = $this->buildWorksheetXml($sheet['headers'], $sheet['rows']);
+            $files['xl/worksheets/sheet'.$sheetNum.'.xml'] = $this->buildWorksheetXml($sheet['headers'], $sheet['rows']);
         }
 
-        $stylesRId = 'rId' . (count($sheets) + 1);
-        $workbookRels .= '<Relationship Id="' . $stylesRId . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>';
+        $stylesRId = 'rId'.(count($sheets) + 1);
+        $workbookRels .= '<Relationship Id="'.$stylesRId.'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>';
 
         $files['[Content_Types].xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-            . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-            . '<Default Extension="xml" ContentType="application/xml"/>'
-            . '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-            . '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
-            . $sheetOverrides
-            . '</Types>';
+            .'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            .'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            .'<Default Extension="xml" ContentType="application/xml"/>'
+            .'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+            .'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+            .$sheetOverrides
+            .'</Types>';
 
         $files['_rels/.rels'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
-            . '</Relationships>';
+            .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            .'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+            .'</Relationships>';
 
         $files['xl/workbook.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-            . '<sheets>' . $workbookSheets . '</sheets>'
-            . '</workbook>';
+            .'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            .'<sheets>'.$workbookSheets.'</sheets>'
+            .'</workbook>';
 
         $files['xl/_rels/workbook.xml.rels'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            . $workbookRels
-            . '</Relationships>';
+            .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            .$workbookRels
+            .'</Relationships>';
 
         $files['xl/styles.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            . '<fonts count="2">'
-            . '<font><sz val="11"/><name val="Calibri"/></font>'
-            . '<font><b/><sz val="11"/><color rgb="FF1E293B"/><name val="Calibri"/></font>'
-            . '</fonts>'
-            . '<fills count="3">'
-            . '<fill><patternFill patternType="none"/></fill>'
-            . '<fill><patternFill patternType="gray125"/></fill>'
-            . '<fill><patternFill patternType="solid"><fgColor rgb="FFE9EFF7"/></patternFill></fill>'
-            . '</fills>'
-            . '<borders count="2">'
-            . '<border><left/><right/><top/><bottom/><diagonal/></border>'
-            . '<border><left style="thin"><color rgb="FFCBD5E1"/></left><right style="thin"><color rgb="FFCBD5E1"/></right><top style="thin"><color rgb="FFCBD5E1"/></top><bottom style="thin"><color rgb="FFCBD5E1"/></bottom></border>'
-            . '</borders>'
-            . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            . '<cellXfs count="2">'
-            . '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
-            . '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>'
-            . '</cellXfs>'
-            . '</styleSheet>';
+            .'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            .'<fonts count="2">'
+            .'<font><sz val="11"/><name val="Calibri"/></font>'
+            .'<font><b/><sz val="11"/><color rgb="FF1E293B"/><name val="Calibri"/></font>'
+            .'</fonts>'
+            .'<fills count="3">'
+            .'<fill><patternFill patternType="none"/></fill>'
+            .'<fill><patternFill patternType="gray125"/></fill>'
+            .'<fill><patternFill patternType="solid"><fgColor rgb="FFE9EFF7"/></patternFill></fill>'
+            .'</fills>'
+            .'<borders count="2">'
+            .'<border><left/><right/><top/><bottom/><diagonal/></border>'
+            .'<border><left style="thin"><color rgb="FFCBD5E1"/></left><right style="thin"><color rgb="FFCBD5E1"/></right><top style="thin"><color rgb="FFCBD5E1"/></top><bottom style="thin"><color rgb="FFCBD5E1"/></bottom></border>'
+            .'</borders>'
+            .'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+            .'<cellXfs count="2">'
+            .'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+            .'<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>'
+            .'</cellXfs>'
+            .'</styleSheet>';
 
         return $this->packZip($files);
     }
 
+    /**
+     * @param  array<int, string>  $headers
+     * @param  array<int, array<int, mixed>>  $rows
+     */
     private function buildWorksheetXml(array $headers, array $rows): string
     {
         $colCount = count($headers);
-        $colWidths = array_map(fn($h) => max(12, min(46, mb_strlen((string) $h) + 5)), $headers);
+        $colWidths = array_map(fn ($h) => max(12, min(46, mb_strlen((string) $h) + 5)), $headers);
 
         foreach ($rows as $row) {
             for ($c = 0; $c < $colCount; $c++) {
@@ -491,7 +509,7 @@ class AuditExportService
         $colsXml = '<cols>';
         foreach ($colWidths as $idx => $w) {
             $n = $idx + 1;
-            $colsXml .= '<col min="' . $n . '" max="' . $n . '" width="' . $w . '" customWidth="1"/>';
+            $colsXml .= '<col min="'.$n.'" max="'.$n.'" width="'.$w.'" customWidth="1"/>';
         }
         $colsXml .= '</cols>';
 
@@ -504,29 +522,33 @@ class AuditExportService
         $sheetData .= '</sheetData>';
 
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            . '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
-            . $colsXml
-            . $sheetData
-            . '</worksheet>';
+            .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            .'<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+            .$colsXml
+            .$sheetData
+            .'</worksheet>';
     }
 
+    /**
+     * @param  array<int, mixed>  $values
+     */
     private function buildXmlRow(int $rowNum, array $values, bool $isHeader): string
     {
-        $xml = '<row r="' . $rowNum . '">';
+        $xml = '<row r="'.$rowNum.'">';
         $styleAttr = $isHeader ? ' s="1"' : '';
 
-        foreach (array_values($values) as $colIdx => $val) {
-            $ref = $this->colLetter($colIdx) . $rowNum;
-            if (!$isHeader && (is_int($val) || is_float($val))) {
-                $xml .= '<c r="' . $ref . '" t="n"><v>' . $val . '</v></c>';
+        $colIdx = 0;
+        foreach ($values as $val) {
+            $ref = $this->colLetter($colIdx++).$rowNum;
+            if (! $isHeader && (is_int($val) || is_float($val))) {
+                $xml .= '<c r="'.$ref.'" t="n"><v>'.$val.'</v></c>';
             } else {
                 $str = $this->xmlEscape((string) $val);
-                $xml .= '<c r="' . $ref . '"' . $styleAttr . ' t="inlineStr"><is><t>' . $str . '</t></is></c>';
+                $xml .= '<c r="'.$ref.'"'.$styleAttr.' t="inlineStr"><is><t>'.$str.'</t></is></c>';
             }
         }
 
-        return $xml . '</row>';
+        return $xml.'</row>';
     }
 
     private function colLetter(int $index): string
@@ -534,21 +556,24 @@ class AuditExportService
         $letter = '';
         $n = $index;
         while ($n >= 0) {
-            $letter = chr(65 + ($n % 26)) . $letter;
+            $letter = chr(65 + ($n % 26)).$letter;
             $n = intdiv($n, 26) - 1;
         }
+
         return $letter;
     }
 
     private function sanitizeSheetName(string $name): string
     {
         $clean = str_replace(['\\', '/', '?', '*', '[', ']', ':'], ' ', $name);
+
         return mb_substr(trim($clean) ?: 'Sheet', 0, 31);
     }
 
     private function xmlEscape(string $value): string
     {
         $clean = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/u', '', $value) ?? $value;
+
         return htmlspecialchars($clean, ENT_XML1 | ENT_QUOTES, 'UTF-8');
     }
 
@@ -559,14 +584,15 @@ class AuditExportService
         }
         $str = (string) $value;
         if ($str !== '' && preg_match('/^[=+@\t\r]/', $str)) {
-            return "'" . $str;
+            return "'".$str;
         }
+
         return $str;
     }
 
     private function fmtWib(mixed $dt): string
     {
-        if (!$dt) {
+        if (! $dt) {
             return '-';
         }
         try {
@@ -578,12 +604,14 @@ class AuditExportService
 
     /**
      * Kemas ZIP (pakai ZipArchive jika tersedia, fallback ke pure-PHP deflate ZIP bila tidak ada ext-zip).
+     *
+     * @param  array<string, string>  $files
      */
     private function packZip(array $files): string
     {
         if (class_exists(\ZipArchive::class)) {
             $tmp = tempnam(sys_get_temp_dir(), 'rok_xlsx_');
-            $zip = new \ZipArchive();
+            $zip = new \ZipArchive;
             if ($zip->open($tmp, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) === true) {
                 foreach ($files as $path => $content) {
                     $zip->addFromString($path, $content);
@@ -591,6 +619,7 @@ class AuditExportService
                 $zip->close();
                 $bin = file_get_contents($tmp) ?: '';
                 @unlink($tmp);
+
                 return $bin;
             }
             @unlink($tmp);
@@ -605,22 +634,23 @@ class AuditExportService
         foreach ($files as $name => $content) {
             $uncLen = strlen($content);
             $crc = crc32($content);
-            $compressed = function_exists('gzdeflate') ? gzdeflate($content) : $content;
-            $method = function_exists('gzdeflate') ? 8 : 0;
+            $deflated = function_exists('gzdeflate') ? gzdeflate($content) : false;
+            $compressed = is_string($deflated) ? $deflated : $content;
+            $method = is_string($deflated) ? 8 : 0;
             $cLen = strlen($compressed);
             $nameLen = strlen($name);
 
-            $localHeader = pack('VvvvvvVVVvv', 0x04034b50, 20, 0, $method, 0, 0, $crc, $cLen, $uncLen, $nameLen, 0) . $name;
-            $data .= $localHeader . $compressed;
+            $localHeader = pack('VvvvvvVVVvv', 0x04034B50, 20, 0, $method, 0, 0, $crc, $cLen, $uncLen, $nameLen, 0).$name;
+            $data .= $localHeader.$compressed;
 
-            $centralDir .= pack('VvvvvvvVVVvvvvvVV', 0x02014b50, 20, 20, 0, $method, 0, 0, $crc, $cLen, $uncLen, $nameLen, 0, 0, 0, 0, 32, $offset) . $name;
+            $centralDir .= pack('VvvvvvvVVVvvvvvVV', 0x02014B50, 20, 20, 0, $method, 0, 0, $crc, $cLen, $uncLen, $nameLen, 0, 0, 0, 0, 32, $offset).$name;
             $offset = strlen($data);
             $count++;
         }
 
         $cdSize = strlen($centralDir);
-        $eocd = pack('VvvvvVVv', 0x06054b50, 0, 0, $count, $count, $cdSize, $offset, 0);
+        $eocd = pack('VvvvvVVv', 0x06054B50, 0, 0, $count, $count, $cdSize, $offset, 0);
 
-        return $data . $centralDir . $eocd;
+        return $data.$centralDir.$eocd;
     }
 }

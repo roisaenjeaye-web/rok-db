@@ -2,26 +2,28 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\ActivityLog;
-use App\Models\Kingdom;
-use App\Models\KdFarmerStat;
 use App\Models\Character;
+use App\Models\KdFarmerStat;
+use App\Models\Kingdom;
 use App\Models\Order;
 use App\Models\Salary;
 use App\Models\User;
 use App\Services\OperatorRecapService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class KingdomController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): View
     {
         // 1. OTOMATIS SINKRONISASI: Semua KD dari data Akun & Char langsung masuk ke Dashboard Stok
         $kingdoms = Kingdom::orderBy('kd_number', 'asc')->get();
         $charKds = Character::distinct()->pluck('kd_number')->toArray();
         $existingKds = $kingdoms->pluck('kd_number')->toArray();
         $missingKds = array_diff($charKds, $existingKds);
-        if (!empty($missingKds)) {
+        if (! empty($missingKds)) {
             $now = now();
             $insertRows = [];
             foreach ($missingKds as $mKd) {
@@ -52,13 +54,13 @@ class KingdomController extends Controller
         $allSalaries = Salary::whereNotIn('worker_name', $adminNames)->get();
 
         // Group sekali saja -> O(n) bukan O(n x jumlah worker)
-        $statsByWorker   = $allStats->groupBy('worker_name');
+        $statsByWorker = $allStats->groupBy('worker_name');
         $salariesByWorker = $allSalaries->groupBy('worker_name');
 
         $allWorkers = collect($operatorUsers)
             ->merge($allStats->pluck('worker_name')->unique())
             ->merge($allSalaries->pluck('worker_name')->unique())
-            ->reject(fn($name) => in_array($name, $adminNames) || empty($name))
+            ->reject(fn ($name) => in_array($name, $adminNames) || empty($name))
             ->unique()
             ->values()
             ->toArray();
@@ -68,9 +70,9 @@ class KingdomController extends Controller
         $totalOverallSalary = (float) $allSalaries->sum('amount');
 
         foreach ($allWorkers as $worker) {
-            $workerStats  = $statsByWorker->get($worker) ?? collect();
+            $workerStats = $statsByWorker->get($worker) ?? collect();
             $workerSalary = (float) ($salariesByWorker->get($worker)?->sum('amount') ?? 0);
-            $totalFarm    = (int) $workerStats->sum('farm_count');
+            $totalFarm = (int) $workerStats->sum('farm_count');
 
             $kdBreakdown = $workerStats->where('farm_count', '>', 0)->map(function ($stat) {
                 return [
@@ -121,9 +123,9 @@ class KingdomController extends Controller
     }
 
     // Input Gaji Manual (Admin Only)
-    public function storeSalary(Request $request)
+    public function storeSalary(Request $request): RedirectResponse
     {
-        if (auth()->check() && !auth()->user()->isAdmin()) {
+        if (auth()->check() && ! auth()->user()->isAdmin()) {
             return back()->with('error', '❌ Akses ditolak! Hanya Admin yang bisa mengatur gaji.');
         }
 
@@ -151,21 +153,21 @@ class KingdomController extends Controller
             'category' => 'Gaji',
             'action' => 'tambah_gaji',
             'target' => $salary->worker_name,
-            'summary' => "Input gaji Rp " . number_format($salary->amount, 0, ',', '.') . " untuk {$salary->worker_name}",
+            'summary' => 'Input gaji Rp '.number_format((float) $salary->amount, 0, ',', '.')." untuk {$salary->worker_name}",
             'details' => ['amount' => (float) $salary->amount, 'date' => $salary->date, 'notes' => $salary->notes],
         ]);
 
-        return back()->with('success', 'Catatan gaji Rp ' . number_format($request->amount, 0, ',', '.') . ' untuk ' . $request->worker_name . ' berhasil dicatat!');
+        return back()->with('success', 'Catatan gaji Rp '.number_format((float) $request->amount, 0, ',', '.').' untuk '.$request->worker_name.' berhasil dicatat!');
     }
 
     // Edit Gaji Manual (Admin Only)
-    public function updateSalary(Request $request, $id)
+    public function updateSalary(Request $request, int $id): RedirectResponse
     {
-        if (auth()->check() && !auth()->user()->isAdmin()) {
+        if (auth()->check() && ! auth()->user()->isAdmin()) {
             return back()->with('error', '❌ Akses ditolak! Hanya Admin yang bisa mengatur gaji.');
         }
 
-        $salary = Salary::findOrFail($id);
+        $salary = Salary::findOrFail((int) $id);
         $request->validate([
             'worker_name' => 'required|string',
             'amount' => 'required|numeric|min:0',
@@ -193,21 +195,21 @@ class KingdomController extends Controller
             'category' => 'Gaji',
             'action' => 'edit_gaji',
             'target' => $salary->worker_name,
-            'summary' => "Edit gaji {$oldWorker} Rp " . number_format($oldAmount, 0, ',', '.') . " -> {$salary->worker_name} Rp " . number_format($salary->amount, 0, ',', '.'),
+            'summary' => "Edit gaji {$oldWorker} Rp ".number_format($oldAmount, 0, ',', '.')." -> {$salary->worker_name} Rp ".number_format((float) $salary->amount, 0, ',', '.'),
             'details' => ['before_amount' => $oldAmount, 'after_amount' => (float) $salary->amount, 'notes' => $salary->notes],
         ]);
 
-        return back()->with('success', 'Data gaji ' . $salary->worker_name . ' berhasil diperbarui!');
+        return back()->with('success', 'Data gaji '.$salary->worker_name.' berhasil diperbarui!');
     }
 
     // Hapus Gaji Manual (Admin Only)
-    public function destroySalary($id)
+    public function destroySalary(int $id): RedirectResponse
     {
-        if (auth()->check() && !auth()->user()->isAdmin()) {
+        if (auth()->check() && ! auth()->user()->isAdmin()) {
             return back()->with('error', '❌ Akses ditolak! Hanya Admin yang bisa menghapus data gaji.');
         }
 
-        $salary = Salary::findOrFail($id);
+        $salary = Salary::findOrFail((int) $id);
         $worker = $salary->worker_name;
         $amount = (float) $salary->amount;
         $salary->delete();
@@ -217,14 +219,14 @@ class KingdomController extends Controller
             'category' => 'Gaji',
             'action' => 'hapus_gaji',
             'target' => $worker,
-            'summary' => "Menghapus catatan gaji {$worker} sebesar Rp " . number_format($amount, 0, ',', '.'),
+            'summary' => "Menghapus catatan gaji {$worker} sebesar Rp ".number_format($amount, 0, ',', '.'),
             'details' => ['deleted_amount' => $amount],
         ]);
 
-        return back()->with('success', 'Catatan gaji ' . $worker . ' berhasil dihapus!');
+        return back()->with('success', 'Catatan gaji '.$worker.' berhasil dihapus!');
     }
 
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $request->validate([
             'kd_number' => 'required|numeric|unique:kingdoms,kd_number',
@@ -248,19 +250,20 @@ class KingdomController extends Controller
             'summary' => "Menambah KD #{$kd->kd_number} (F:{$kd->food}M W:{$kd->wood}M S:{$kd->stone}M G:{$kd->gold}M, Jeda:{$kd->cooldown_hours}j)",
         ]);
 
-        return back()->with('success', 'Kingdom & Stok KD #' . $request->kd_number . ' berhasil ditambahkan!');
+        return back()->with('success', 'Kingdom & Stok KD #'.$request->kd_number.' berhasil ditambahkan!');
     }
 
-    public function edit($id)
+    public function edit(int $id): View
     {
-        $kingdom = Kingdom::findOrFail($id);
+        $kingdom = Kingdom::findOrFail((int) $id);
+
         return view('edit_kingdom', compact('kingdom'));
     }
 
-    public function update(Request $request, $id)
+    public function update(Request $request, int $id): RedirectResponse
     {
-        $kingdom = Kingdom::findOrFail($id);
-        
+        $kingdom = Kingdom::findOrFail((int) $id);
+
         $request->validate([
             'cooldown_hours' => 'nullable|numeric|min:0.1|max:48',
         ]);
@@ -299,12 +302,12 @@ class KingdomController extends Controller
             ],
         ]);
 
-        return redirect('/stok')->with('success', 'Stok & Pengaturan KD #' . $kingdom->kd_number . ' berhasil diupdate!');
+        return redirect('/stok')->with('success', 'Stok & Pengaturan KD #'.$kingdom->kd_number.' berhasil diupdate!');
     }
 
-    public function destroy($id)
+    public function destroy(int $id): RedirectResponse
     {
-        $kingdom = Kingdom::findOrFail($id);
+        $kingdom = Kingdom::findOrFail((int) $id);
         $kd_number = $kingdom->kd_number;
         $snapshot = ['food' => $kingdom->food, 'wood' => $kingdom->wood, 'stone' => $kingdom->stone, 'gold' => $kingdom->gold];
         $kingdom->delete();
@@ -318,6 +321,6 @@ class KingdomController extends Controller
             'details' => $snapshot,
         ]);
 
-        return redirect('/stok')->with('success', 'KD #' . $kd_number . ' beserta stoknya berhasil dihapus permanen!');
+        return redirect('/stok')->with('success', 'KD #'.$kd_number.' beserta stoknya berhasil dihapus permanen!');
     }
 }

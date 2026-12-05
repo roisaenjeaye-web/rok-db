@@ -398,7 +398,7 @@
                                     <td class="text-center">
                                         <div class="d-flex gap-2 justify-content-center">
                                             <a href="/stok/{{ $kd->id }}/edit" class="btn btn-sm btn-outline-warning text-dark" title="Edit Stok & Jeda"><i class="bi bi-pencil-fill"></i></a>
-                                            <form action="/stok/{{ $kd->id }}/hapus" method="POST" onsubmit="return confirm('Hapus KD #{{ $kd->kd_number }} beserta stoknya?');">
+                                            <form action="/stok/{{ $kd->id }}/hapus" method="POST" data-confirm="Hapus KD #{{ $kd->kd_number }} beserta stoknya?">
                                                 @csrf
                                                 <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus"><i class="bi bi-trash-fill"></i></button>
                                             </form>
@@ -431,7 +431,7 @@
                                         <a href="/stok/{{ $kd->id }}/edit" class="btn btn-sm btn-outline-warning text-dark py-1 px-2" title="Edit Stok & Jeda">
                                             <i class="bi bi-pencil-fill"></i>
                                         </a>
-                                        <form action="/stok/{{ $kd->id }}/hapus" method="POST" class="m-0" onsubmit="return confirm('Hapus KD #{{ $kd->kd_number }} beserta stoknya?');">
+                                        <form action="/stok/{{ $kd->id }}/hapus" method="POST" class="m-0" data-confirm="Hapus KD #{{ $kd->kd_number }} beserta stoknya?">
                                             @csrf
                                             <button type="submit" class="btn btn-sm btn-outline-danger py-1 px-2" title="Hapus">
                                                 <i class="bi bi-trash-fill"></i>
