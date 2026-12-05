@@ -226,17 +226,69 @@ class RssCalculatorService
 
     /**
      * Parse pesan WhatsApp berformat:
-     *   [kirim|order|stok] [kd] [pembeli] [pajak X%] [harga X] [bersih]
+     *   [kirim|order|stok] [kd] [target 100/100/100/100] [kurang 15/40/0/0] [pembeli] [pajak X%] [harga X] [bersih]
      *   f 2+2+3+5+6+8+9
      *   w 2 +4
      *   s 1+3
      *   g 3+5
-     * Mengembalikan null jika pesan bukan blok hitung/kirim RSS.
+     * Juga mendukung perintah target saja (4180 target 100/100/100/100, cek target 4180, !target, reset target 4180).
+     * Mengembalikan null jika pesan bukan blok hitung/kirim/target RSS.
      *
      * @return array<string, mixed>|null
      */
     public function parseWhatsAppRssMessage(string $message): ?array
     {
+        $trimmedAll = trim(preg_replace('/\s+/', ' ', $message) ?? $message);
+        if ($trimmedAll === '') {
+            return null;
+        }
+
+        // Perintah manajemen target eksplisit tanpa blok f/w/s/g: reset target [KD], cek target [KD], !target
+        if (preg_match('/^[!\/]?(?:reset|hapus|batal|selesai)\s+target(?:\s+(?:kd\s*#?|#)?(\d{3,5}))?$/i', $trimmedAll, $rm)) {
+            return [
+                'intent' => 'target_reset',
+                'kd_number' => ! empty($rm[1]) ? (int) $rm[1] : null,
+                'buyer_name' => '',
+                'calc' => $this->computeTotals([]),
+                'matched_lines' => 0,
+                'has_rss_lines' => false,
+                'target_vector' => null,
+                'remaining_vector' => null,
+                'reset_target' => true,
+            ];
+        }
+
+        if (preg_match('/^[!\/]?(?:list|daftar|semua|cek|lihat)?\s*targets?$/i', $trimmedAll)) {
+            return [
+                'intent' => 'target_list',
+                'kd_number' => null,
+                'buyer_name' => '',
+                'calc' => $this->computeTotals([]),
+                'matched_lines' => 0,
+                'has_rss_lines' => false,
+                'target_vector' => null,
+                'remaining_vector' => null,
+                'reset_target' => false,
+            ];
+        }
+
+        if (preg_match('/^[!\/]?(?:(?:cek|lihat|info|status|sisa)\s+)?target(?:\s+(?:kd\s*#?|#)?(\d{3,5}))$/i', $trimmedAll, $cm)
+            || preg_match('/^[!\/]?(?:kd\s*#?|#)?(\d{3,5})\s+(?:target|sisa(?:\s+target)?|kurang)$/i', $trimmedAll, $cm)) {
+            return [
+                'intent' => 'target_status',
+                'kd_number' => (int) $cm[1],
+                'buyer_name' => '',
+                'calc' => $this->computeTotals([]),
+                'matched_lines' => 0,
+                'has_rss_lines' => false,
+                'target_vector' => null,
+                'remaining_vector' => null,
+                'reset_target' => false,
+            ];
+        }
+
+        $vecPattern = '(?<![\d\/])(\d+(?:[.,]\d+)?)\s*m?\s*\/\s*(\d+(?:[.,]\d+)?)\s*m?\s*\/\s*(\d+(?:[.,]\d+)?)\s*m?\s*\/\s*(\d+(?:[.,]\d+)?)\s*m?(?!\s*\/\s*\d)';
+
         $lines = preg_split('/\r\n|\r|\n/', trim($message)) ?: [];
         $rawInputs = ['food' => '', 'wood' => '', 'stone' => '', 'gold' => ''];
         $matchedRssLines = 0;
@@ -261,7 +313,7 @@ class RssCalculatorService
 
             // Jika dalam 1 baris ada > 1 pasangan f/w/s/g angka, pecah ke per-baris
             $inlineSplit = preg_replace('/\s+(?=(?:f|food|w|wood|s|stone|g|gold)\s*[:=]?\s*\d)/i', "\n", $trimLn);
-            foreach (explode("\n", $inlineSplit) as $sub) {
+            foreach (explode("\n", (string) $inlineSplit) as $sub) {
                 $sub = trim($sub);
                 if ($sub !== '') {
                     $normalizedLines[] = $sub;
@@ -273,7 +325,7 @@ class RssCalculatorService
             // Baris RSS murni: f 2+2+3, w 2 +4, s 1+3, g 3+5, food: 10m+20m (harus dipisah operator bila > 1 angka)
             if (preg_match('/^(f|food|w|wood|s|stone|g|gold)\s*[:=]?\s*([0-9]+(?:[.,][0-9]+)?\s*m?(?:\s*[\+\-\*\/]\s*[0-9]+(?:[.,][0-9]+)?\s*m?)*)$/i', $line, $m)) {
                 $key = $aliasMap[strtolower($m[1])];
-                $expr = trim(preg_replace('/\s*m\b/i', '', $m[2]));
+                $expr = trim((string) preg_replace('/\s*m\b/i', '', $m[2]));
                 $rawInputs[$key] = $rawInputs[$key] === '' ? $expr : ($rawInputs[$key].' + '.$expr);
                 $matchedRssLines++;
                 if (preg_match('/[\+\-\*\/]/', $expr)) {
@@ -283,9 +335,14 @@ class RssCalculatorService
                 continue;
             }
 
-            // Baris header / opsi yang dikenal (kirim, order, stok/masuk, hitung, pajak/tp, harga, bersih)
-            if (preg_match('/^[!\/]?(?:kirim(?:\s*rss)?|order|catat\s*order|stok|masuk|tambah\s*stok|hitung|cek\s*rss|pajak|tp|tax|harga|rate|bersih|net|mode)\b/i', $line)
-                || preg_match('/^(?:kd\s*#?|#)\d{3,5}\b/i', $line)) {
+            $hasUrl = (bool) preg_match('/https?:\/\//i', $line);
+            $hasSlashVector = ! $hasUrl && (bool) preg_match('/'.$vecPattern.'/i', $line);
+
+            // Baris header / opsi yang dikenal (kirim, order, stok/masuk, hitung, target, kurang, sisa, pajak/tp, harga, bersih, atau baris bervektor A/B/C/D, atau bare KD 4180)
+            if (preg_match('/^[!\/]?(?:kirim(?:\s*rss)?|order|catat\s*order|stok|masuk|tambah\s*stok|hitung|cek\s*rss|target(?:\s*(?:baru|ulang|kirim|rss))?|kurang(?:nya)?|sisa(?:nya)?|pajak|tp|tax|harga|rate|bersih|net|mode)\b/i', $line)
+                || preg_match('/^(?:kd\s*#?|#)\d{3,5}\b/i', $line)
+                || preg_match('/^\d{3,5}(?:\s+(?:target|kurang(?:nya)?|sisa(?:nya)?|kirim|order|stok|hitung|pajak|tp|tax|harga|rate|bersih|net)\b|$)/i', $line)
+                || $hasSlashVector) {
                 $headerLines[] = $line;
 
                 continue;
@@ -294,19 +351,55 @@ class RssCalculatorService
             $proseLines[] = $line;
         }
 
-        if ($matchedRssLines === 0 || ! empty($proseLines)) {
+        if (! empty($proseLines)) {
             return null;
         }
 
         $headerAll = trim(implode(' ', $headerLines));
+        $tmpHeader = $headerAll;
 
-        // Guard anti-false-positive jika cuma 1 baris tanpa header dan tanpa tanda hitung (misal "f 1")
+        $resetTarget = (bool) preg_match('/\b(?:target\s*(?:baru|ulang)|baru|ulang)\b/i', $headerAll);
+        $hasTargetKeyword = (bool) preg_match('/\b(?:target|kurang(?:nya)?|sisa(?:nya)?)\b/i', $headerAll);
+
+        // Ekstrak vektor target (A/B/C/D) & vektor sisa/kurang (A/B/C/D)
+        $targetVector = null;
+        $remainingVector = null;
+
+        if (preg_match('/\b(?:kurang(?:nya)?|sisa(?:nya)?)\s*[:=]?\s*'.$vecPattern.'/i', $tmpHeader, $rmMatch)) {
+            $remainingVector = $this->buildVectorFromMatch($rmMatch, 1);
+            $tmpHeader = str_replace($rmMatch[0], ' ', $tmpHeader);
+        }
+
+        if (preg_match('/\btarget(?:\s*(?:baru|ulang|kirim|rss|bersih|net))?\s*[:=]?\s*'.$vecPattern.'/i', $tmpHeader, $tgMatch)) {
+            $targetVector = $this->buildVectorFromMatch($tgMatch, 1);
+            $tmpHeader = str_replace($tgMatch[0], ' ', $tmpHeader);
+        }
+
+        if (preg_match_all('/'.$vecPattern.'/i', $tmpHeader, $unlabelledMatches, PREG_SET_ORDER)) {
+            foreach ($unlabelledMatches as $um) {
+                $vec = $this->buildVectorFromMatch($um, 1);
+                $tmpHeader = preg_replace('/'.preg_quote($um[0], '/').'/', ' ', $tmpHeader, 1) ?? $tmpHeader;
+                if ($targetVector === null) {
+                    $targetVector = $vec;
+                } elseif ($remainingVector === null) {
+                    $remainingVector = $vec;
+                }
+            }
+        }
+
+        $hasAnyVector = ($targetVector !== null || $remainingVector !== null);
+
+        if ($matchedRssLines === 0 && ! $hasAnyVector) {
+            return null;
+        }
+
+        // Guard anti-false-positive jika cuma 1 baris f/w/s/g tanpa header dan tanpa tanda hitung (misal "f 1")
         if ($matchedRssLines === 1 && empty($headerLines) && ! $hasArithmeticOrMultiLine) {
             return null;
         }
 
         // Parse opsi dari header lines
-        $intent = 'calc';
+        $intent = $matchedRssLines === 0 ? 'target_set' : 'calc';
         if (preg_match('/^[!\/]?(?:kirim(?:\s*rss)?)\b/i', $headerAll)) {
             $intent = 'kirim';
         } elseif (preg_match('/\b(?:kirim\s*rss|kirim)\b/i', $headerAll)) {
@@ -319,9 +412,11 @@ class RssCalculatorService
 
         $mode = preg_match('/\b(?:bersih|target\s*bersih|net)\b/i', $headerAll) ? 'target_net' : 'deduct_tax';
 
+        $explicitTax = false;
         $tax = 8.0;
         if (preg_match('/\b(?:pajak|tp|tax)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*%?/i', $headerAll, $tm)) {
             $tax = (float) str_replace(',', '.', $tm[1]);
+            $explicitTax = true;
         }
 
         $pricePerM = 0.0;
@@ -334,21 +429,26 @@ class RssCalculatorService
         }
 
         $kdNumber = null;
-        $tmpHeader = preg_replace('/\b(?:pajak|tp|tax)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*%?/i', ' ', $headerAll);
-        $tmpHeader = preg_replace('/(?:harga|rate|hrg)\s*[:=]?\s*(?:rp\s*)?[\d.,]+/i', ' ', $tmpHeader);
-        $tmpHeader = preg_replace('/@\s*(?:rp\s*)?[\d.,]+/i', ' ', $tmpHeader);
-        $tmpHeader = preg_replace('/\brp\s*[\d.,]+/i', ' ', $tmpHeader);
+        $tmpHeader = (string) preg_replace('/\b(?:pajak|tp|tax)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*%?/i', ' ', $tmpHeader);
+        $tmpHeader = (string) preg_replace('/(?:harga|rate|hrg)\s*[:=]?\s*(?:rp\s*)?[\d.,]+/i', ' ', $tmpHeader);
+        $tmpHeader = (string) preg_replace('/@\s*(?:rp\s*)?[\d.,]+/i', ' ', $tmpHeader);
+        $tmpHeader = (string) preg_replace('/\brp\s*[\d.,]+/i', ' ', $tmpHeader);
         if (preg_match('/(?:kd\s*#?|#)?\b(\d{3,5})\b/i', $tmpHeader, $km)) {
             $kdNumber = (int) $km[1];
-            $tmpHeader = preg_replace('/(?:kd\s*#?|#)?\b'.$km[1].'\b/i', ' ', $tmpHeader, 1);
+            $tmpHeader = (string) (preg_replace('/(?:kd\s*#?|#)?\b'.$km[1].'\b/i', ' ', $tmpHeader, 1) ?? $tmpHeader);
+        }
+
+        // Jika tidak ada baris f/w/s/g dan tidak ada KD maupun kata kunci target/kurang/sisa, hindari false positive
+        if ($matchedRssLines === 0 && $kdNumber === null && ! $hasTargetKeyword) {
+            return null;
         }
 
         // Sisa teks bersih menjadi nama pembeli (jika ada)
-        $buyerCleaned = trim(preg_replace('/\b(?:kirim|rss|order|catat|stok|masuk|tambah|hitung|cek|bersih|target|net|mode|ke|untuk)\b/i', ' ', $tmpHeader));
-        $buyerCleaned = trim(ltrim(preg_replace('/\s+/', ' ', $buyerCleaned), '@ '));
+        $buyerCleaned = trim((string) preg_replace('/\b(?:kirim|rss|order|catat|stok|masuk|tambah|hitung|cek|lihat|info|status|bersih|target|kurang|kurangnya|sisa|sisanya|baru|ulang|reset|hapus|batal|selesai|net|mode|ke|untuk)\b/i', ' ', $tmpHeader));
+        $buyerCleaned = trim(ltrim((string) preg_replace('/\s+/', ' ', $buyerCleaned), '@ '));
 
         $calc = $this->computeTotals($rawInputs, $mode, $tax, $pricePerM);
-        if ($calc['total_gross'] <= 0 && $calc['total_net'] <= 0) {
+        if ($matchedRssLines > 0 && $calc['total_gross'] <= 0 && $calc['total_net'] <= 0) {
             return null;
         }
 
@@ -357,8 +457,41 @@ class RssCalculatorService
             'kd_number' => $kdNumber,
             'buyer_name' => $buyerCleaned,
             'calc' => $calc,
+            'raw_inputs' => $rawInputs,
             'matched_lines' => $matchedRssLines,
+            'has_rss_lines' => $matchedRssLines > 0,
+            'target_vector' => $targetVector,
+            'remaining_vector' => $remainingVector,
+            'reset_target' => $resetTarget,
+            'explicit_tax' => $explicitTax,
         ];
+    }
+
+    /**
+     * @param  array<int|string, string>  $match
+     * @return array<string, float>
+     */
+    private function buildVectorFromMatch(array $match, int $startIdx): array
+    {
+        return [
+            'food' => round(max(0.0, (float) str_replace(',', '.', $match[$startIdx] ?? '0')), 2),
+            'wood' => round(max(0.0, (float) str_replace(',', '.', $match[$startIdx + 1] ?? '0')), 2),
+            'stone' => round(max(0.0, (float) str_replace(',', '.', $match[$startIdx + 2] ?? '0')), 2),
+            'gold' => round(max(0.0, (float) str_replace(',', '.', $match[$startIdx + 3] ?? '0')), 2),
+        ];
+    }
+
+    /**
+     * @param  array<string, float|int>  $vec
+     */
+    public function formatVector(array $vec): string
+    {
+        $parts = [];
+        foreach (self::RES_KEYS as $k) {
+            $parts[] = $this->fmtNum((float) ($vec[$k] ?? 0));
+        }
+
+        return implode('/', $parts);
     }
 
     public function fmtNum(float $num): string

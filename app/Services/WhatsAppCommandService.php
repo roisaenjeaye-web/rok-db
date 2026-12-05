@@ -1312,8 +1312,10 @@ class WhatsAppCommandService
             ."🌾 *Selesai Macul / Panen:*\n"
             ."• *selesai 4180* _(atau *panen 4180*, *selesai 4180 4190*)_\n"
             ."• *selesai 4180 Therta* _(atas nama operator)_\n\n"
-            ."📦 *Hitung & Kirim RSS (Format WA):*\n"
+            ."📦 *Hitung, Target & Kirim RSS (Format WA):*\n"
             ."• Kirim blok *f 2+2+3* / *w 2+4* / *s 1+3* / *g 3+5* untuk hitung instan\n"
+            ."• Pakai target: *4180 target 100/100/100/100* _(atau *4180 kurang 15/40/0/0*)_ lalu enter & tulis *f/w/s/g* — sisa terhitung otomatis & bisa dilanjutkan di chat berikutnya!\n"
+            ."• *!target* / *cek target 4180* / *reset target 4180* _(lihat / hapus target aktif)_\n"
             ."• Tambah baris atas *kirim 4180 NamaPembeli* _(atau *order 4180 Nama*, *stok 4180*, opsional *pajak 20%*, *harga 2500*)_ agar langsung masuk ke Kirim RSS / Buku Kas!\n\n"
             ."⏱️ *Cooldown & Jeda:*\n"
             ."• *4190 ready* / *reset cd 4180* _(paksa siap panen sekarang)_\n"
@@ -1333,17 +1335,72 @@ class WhatsAppCommandService
             .'• *!whoami* _(cek akun WA Anda terhubung ke siapa)_';
     }
 
+    private const WA_TARGETS_SETTING_KEY = 'wa_rss_targets';
+
     /**
      * @param  array<string, mixed>  $parsed
      * @return array<string, mixed>
      */
     private function executeWhatsAppRss(array $parsed, string $senderName, RssCalculatorService $rssCalc): array
     {
-        $intent = $parsed['intent'];
-        $kdNum = $parsed['kd_number'];
-        $calc = $parsed['calc'];
-        $res = $calc['results'];
+        $intent = (string) ($parsed['intent'] ?? 'calc');
+        $kdNum = isset($parsed['kd_number']) ? (int) $parsed['kd_number'] : null;
 
+        if ($intent === 'target_list') {
+            return $this->cmdTargetList($rssCalc);
+        }
+        if ($intent === 'target_status') {
+            return $this->cmdTargetStatus((int) $kdNum, $rssCalc);
+        }
+        if ($intent === 'target_reset') {
+            return $this->cmdTargetReset($kdNum);
+        }
+
+        $calc = $parsed['calc'];
+        $rawInputs = is_array($parsed['raw_inputs'] ?? null) ? $parsed['raw_inputs'] : [];
+        $hasRssLines = (bool) ($parsed['has_rss_lines'] ?? true);
+        $targetVector = is_array($parsed['target_vector'] ?? null) ? $parsed['target_vector'] : null;
+        $remainingVector = is_array($parsed['remaining_vector'] ?? null) ? $parsed['remaining_vector'] : null;
+        $resetTarget = (bool) ($parsed['reset_target'] ?? false);
+        $explicitTax = (bool) ($parsed['explicit_tax'] ?? false);
+
+        // Jika target aktif (atau disebut di pesan) dan mode 'target_net' (target bersih), angka f/w/s/g diperlakukan sebagai gross kiriman yang dipotong pajak -> net untuk dibandingkan ke target bersih.
+        $existingTargets = $this->getWaRssTargets();
+        $activeTargetEntry = $kdNum ? ($existingTargets[$kdNum] ?? null) : null;
+        $hasActiveUnfinishedTarget = $activeTargetEntry !== null && empty($activeTargetEntry['completed']);
+        $isTargetModeActive = $intent !== 'stok' && ($targetVector !== null || $remainingVector !== null || $hasActiveUnfinishedTarget);
+
+        $effectiveTargetMode = $calc['mode'];
+        if ($isTargetModeActive && $targetVector === null && $activeTargetEntry !== null) {
+            $effectiveTargetMode = (string) ($activeTargetEntry['mode'] ?? $calc['mode']);
+        }
+
+        $effectiveTax = (float) $calc['tax'];
+        if ($isTargetModeActive && ! $explicitTax && $targetVector === null && $activeTargetEntry !== null && isset($activeTargetEntry['tax'])) {
+            $effectiveTax = (float) $activeTargetEntry['tax'];
+        }
+
+        if ($isTargetModeActive && $hasRssLines && ($calc['mode'] === 'target_net' || abs($effectiveTax - (float) $calc['tax']) > 0.001)) {
+            $calc = $rssCalc->computeTotals($rawInputs, 'deduct_tax', $effectiveTax, (float) $calc['price_per_m']);
+        }
+
+        $targetProgress = $isTargetModeActive
+            ? $this->applyTargetTracking(
+                $kdNum,
+                $targetVector,
+                $remainingVector,
+                $resetTarget,
+                $hasRssLines,
+                $calc,
+                $effectiveTargetMode,
+                $effectiveTax,
+                trim((string) ($parsed['buyer_name'] ?? '')),
+                $senderName,
+                $intent
+            )
+            : null;
+
+        $res = $calc['results'];
         $icons = ['food' => '🌽 Food', 'wood' => '🪵 Wood', 'stone' => '🪨 Stone', 'gold' => '🪙 Gold'];
         $lines = [];
         foreach (RssCalculatorService::RES_KEYS as $k) {
@@ -1363,6 +1420,10 @@ class WhatsAppCommandService
             ? "\n💰 *Total Tagihan:* *Rp ".number_format($calc['total_price'], 0, ',', '.').'* (@ Rp '.number_format($calc['price_per_m'], 0, ',', '.').'/M)'
             : '';
 
+        if ($intent === 'target_set' || ($intent === 'calc' && $targetProgress !== null)) {
+            return $this->buildTargetReply($targetProgress ?? [], $calc, $detailBlock, $hasRssLines, $rssCalc);
+        }
+
         if ($intent === 'calc') {
             $msg = "🧮 *HITUNG RSS FORMAT WA* 🧮\n"
                 ."━━━━━━━━━━━━━━━━━\n"
@@ -1371,7 +1432,7 @@ class WhatsAppCommandService
                 ."📦 *Total Kotor:* *{$grossStr}*\n"
                 ."💸 *Pajak TP ({$taxPctStr}):* -{$taxStr}\n"
                 ."✅ *Diterima Bersih:* *{$netStr}*{$priceLine}\n\n"
-                .'_💡 Mau langsung masuk Kirim RSS & Buku Kas? Tambahkan baris atas: *kirim 4180 NamaPembeli* (atau *order 4180 Nama*, *stok 4180*)_';
+                .'_💡 Mau langsung masuk Kirim RSS & Buku Kas? Tambahkan baris atas: *kirim 4180 NamaPembeli* (atau *4180 target 100/100/100/100* untuk hitung target bertahap)_';
 
             return ['action' => 'rss_calc', 'reply' => $msg];
         }
@@ -1475,6 +1536,10 @@ class WhatsAppCommandService
             ],
         ]);
 
+        $targetSection = $targetProgress !== null
+            ? "\n━━━━━━━━━━━━━━━━━\n".$this->formatTargetProgressBlock($targetProgress, $rssCalc)
+            : '';
+
         $dashUrl = str_replace('/jadwal', '/riwayat', BotNotificationController::resolveDashboardUrl());
         if ($isDirectSend && $kingdom) {
             $stockSummary = "F: {$rssCalc->fmtNum((float) $kingdom->food)}M | W: {$rssCalc->fmtNum((float) $kingdom->wood)}M | S: {$rssCalc->fmtNum((float) $kingdom->stone)}M | G: {$rssCalc->fmtNum((float) $kingdom->gold)}M";
@@ -1485,10 +1550,10 @@ class WhatsAppCommandService
                 ."━━━━━━━━━━━━━━━━━\n"
                 ."📦 *Kirim Kotor:* *{$grossStr}* (Potong Stok Otomatis)\n"
                 ."✅ *Diterima Bersih:* *{$netStr}* (TP {$taxPctStr}){$priceLine}\n"
-                ."📊 *Sisa Stok KD #{$kdNum}:* {$stockSummary}\n"
+                ."📊 *Sisa Stok KD #{$kdNum}:* {$stockSummary}{$targetSection}\n"
                 ."🔗 *Buku Kas:* {$dashUrl}";
 
-            return ['action' => 'rss_kirim', 'reply' => $msg, 'order_id' => $order->id];
+            return ['action' => 'rss_kirim', 'reply' => $msg, 'order_id' => $order->id, 'target_progress' => $targetProgress];
         }
 
         $msg = "📝 *ORDER RSS KD #{$kdNum} DICATAT (PENDING)!*\n"
@@ -1497,9 +1562,482 @@ class WhatsAppCommandService
             ."{$detailBlock}\n"
             ."━━━━━━━━━━━━━━━━━\n"
             ."📦 *Wajib Kirim:* *{$grossStr}* | ✅ *Bersih:* *{$netStr}* (TP {$taxPctStr}){$priceLine}\n"
-            ."⏳ *Status:* Pending — tandai Lunas di Buku Kas saat pengiriman selesai.\n"
+            ."⏳ *Status:* Pending — tandai Lunas di Buku Kas saat pengiriman selesai.{$targetSection}\n"
             ."🔗 *Buku Kas:* {$dashUrl}";
 
-        return ['action' => 'rss_order', 'reply' => $msg, 'order_id' => $order->id];
+        return ['action' => 'rss_order', 'reply' => $msg, 'order_id' => $order->id, 'target_progress' => $targetProgress];
+    }
+
+    /**
+     * @return array<int|string, array<string, mixed>>
+     */
+    public function getWaRssTargets(): array
+    {
+        $raw = (string) BotSetting::get(self::WA_TARGETS_SETTING_KEY, '');
+        if ($raw === '') {
+            return [];
+        }
+
+        $decoded = json_decode($raw, true);
+
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    /**
+     * @param  array<string, float|int>  $a
+     * @param  array<string, float|int>  $b
+     */
+    private function vectorsEqual(array $a, array $b): bool
+    {
+        foreach (RssCalculatorService::RES_KEYS as $k) {
+            if (abs((float) ($a[$k] ?? 0) - (float) ($b[$k] ?? 0)) > 0.01) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param  array<string, float>|null  $targetVector
+     * @param  array<string, float>|null  $remainingVector
+     * @param  array<string, mixed>  $calc
+     * @return array<string, mixed>
+     */
+    private function applyTargetTracking(
+        ?int $kdNum,
+        ?array $targetVector,
+        ?array $remainingVector,
+        bool $resetTarget,
+        bool $hasRssLines,
+        array $calc,
+        string $effectiveMode,
+        float $effectiveTax,
+        string $buyerName,
+        string $senderName,
+        string $intent
+    ): array {
+        $batchAdd = ['food' => 0.0, 'wood' => 0.0, 'stone' => 0.0, 'gold' => 0.0];
+        if ($hasRssLines) {
+            $src = ($effectiveMode === 'target_net') ? $calc['breakdown_net'] : $calc['breakdown_gross'];
+            foreach (RssCalculatorService::RES_KEYS as $k) {
+                $batchAdd[$k] = round((float) ($src[$k] ?? 0), 2);
+            }
+        }
+
+        $computeState = function (?array $existing) use (
+            $kdNum,
+            $targetVector,
+            $remainingVector,
+            $resetTarget,
+            $hasRssLines,
+            $batchAdd,
+            $effectiveMode,
+            $effectiveTax,
+            $buyerName,
+            $senderName,
+            $intent
+        ): array {
+            $zeroVec = ['food' => 0.0, 'wood' => 0.0, 'stone' => 0.0, 'gold' => 0.0];
+            $effectiveTarget = $targetVector
+                ?? (is_array($existing['target'] ?? null) ? $existing['target'] : null)
+                ?? $remainingVector
+                ?? $zeroVec;
+
+            $sameBuyer = $buyerName === ''
+                || empty($existing['buyer_name'])
+                || strcasecmp($buyerName, (string) $existing['buyer_name']) === 0;
+            $isSameTarget = $existing !== null
+                && $targetVector !== null
+                && is_array($existing['target'] ?? null)
+                && $this->vectorsEqual($targetVector, $existing['target'])
+                && (string) ($existing['mode'] ?? 'deduct_tax') === $effectiveMode
+                && $sameBuyer;
+            $existingCompleted = $existing !== null && ! empty($existing['completed']);
+
+            $statusEvent = 'batch_added';
+            $priorSent = $zeroVec;
+            $priorBatchCount = 0;
+            $priorBatches = [];
+            $resolvedBuyer = $buyerName !== '' ? $buyerName : (string) ($existing['buyer_name'] ?? '');
+
+            if ($resetTarget) {
+                $statusEvent = $hasRssLines ? 'reset_and_started' : 'initialized';
+                $resolvedBuyer = $buyerName;
+            } elseif ($remainingVector !== null) {
+                // Pengirim secara eksplisit menyertakan angka kurangnya (misal "4180 100/100/100/100 kurang 15/40/0/0")
+                foreach (RssCalculatorService::RES_KEYS as $k) {
+                    $tVal = (float) ($effectiveTarget[$k] ?? 0);
+                    $rVal = (float) ($remainingVector[$k] ?? 0);
+                    $priorSent[$k] = round(max(0.0, $tVal - $rVal), 2);
+                }
+                if ($existing !== null && is_array($existing['batches'] ?? null) && $isSameTarget) {
+                    $priorBatchCount = (int) ($existing['batch_count'] ?? 0);
+                    $priorBatches = $existing['batches'];
+                }
+                $statusEvent = $hasRssLines ? 'resumed_from_remaining' : 'remaining_updated';
+            } elseif ($targetVector === null && $existing !== null && ! $existingCompleted) {
+                $priorSent = is_array($existing['sent'] ?? null) ? $existing['sent'] : $zeroVec;
+                $priorBatchCount = (int) ($existing['batch_count'] ?? 0);
+                $priorBatches = is_array($existing['batches'] ?? null) ? $existing['batches'] : [];
+                $statusEvent = $hasRssLines ? 'continued' : 'status_existing';
+            } elseif ($isSameTarget && ! $existingCompleted) {
+                $priorSent = is_array($existing['sent'] ?? null) ? $existing['sent'] : $zeroVec;
+                $priorBatchCount = (int) ($existing['batch_count'] ?? 0);
+                $priorBatches = is_array($existing['batches'] ?? null) ? $existing['batches'] : [];
+                $statusEvent = $hasRssLines ? 'continued' : 'status_existing';
+            } else {
+                $statusEvent = $hasRssLines ? 'started' : 'initialized';
+                if (! $isSameTarget) {
+                    $resolvedBuyer = $buyerName;
+                }
+            }
+
+            $newSent = [];
+            $newRemaining = [];
+            $newOver = [];
+            $remainingSum = 0.0;
+            $targetSum = 0.0;
+
+            foreach (RssCalculatorService::RES_KEYS as $k) {
+                $tVal = round((float) ($effectiveTarget[$k] ?? 0), 2);
+                $sVal = round((float) ($priorSent[$k] ?? 0) + (float) $batchAdd[$k], 2);
+                $remVal = round(max(0.0, $tVal - $sVal), 2);
+                $overVal = round(max(0.0, $sVal - $tVal), 2);
+
+                $effectiveTarget[$k] = $tVal;
+                $newSent[$k] = $sVal;
+                $newRemaining[$k] = $remVal;
+                $newOver[$k] = $overVal;
+                $remainingSum += $remVal;
+                $targetSum += $tVal;
+            }
+
+            $completed = $targetSum > 0 && $remainingSum <= 0.001;
+            $batchCount = $hasRssLines ? ($priorBatchCount + 1) : $priorBatchCount;
+            $batches = $priorBatches;
+            if ($hasRssLines) {
+                $batches[] = [
+                    'at' => now()->toIso8601String(),
+                    'by' => $senderName,
+                    'added' => $batchAdd,
+                    'via' => $intent,
+                ];
+                if (count($batches) > 15) {
+                    $batches = array_slice($batches, -15);
+                }
+            }
+
+            $storedEntry = [
+                'kd_number' => $kdNum,
+                'target' => $effectiveTarget,
+                'sent' => $newSent,
+                'remaining' => $newRemaining,
+                'over' => $newOver,
+                'mode' => $effectiveMode,
+                'tax' => $effectiveTax,
+                'buyer_name' => $resolvedBuyer,
+                'batch_count' => $batchCount,
+                'batches' => $batches,
+                'completed' => $completed,
+                'updated_by' => $senderName,
+                'updated_at' => now()->toIso8601String(),
+            ];
+
+            return [
+                'entry' => $storedEntry,
+                'status_event' => $statusEvent,
+                'batch_added' => $batchAdd,
+                'persisted' => ($kdNum !== null && $kdNum > 0),
+                'remaining_sum' => round($remainingSum, 2),
+                'target_sum' => round($targetSum, 2),
+            ];
+        };
+
+        if (! $kdNum || $kdNum <= 0) {
+            return $computeState(null);
+        }
+
+        return DB::transaction(function () use ($kdNum, $computeState) {
+            $setting = BotSetting::where('key', self::WA_TARGETS_SETTING_KEY)->lockForUpdate()->first();
+            $all = [];
+            if ($setting && ! empty($setting->value)) {
+                $decoded = json_decode((string) $setting->value, true);
+                if (is_array($decoded)) {
+                    $all = $decoded;
+                }
+            }
+
+            $kdKey = (string) $kdNum;
+            $existing = isset($all[$kdKey]) && is_array($all[$kdKey]) ? $all[$kdKey] : null;
+            $result = $computeState($existing);
+
+            $all[$kdKey] = $result['entry'];
+            BotSetting::set(self::WA_TARGETS_SETTING_KEY, json_encode($all, JSON_UNESCAPED_UNICODE));
+
+            return $result;
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $progress
+     * @param  array<string, mixed>  $calc
+     * @return array<string, mixed>
+     */
+    private function buildTargetReply(array $progress, array $calc, string $detailBlock, bool $hasRssLines, RssCalculatorService $rssCalc): array
+    {
+        $entry = $progress['entry'];
+        $kdNum = $entry['kd_number'] ?? null;
+        $kdTitle = ($kdNum && $kdNum > 0) ? " KD #{$kdNum}" : '';
+        $buyerLine = ! empty($entry['buyer_name']) ? "\n👤 *Pembeli:* {$entry['buyer_name']}" : '';
+        $modeTag = ($entry['mode'] ?? 'deduct_tax') === 'target_net' ? ' _(Target Bersih)_' : '';
+
+        $batchSection = '';
+        if ($hasRssLines) {
+            $grossStr = $rssCalc->fmtNum((float) $calc['total_gross']).'M';
+            $netStr = $rssCalc->fmtNum((float) $calc['total_net']).'M';
+            $taxPctStr = $rssCalc->fmtNum((float) $calc['tax']).'%';
+            $priceLine = $calc['total_price'] > 0
+                ? "\n💰 *Tagihan Batch Ini:* *Rp ".number_format((float) $calc['total_price'], 0, ',', '.').'* (@ Rp '.number_format((float) $calc['price_per_m'], 0, ',', '.').'/M)'
+                : '';
+
+            $batchSection = "\n_Hitungan Batch Ini:_\n"
+                ."{$detailBlock}\n"
+                ."📦 *Batch Ini:* *{$grossStr}* Kotor | ✅ *Bersih:* *{$netStr}* (TP {$taxPctStr}){$priceLine}\n"
+                .'━━━━━━━━━━━━━━━━━';
+        }
+
+        $eventNotice = match ($progress['status_event'] ?? '') {
+            'status_existing' => "\n_ℹ️ KD #{$kdNum} masih punya target aktif — progres sebelumnya tetap dipertahankan (tidak di-reset)._",
+            'remaining_updated' => "\n_🔄 Sisa awal diperbarui dari catatan kurang sebelum menghitung batch._",
+            default => '',
+        };
+
+        $progressBlock = $this->formatTargetProgressBlock($progress, $rssCalc);
+
+        $footerHint = '';
+        if (empty($progress['persisted'])) {
+            $footerHint = "\n\n_💡 Catatan: Sertakan nomor KD (misal *4180 target ".$rssCalc->formatVector($entry['target']).'*) agar progres tersimpan antar-chat._';
+        } elseif (! empty($entry['completed'])) {
+            $footerHint = "\n\n_🔄 Untuk mulai target baru di KD #{$kdNum}, kirim *target baru {$kdNum} 100/100/100/100* atau *reset target {$kdNum}*._";
+        } else {
+            $targetVecStr = $rssCalc->formatVector($entry['target']);
+            $remVecStr = $rssCalc->formatVector($entry['remaining']);
+            $footerHint = "\n\n_💡 Lanjut kirim sisanya pakai format sama:_\n"
+                ."*{$kdNum} {$targetVecStr}*\n"
+                ."_(atau *{$kdNum} kurang {$remVecStr}*)_\n"
+                .'_Lalu enter & isi *f / w / s / g* yang dikirim._';
+        }
+
+        $msg = "🎯 *TARGET KIRIM RSS{$kdTitle}*{$modeTag} 🎯\n"
+            .'━━━━━━━━━━━━━━━━━'
+            .$buyerLine
+            .$eventNotice
+            .$batchSection
+            ."\n".$progressBlock
+            .$footerHint;
+
+        return [
+            'action' => 'rss_target',
+            'reply' => $msg,
+            'target_progress' => $progress,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $progress
+     */
+    private function formatTargetProgressBlock(array $progress, RssCalculatorService $rssCalc): string
+    {
+        $entry = $progress['entry'];
+        $target = $entry['target'];
+        $sent = $entry['sent'];
+        $rem = $entry['remaining'];
+        $over = $entry['over'] ?? ['food' => 0, 'wood' => 0, 'stone' => 0, 'gold' => 0];
+        $mode = (string) ($entry['mode'] ?? 'deduct_tax');
+        $taxFactor = max(0.01, 1.0 - ((float) ($entry['tax'] ?? 8.0) / 100.0));
+
+        $icons = ['food' => '🌽 Food', 'wood' => '🪵 Wood', 'stone' => '🪨 Stone', 'gold' => '🪙 Gold'];
+        $targetStr = $rssCalc->formatVector($target);
+        $sentStr = $rssCalc->formatVector($sent);
+        $remStr = $rssCalc->formatVector($rem);
+
+        $rows = [];
+        $grossRemVec = [];
+        foreach (RssCalculatorService::RES_KEYS as $k) {
+            $tVal = (float) ($target[$k] ?? 0);
+            $sVal = (float) ($sent[$k] ?? 0);
+            $rVal = (float) ($rem[$k] ?? 0);
+            $oVal = (float) ($over[$k] ?? 0);
+            $grossRem = $mode === 'target_net' ? round($rVal / $taxFactor, 2) : $rVal;
+            $grossRemVec[$k] = $grossRem;
+
+            if ($tVal <= 0 && $sVal <= 0) {
+                continue;
+            }
+
+            $sDisp = $rssCalc->fmtNum($sVal).'M';
+            $tDisp = $rssCalc->fmtNum($tVal).'M';
+            if ($rVal > 0.001) {
+                $rDisp = $rssCalc->fmtNum($rVal).'M';
+                $grossHint = $mode === 'target_net'
+                    ? ' _(Kirim ~'.$rssCalc->fmtNum($grossRem).'M)_'
+                    : '';
+                $rows[] = "• {$icons[$k]}: *{$sDisp}* / {$tDisp} ➔ *Kurang {$rDisp}*{$grossHint}";
+            } elseif ($oVal > 0.01) {
+                $rows[] = "• {$icons[$k]}: *{$sDisp}* / {$tDisp} ✅ _(Lebih +".$rssCalc->fmtNum($oVal).'M)_';
+            } else {
+                $rows[] = "• {$icons[$k]}: *{$sDisp}* / {$tDisp} ✅";
+            }
+        }
+
+        $unitSuffix = $mode === 'target_net' ? ' Net' : '';
+        $rowsText = implode("\n", $rows);
+        $remTotalDisp = $rssCalc->fmtNum((float) ($progress['remaining_sum'] ?? 0)).'M';
+
+        if (! empty($entry['completed'])) {
+            return "📊 *Progres Target ({$targetStr}{$unitSuffix}):*\n"
+                ."{$rowsText}\n"
+                ."📤 *Total Terkirim:* *{$sentStr}*\n"
+                ."🎉 *STATUS: TARGET TERCAPAI (100%)!*\n"
+                .'⏳ *Total Kurang:* *0/0/0/0*';
+        }
+
+        $grossNeededLine = $mode === 'target_net'
+            ? "\n📦 *Est. Wajib Kirim Kotor:* *".$rssCalc->formatVector($grossRemVec).'*'
+            : '';
+
+        return "📊 *Progres Target ({$targetStr}{$unitSuffix}):*\n"
+            ."{$rowsText}\n"
+            ."📤 *Total Terkirim:* *{$sentStr}*\n"
+            ."⏳ *Total Kurang:* *{$remStr}* *({$remTotalDisp} lagi)*{$grossNeededLine}";
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function cmdTargetStatus(int $kdNum, RssCalculatorService $rssCalc): array
+    {
+        $targets = $this->getWaRssTargets();
+        $entry = $targets[$kdNum] ?? null;
+
+        if ($entry === null) {
+            return [
+                'action' => 'rss_target_status',
+                'reply' => "ℹ️ *STATUS TARGET KD #{$kdNum}*\n"
+                    ."Belum ada target kiriman RSS aktif di KD #{$kdNum}.\n\n"
+                    ."Contoh mulai target baru:\n*{$kdNum} target 100/100/100/100*\nf 20+30\nw 10+15",
+            ];
+        }
+
+        $remSum = 0.0;
+        foreach (RssCalculatorService::RES_KEYS as $k) {
+            $remSum += (float) ($entry['remaining'][$k] ?? 0);
+        }
+
+        $progress = [
+            'entry' => $entry,
+            'status_event' => 'status_only',
+            'persisted' => true,
+            'remaining_sum' => round($remSum, 2),
+        ];
+
+        $buyerLine = ! empty($entry['buyer_name']) ? "\n👤 *Pembeli:* {$entry['buyer_name']}" : '';
+        $batchCount = (int) ($entry['batch_count'] ?? 0);
+        $metaLine = "\n🧾 *Total Hitungan/Batch:* {$batchCount}x · Terakhir oleh *".($entry['updated_by'] ?? '-').'*';
+
+        $msg = "🎯 *STATUS TARGET KD #{$kdNum}* 🎯\n"
+            .'━━━━━━━━━━━━━━━━━'
+            .$buyerLine
+            .$metaLine."\n"
+            .$this->formatTargetProgressBlock($progress, $rssCalc);
+
+        return ['action' => 'rss_target_status', 'reply' => $msg];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function cmdTargetList(RssCalculatorService $rssCalc): array
+    {
+        $targets = $this->getWaRssTargets();
+        if (empty($targets)) {
+            return [
+                'action' => 'rss_target_list',
+                'reply' => "📋 *DAFTAR TARGET RSS AKTIF*\nBelum ada target kiriman RSS yang tersimpan.\n\nContoh pakai:\n*4180 target 100/100/100/100*\nf 20+30\nw 15+25",
+            ];
+        }
+
+        ksort($targets, SORT_NUMERIC);
+        $blocks = [];
+        foreach ($targets as $kdKey => $entry) {
+            if (empty($entry['target'])) {
+                continue;
+            }
+            $tStr = $rssCalc->formatVector($entry['target']);
+            $sStr = $rssCalc->formatVector($entry['sent'] ?? []);
+            $rStr = $rssCalc->formatVector($entry['remaining'] ?? []);
+            $buyer = ! empty($entry['buyer_name']) ? " ({$entry['buyer_name']})" : '';
+            $status = ! empty($entry['completed']) ? '✅ TERCAPAI' : "⏳ Kurang *{$rStr}*";
+            $blocks[] = "• *KD #{$kdKey}*{$buyer}\n  Target `{$tStr}` | Masuk `{$sStr}`\n  {$status}";
+        }
+
+        $msg = "📋 *DAFTAR TARGET RSS* 📋\n"
+            ."━━━━━━━━━━━━━━━━━\n"
+            .implode("\n\n", $blocks)."\n"
+            ."━━━━━━━━━━━━━━━━━\n"
+            .'_Cek detail: *cek target 4180* · Hapus: *reset target 4180*_';
+
+        return ['action' => 'rss_target_list', 'reply' => $msg];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function cmdTargetReset(?int $kdNum): array
+    {
+        $removed = DB::transaction(function () use ($kdNum): bool {
+            $setting = BotSetting::where('key', self::WA_TARGETS_SETTING_KEY)->lockForUpdate()->first();
+            $all = [];
+            if ($setting && ! empty($setting->value)) {
+                $decoded = json_decode((string) $setting->value, true);
+                if (is_array($decoded)) {
+                    $all = $decoded;
+                }
+            }
+
+            if ($kdNum !== null && $kdNum > 0) {
+                $key = (string) $kdNum;
+                if (! isset($all[$key])) {
+                    return false;
+                }
+                unset($all[$key]);
+                BotSetting::set(self::WA_TARGETS_SETTING_KEY, json_encode($all, JSON_UNESCAPED_UNICODE));
+
+                return true;
+            }
+
+            if (empty($all)) {
+                return false;
+            }
+
+            BotSetting::set(self::WA_TARGETS_SETTING_KEY, json_encode([], JSON_UNESCAPED_UNICODE));
+
+            return true;
+        });
+
+        if ($kdNum !== null && $kdNum > 0) {
+            $reply = $removed
+                ? "🗑️ *RESET TARGET RSS KD #{$kdNum}*\nTarget & progres hitungan di KD #{$kdNum} sudah dihapus."
+                : "ℹ️ *RESET TARGET RSS KD #{$kdNum}*\nTidak ada target aktif di KD #{$kdNum}.";
+
+            return ['action' => 'rss_target_reset', 'reply' => $reply];
+        }
+
+        $reply = $removed
+            ? "🗑️ *RESET TARGET RSS*\nSemua target kiriman RSS aktif sudah dihapus."
+            : "ℹ️ *RESET TARGET RSS*\nTidak ada target kiriman RSS aktif yang tersimpan.";
+
+        return ['action' => 'rss_target_reset', 'reply' => $reply];
     }
 }
