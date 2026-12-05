@@ -1265,7 +1265,7 @@ class BotNotificationController extends Controller
     }
 
     // Format pesan: Notif Siap Panen Pertama atau Spam jika belum dibalas
-    protected static function buildReadyOrSpam5Text(int $kd, int $readyCount, int $totalChars, float $cooldownHours, Kingdom $kingdom, bool $isSpam, string $worker, int $spamInterval = 15): string
+    protected static function buildReadyOrSpam5Text(int $kd, int $readyCount, int $totalChars, float $cooldownHours, Kingdom $kingdom, bool $isSpam, ?string $worker = null, int $spamInterval = 15): string
     {
         $currentUrl = self::resolveDashboardUrl();
         $cdStr = ((float) $cooldownHours == (int) $cooldownHours) ? (int) $cooldownHours : $cooldownHours;
@@ -1326,7 +1326,7 @@ class BotNotificationController extends Controller
     }
 
     // Helper format teks pesan 1 KD manual
-    protected function buildSingleKdText(int $kd, int $readyCount, int $totalChars, float $cooldownHours, ?CarbonInterface $maxCooldownEnd, string $worker): string
+    protected function buildSingleKdText(int $kd, int $readyCount, int $totalChars, float $cooldownHours, ?CarbonInterface $maxCooldownEnd, ?string $worker = null): string
     {
         $currentUrl = $this->getDashboardUrl();
         $cdStr = ((float) $cooldownHours == (int) $cooldownHours) ? (int) $cooldownHours : $cooldownHours;
@@ -1368,7 +1368,7 @@ class BotNotificationController extends Controller
     }
 
     // Helper format teks pesan Semua KD
-    protected function buildAllKdsText(string $worker): string
+    protected function buildAllKdsText(?string $worker = null): string
     {
         $nowStr = now()->setTimezone('Asia/Jakarta')->format('d M Y, H:i').' WIB';
         $currentUrl = $this->getDashboardUrl();
