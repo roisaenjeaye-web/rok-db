@@ -575,8 +575,22 @@
                                 <div class="col-md-6">
                                     <div class="p-2 border rounded bg-light d-flex justify-content-between align-items-center gap-2">
                                         <div class="text-truncate">
-                                            <div class="fw-bold small text-truncate">{{ $uAcc->email }}</div>
-                                            <div class="text-muted" style="font-size: 11px;"><i class="bi bi-key text-warning"></i> {{ $uAcc->password ?: 'Kosong' }}</div>
+                                            <div class="fw-bold small text-truncate d-flex align-items-center gap-1">
+                                                <span class="text-truncate">{{ $uAcc->email }}</span>
+                                                @php $uMeta = $uAcc->statusMeta(); @endphp
+                                                @if(($uAcc->status ?: 'aman') !== 'aman')
+                                                    <span class="badge {{ $uMeta['badge'] }}" style="font-size: 9.5px;">{{ $uMeta['label'] }}</span>
+                                                @endif
+                                            </div>
+                                            <div class="text-muted d-flex align-items-center gap-1" style="font-size: 11px;">
+                                                <i class="bi bi-key text-warning"></i>
+                                                @if($uAcc->password)
+                                                    <span id="maskUnassignedPass{{ $uAcc->id }}" data-real-pass="{{ $uAcc->password }}" data-revealed="0">••••••</span>
+                                                    <button type="button" class="btn btn-xs btn-link p-0 text-secondary btn-toggle-mask-pass" data-mask-target="maskUnassignedPass{{ $uAcc->id }}" title="Lihat Password"><i class="bi bi-eye"></i></button>
+                                                @else
+                                                    <span>Kosong</span>
+                                                @endif
+                                            </div>
                                         </div>
                                         <div class="d-flex align-items-center gap-1 flex-shrink-0">
                                             <button type="button" class="btn btn-xs btn-outline-primary btn-copy-cred" data-copy="{{ $uAcc->email }}" data-copy-label="Email ({{ $uAcc->email }})" data-copy-compact title="Salin Email">

@@ -244,11 +244,10 @@ class RssCalculatorService
         }
 
         foreach ($normalizedLines as $line) {
-            // Baris RSS murni: f 2+2+3, w 2 +4, s 1+3, g 3+5, food: 10+20m
-            if (preg_match('/^(f|food|w|wood|s|stone|g|gold)\s*[:=]?\s*([0-9]+(?:[.,][0-9]+)?(?:\s*[\+\-\*\/]\s*[0-9]+(?:[.,][0-9]+)?|\s+[0-9]+(?:[.,][0-9]+)?)*)\s*m?$/i', $line, $m)) {
+            // Baris RSS murni: f 2+2+3, w 2 +4, s 1+3, g 3+5, food: 10m+20m (harus dipisah operator bila > 1 angka)
+            if (preg_match('/^(f|food|w|wood|s|stone|g|gold)\s*[:=]?\s*([0-9]+(?:[.,][0-9]+)?\s*m?(?:\s*[\+\-\*\/]\s*[0-9]+(?:[.,][0-9]+)?\s*m?)*)$/i', $line, $m)) {
                 $key = $aliasMap[strtolower($m[1])];
-                $expr = trim($m[2]);
-                // Normalisasi spasi antar angka terpisah tanpa operator? Tidak, biarkan + di spasi-operator seperti "2 +4"
+                $expr = trim(preg_replace('/\s*m\b/i', '', $m[2]));
                 $rawInputs[$key] = $rawInputs[$key] === '' ? $expr : ($rawInputs[$key] . ' + ' . $expr);
                 $matchedRssLines++;
                 if (preg_match('/[\+\-\*\/]/', $expr)) {

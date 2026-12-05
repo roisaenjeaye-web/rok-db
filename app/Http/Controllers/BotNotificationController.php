@@ -240,7 +240,8 @@ class BotNotificationController extends Controller
     {
         $this->requireAdmin();
         $phone = $request->input('target_phone') ?: BotSetting::get('target_phone');
-        $token = $request->input('fonnte_token') ?: BotSetting::get('fonnte_token');
+        $explicitToken = trim((string) $request->input('fonnte_token', ''));
+        $token = $explicitToken !== '' ? $explicitToken : null;
 
         if (empty($phone)) {
             return response()->json(['success' => false, 'message' => 'Nomor WhatsApp tujuan belum diisi!'], 400);
@@ -256,7 +257,9 @@ class BotNotificationController extends Controller
         $testMsg .= "🔗 *Buka Dashboard:* " . $this->getDashboardUrl() . "\n";
         $testMsg .= "_Semangat macul & panen RSS!_ 🌾🚜";
 
-        $result = FonnteService::sendMessage($phone, $testMsg, $token);
+        // Bila admin menguji token spesifik dari input form, jangan auto-failover agar hasil tes akurat untuk token tersebut
+        $allowFailover = ($token === null);
+        $result = FonnteService::sendMessage($phone, $testMsg, $token, null, $allowFailover);
 
         return response()->json($result);
     }
@@ -489,8 +492,11 @@ class BotNotificationController extends Controller
             }
         }
 
-        // 4. Cek apakah pesan mengandung negasi / pembatalan (contoh: "belum selesai 4180", "ga bisa otw")
-        if (preg_match('/\b(ga|gak|ngga|nggak|bukan|belum|blm|jangan|batal|cancel)\b/i', $message)) {
+        // 4. Cek apakah pesan mengandung negasi / pembatalan untuk kalimat natural (contoh: "belum selesai 4180", "ga bisa otw")
+        // Lewati guard ini untuk perintah eksplisit berawalan ! / / (misal "!lapor sventh banned Akun belum verified") atau blok RSS f/w/s/g
+        $isPrefixedCmd = str_starts_with($message, '!') || str_starts_with($message, '/');
+        $isRssBlockMsg = app(\App\Services\RssCalculatorService::class)->parseWhatsAppRssMessage($message) !== null;
+        if (!$isPrefixedCmd && !$isRssBlockMsg && preg_match('/\b(ga|gak|ngga|nggak|bukan|belum|blm|jangan|batal|cancel)\b/i', $message)) {
             return response()->json(['status' => true, 'message' => 'Pesan mengandung negasi/pembatalan, diabaikan']);
         }
 
