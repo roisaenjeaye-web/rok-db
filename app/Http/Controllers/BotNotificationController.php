@@ -9,6 +9,7 @@ use App\Models\Kingdom;
 use App\Models\Character;
 use App\Services\FonnteService;
 use App\Services\OperatorRecapService;
+use App\Services\WhatsAppCommandService;
 use Illuminate\Support\Facades\Log;
 
 class BotNotificationController extends Controller
@@ -399,41 +400,70 @@ class BotNotificationController extends Controller
         $cleanDevice = preg_replace('/[^0-9]/', '', $device);
         $cleanMember = preg_replace('/[^0-9]/', '', $member);
         $cleanSender = preg_replace('/[^0-9]/', '', $sender);
+        $senderPhone = str_contains($sender, '@g.us') ? $cleanMember : $cleanSender;
 
-        // Resolusi nama pengirim: prioritaskan name/pushname dari WA, atau nama Operator dari User DB
-        if (!empty($rawName) && $rawName !== 'Anggota Grup') {
+        $botSnapDevice = preg_replace('/[^0-9]/', '', (string) (FonnteService::getCachedDeviceSnapshot()['device'] ?? ''));
+
+        // Resolusi nama pengirim: cek ikatan nomor WA di wa_phone_map, lalu WA name/pushname
+        $phoneMapRaw = (string) BotSetting::get('wa_phone_map', '');
+        $phoneMap = $phoneMapRaw !== '' ? (json_decode($phoneMapRaw, true) ?: []) : [];
+        if ($senderPhone !== '' && !empty($phoneMap[$senderPhone])) {
+            $name = (string) $phoneMap[$senderPhone];
+        } elseif (!empty($rawName) && $rawName !== 'Anggota Grup') {
             $name = $rawName;
-        } elseif (!empty($cleanMember)) {
-            $matchedUser = \App\Models\User::where('phone', 'like', "%{$cleanMember}%")->first();
-            $name = $matchedUser ? $matchedUser->name : ('+' . $cleanMember);
+        } elseif (!empty($senderPhone)) {
+            $name = '+' . $senderPhone;
         } else {
             $name = 'Operator';
         }
 
-        // 1. FILTER UTAMA ANTI-LOOPING: Abaikan jika pesan berisi teks template bot sendiri
-        if (str_contains($message, 'BALASAN DITERIMA') 
-            || str_contains($message, 'PANGGILAN PANEN') 
-            || str_contains($message, 'PANEN SERENTAK')
-            || str_contains($message, 'Sent via fonnte.com')
-            || str_contains($message, 'Buka & Ceklis di Web')
-            || str_contains($message, 'Buka Dashboard')
-            || str_contains($message, 'Semangat macul')
-            || str_contains($message, 'rok-db.vercel.app')
-            || in_array(strtolower($rawName), ['bot rok', 'rokalth', 'bot'])) {
+        // 1. FILTER UTAMA ANTI-LOOPING: Abaikan jika pesan berisi teks template / balasan bot sendiri
+        $botSignatures = [
+            'BALASAN DITERIMA',
+            'PANGGILAN PANEN',
+            'PANEN SERENTAK',
+            'Sent via fonnte.com',
+            'Buka & Ceklis di Web',
+            'Buka Dashboard',
+            'Semangat macul',
+            'rok-db.vercel.app',
+            'PANDUAN KONTROL BOT',
+            'TAMBAH CD KD',
+            'JADWAL & STATUS FARM',
+            'REKAP PENGERJAAN OPERATOR',
+            'DAFTAR AKUN KD',
+            'STATUS AKUN DIPERBARUI',
+            'GET READY KD',
+            'SESI KD #',
+            'KUNCI KD #',
+            'MODE TIDUR KD',
+            'DIBANGUNKAN',
+            'BOT CD GLOBAL',
+            'JEDA SIKLUS KD',
+            'Auto-Failover: Bot beralih',
+        ];
+        foreach ($botSignatures as $sig) {
+            if (str_contains($message, $sig)) {
+                return response()->json(['status' => true, 'message' => 'Abaikan pesan otomatis bot sendiri']);
+            }
+        }
+        if (in_array(strtolower($rawName), ['bot rok', 'rokalth', 'bot'])) {
             return response()->json(['status' => true, 'message' => 'Abaikan pesan otomatis bot sendiri']);
         }
 
-        // 2. Abaikan jika pesan dikirim oleh nomor bot sendiri (agar tidak looping self-reply)
-        if ($cleanMember === '6289506819226' || $cleanSender === '6289506819226' || (!empty($cleanDevice) && ($cleanMember === $cleanDevice || $cleanSender === $cleanDevice))) {
+        // 2. Abaikan jika pesan dikirim oleh nomor bot aktif sendiri (agar tidak looping self-reply)
+        $knownBotNumbers = array_values(array_filter(array_unique(['6289506819226', $cleanDevice, $botSnapDevice])));
+        if ((!empty($cleanMember) && in_array($cleanMember, $knownBotNumbers, true))
+            || (!empty($cleanSender) && in_array($cleanSender, $knownBotNumbers, true))) {
             return response()->json(['status' => true, 'message' => 'Abaikan pesan sendiri dari bot']);
         }
 
-        // 3. Debounce antrean duplikat pesan yang sama dalam 30 detik
+        // 3. Debounce antrean duplikat pesan yang sama dalam 15 detik
         $debounceKey = 'fonnte_msg_' . md5($sender . '_' . $member . '_' . $message);
         if (\Illuminate\Support\Facades\Cache::has($debounceKey)) {
             return response()->json(['status' => true, 'message' => 'Pesan duplikat diabaikan (debounce)']);
         }
-        \Illuminate\Support\Facades\Cache::put($debounceKey, true, now()->addSeconds(30));
+        \Illuminate\Support\Facades\Cache::put($debounceKey, true, now()->addSeconds(15));
 
         $targetPhone = (string) BotSetting::get('target_phone', '');
         if (!empty($targetPhone)) {
@@ -455,9 +485,29 @@ class BotNotificationController extends Controller
             }
         }
 
-        // 1. Cek apakah pesan mengandung negasi / pembatalan (contoh: "ga bisa otw", "belum siap", "jangan gas")
+        // 4. Cek apakah pesan mengandung negasi / pembatalan (contoh: "belum selesai 4180", "ga bisa otw")
         if (preg_match('/\b(ga|gak|ngga|nggak|bukan|belum|blm|jangan|batal|cancel)\b/i', $message)) {
             return response()->json(['status' => true, 'message' => 'Pesan mengandung negasi/pembatalan, diabaikan']);
+        }
+
+        // 5. KONTROL PENUH VIA WHATSAPP (Panen/Selesai, +CD, Set CD, Get Ready, Kunci/Buka, Tidur/Bangun, Cek Jadwal/Rekap/Akun, Lapor Akun)
+        $phoneToSend = (str_contains($sender, '@g.us') && !empty($sender))
+            ? $sender
+            : (!empty($sender) ? $sender : $targetPhone);
+
+        $cmdResult = app(WhatsAppCommandService::class)->handle($message, $name, $senderPhone);
+        if ($cmdResult !== null) {
+            $sendRes = ['success' => false];
+            if (!empty($phoneToSend) && !empty($cmdResult['reply'])) {
+                $sendRes = FonnteService::sendMessage($phoneToSend, $cmdResult['reply'], null, $inboxid ?: null);
+            }
+            return response()->json([
+                'status' => true,
+                'command' => $cmdResult['action'] ?? 'cmd',
+                'message' => 'Perintah WhatsApp diproses',
+                'wa_sent' => $sendRes['success'] ?? false,
+                'reply' => $cmdResult['reply'] ?? '',
+            ]);
         }
 
         // 2. Deteksi apakah pesan menyebut KD spesifik yang valid di database (contoh: "kd 4180 otw", "4180 siap", "#4180", "4180")

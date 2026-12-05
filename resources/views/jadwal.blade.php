@@ -991,7 +991,8 @@
                             <li><b>Balas OTW / Siap:</b> Diberi toleransi waktu ngerjain (misal <b>{{ $maxWorkMinutes ?? 30 }} menit</b>) tanpa spam.</li>
                             <li><b>Overdue:</b> Jika lewat batas waktu belum selesai di web, bot otomatis <b>spam tiap {{ $spamOverdueInterval ?? 15 }} menit sekali</b>.</li>
                             <li><b>Jam Hening Malam (00:00 - 08:00 WIB):</b> Spam bot berhenti jam 12 malam dan mulai lagi jam 8 pagi WIB.</li>
-                            <li><b>Mode Tidur Manual:</b> Matikan CD di bar atas atau saklar di atas saat tim istirahat (Admin & Operator).</li>
+                            <li><b>Mode Tidur Manual:</b> Matikan CD di bar atas atau saklar di atas saat tim istirahat (Admin &amp; Operator).</li>
+                            <li><b>Kontrol Penuh via WA:</b> Balas <code>!menu</code>, <code>selesai 4180</code>, <code>tambah cd 4180 60m</code>, <code>kunci 4180</code>, <code>!jadwal</code>, <code>!rekap</code>, atau <code>!lapor sventh captcha</code> langsung di grup/DM bot.</li>
                         </ul>
                     </div>
 
