@@ -702,6 +702,153 @@
         </div>
     </div>
 
+    <!-- CARD IDENTITAS OPERATOR WHATSAPP (ANTI-KETUKAR ORANG) -->
+    <div class="card mb-3" id="waIdentityBox">
+        <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2 py-2">
+            <span class="fw-bold text-dark">
+                <i class="bi bi-whatsapp text-success me-1"></i> Identitas Operator WhatsApp (Anti-Ketukar Orang)
+            </span>
+            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
+                Bisa pakai !saya di WA atau atur di sini
+            </span>
+        </div>
+        <div class="card-body p-3">
+            <div class="alert alert-light border small py-2 px-3 mb-3 text-muted">
+                <i class="bi bi-shield-check text-success me-1"></i>
+                Bot membedakan operator dari <b>Nomor WA Tertaut</b> (paling akurat), lalu <b>Nama / Alias WA</b>, lalu kecocokan unik email akun.
+                Jika pengirim WA belum dikenali sama sekali, bot akan meminta tautan <code>!saya NamaOperator</code> dan <b>tidak akan asal masuk ke Therta</b>.
+            </div>
+
+            <form action="{{ route('admin.waIdentities') }}" method="POST" class="mb-3">
+                @csrf
+                <input type="hidden" name="mode" value="save_all">
+                <div class="row g-2">
+                    @foreach($waOperatorConfigs as $opCfg)
+                        <div class="col-12 col-md-6">
+                            <div class="border rounded p-2 px-3 bg-light h-100">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-bold text-dark small"><i class="bi bi-person-badge text-primary me-1"></i> {{ $opCfg['name'] }}</span>
+                                    <span class="text-muted" style="font-size: 11px;">{{ $opCfg['email'] }}</span>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label fw-bold text-muted mb-1" style="font-size: 10.5px;">ALIAS / NAMA PROFIL WA (pisah koma)</label>
+                                    <input type="text" name="aliases[{{ $opCfg['name'] }}]" value="{{ $opCfg['aliases_str'] }}" class="form-control form-control-sm" placeholder="Contoh: Rois, Boss">
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label fw-bold text-muted mb-1" style="font-size: 10.5px;">TAMBAH NOMOR WA MANUAL</label>
+                                    <input type="text" name="add_phones[{{ $opCfg['name'] }}]" class="form-control form-control-sm" placeholder="08xxx / 628xxx (opsional)">
+                                </div>
+                                <div class="d-flex flex-wrap gap-1 align-items-center">
+                                    <span class="text-muted me-1" style="font-size: 11px;">Tertaut:</span>
+                                    @forelse($opCfg['phones'] as $boundPhone)
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle d-inline-flex align-items-center gap-1">
+                                            +{{ $boundPhone }}
+                                        </span>
+                                    @empty
+                                        <span class="text-muted fst-italic" style="font-size: 11px;">Belum ada nomor</span>
+                                    @endforelse
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+                <div class="d-flex justify-content-end mt-2">
+                    <button type="submit" class="btn btn-sm btn-primary fw-semibold">
+                        <i class="bi bi-save me-1"></i> Simpan Alias &amp; Nomor WA
+                    </button>
+                </div>
+            </form>
+
+            @php
+                $allBoundPhones = [];
+                foreach ($waOperatorConfigs as $opCfg) {
+                    foreach ($opCfg['phones'] as $bp) {
+                        $allBoundPhones[] = ['phone' => $bp, 'worker' => $opCfg['name']];
+                    }
+                }
+            @endphp
+
+            @if(!empty($allBoundPhones))
+                <div class="border-top pt-2 mb-3">
+                    <div class="fw-bold text-muted mb-1" style="font-size: 11px;">KELOLA NOMOR TERTAUT SAAT INI:</div>
+                    <div class="d-flex flex-wrap gap-1">
+                        @foreach($allBoundPhones as $bpItem)
+                            <form action="{{ route('admin.waIdentities') }}" method="POST" class="d-inline m-0" data-confirm="Lepas tautan nomor +{{ $bpItem['phone'] }} dari {{ $bpItem['worker'] }}?">
+                                @csrf
+                                <input type="hidden" name="mode" value="unbind_phone">
+                                <input type="hidden" name="phone" value="{{ $bpItem['phone'] }}">
+                                <button type="submit" class="btn btn-xs btn-outline-success d-inline-flex align-items-center gap-1" title="Klik untuk melepas tautan">
+                                    <span>+{{ $bpItem['phone'] }} → <b>{{ $bpItem['worker'] }}</b></span>
+                                    <i class="bi bi-x-circle text-danger"></i>
+                                </button>
+                            </form>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
+            @if(!empty($waSeenList))
+                <div class="border-top pt-2">
+                    <div class="fw-bold text-muted mb-2" style="font-size: 11px;">KONTAK WA TERDETEKSI DARI CHAT ({{ count($waSeenList) }}):</div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0" style="font-size: 12px;">
+                            <thead class="table-light text-muted">
+                                <tr>
+                                    <th>NAMA / NOMOR WA</th>
+                                    <th>CHAT TERAKHIR</th>
+                                    <th>DETEKSI BOT</th>
+                                    <th class="text-end">TAUTKAN CEPAT</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($waSeenList as $seen)
+                                    <tr>
+                                        <td>
+                                            <div class="fw-semibold text-dark">{{ $seen['raw_name'] }}</div>
+                                            <div class="text-muted" style="font-size: 11px;">{{ $seen['phone'] !== '' ? '+' . $seen['phone'] : 'Nomor tidak dikirim webhook' }}</div>
+                                        </td>
+                                        <td>
+                                            <div class="text-truncate" style="max-width: 240px;">{{ $seen['last_message'] ?: '-' }}</div>
+                                            <div class="text-muted" style="font-size: 10.5px;">{{ $seen['last_seen_at'] }}</div>
+                                        </td>
+                                        <td>
+                                            @if($seen['matched'])
+                                                <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                                    {{ $seen['resolved_worker'] }} ({{ $seen['via'] }})
+                                                </span>
+                                            @else
+                                                <span class="badge bg-warning-subtle text-dark border border-warning-subtle">
+                                                    Belum Tertaut
+                                                </span>
+                                            @endif
+                                        </td>
+                                        <td class="text-end">
+                                            @if($seen['phone'] !== '')
+                                                <form action="{{ route('admin.waIdentities') }}" method="POST" class="d-inline-flex gap-1 align-items-center m-0">
+                                                    @csrf
+                                                    <input type="hidden" name="mode" value="quick_bind">
+                                                    <input type="hidden" name="phone" value="{{ $seen['phone'] }}">
+                                                    <select name="worker_name" class="form-select form-select-sm py-0" style="width: auto; font-size: 11.5px;">
+                                                        @foreach($waOperatorConfigs as $opOpt)
+                                                            <option value="{{ $opOpt['name'] }}" {{ $seen['matched'] && $seen['resolved_worker'] === $opOpt['name'] ? 'selected' : '' }}>{{ $opOpt['name'] }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                    <button type="submit" class="btn btn-xs btn-outline-primary fw-semibold">Tautkan</button>
+                                                </form>
+                                            @else
+                                                <span class="text-muted" style="font-size: 11px;">Gunakan Alias WA</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            @endif
+        </div>
+    </div>
+
     <!-- CARD 1: Manajemen Pengguna -->
     <div class="card mb-3">
         <div class="card-header d-flex align-items-center justify-content-between py-2">

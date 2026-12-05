@@ -10,6 +10,7 @@ use App\Models\Salary;
 use App\Models\User;
 use App\Services\AuditExportService;
 use App\Services\OperatorRecapService;
+use App\Services\WhatsAppCommandService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -76,6 +77,50 @@ class AdminController extends Controller
         $recapStats = $recapService->buildRecapData();
         $recapPreviewText = $recapService->formatWhatsAppRecapMessage($recapStats);
 
+        $waCmd = app(WhatsAppCommandService::class);
+        $waPhoneMap = $waCmd->getPhoneMap();
+        $waAliasMap = $waCmd->getAliasMap();
+        $waSeenRaw = $waCmd->getSeenSenders();
+
+        $waOperatorConfigs = [];
+        foreach ($users->where('is_admin', false) as $opUser) {
+            $opName = (string) $opUser->name;
+            $opAliases = [];
+            foreach ($waAliasMap as $aliasKey => $targetOp) {
+                if ($targetOp === $opName) {
+                    $opAliases[] = $aliasKey;
+                }
+            }
+            $opPhones = [];
+            foreach ($waPhoneMap as $pNum => $targetOp) {
+                if ($targetOp === $opName) {
+                    $opPhones[] = $pNum;
+                }
+            }
+            $waOperatorConfigs[] = [
+                'name' => $opName,
+                'email' => (string) $opUser->email,
+                'aliases_str' => implode(', ', $opAliases),
+                'phones' => $opPhones,
+            ];
+        }
+
+        $waSeenList = [];
+        foreach ($waSeenRaw as $seenItem) {
+            $sPhone = (string) ($seenItem['phone'] ?? '');
+            $sName = (string) ($seenItem['raw_name'] ?? '');
+            $resolved = $waCmd->resolveDisplayIdentity($sPhone, $sName);
+            $waSeenList[] = [
+                'phone' => $sPhone,
+                'raw_name' => $sName,
+                'last_message' => (string) ($seenItem['last_message'] ?? ''),
+                'last_seen_at' => (string) ($seenItem['last_seen_at'] ?? ''),
+                'matched' => $resolved['matched'],
+                'resolved_worker' => $resolved['worker'],
+                'via' => $resolved['via'],
+            ];
+        }
+
         return view('admin', compact(
             'users',
             'characters',
@@ -87,8 +132,114 @@ class AdminController extends Controller
             'auditActors',
             'auditCategories',
             'recapStats',
-            'recapPreviewText'
+            'recapPreviewText',
+            'waOperatorConfigs',
+            'waSeenList'
         ));
+    }
+
+    /**
+     * Simpan pengaturan tautan Nomor WA & Alias Operator untuk mencegah bot tertukar orang (Admin Only)
+     */
+    public function saveWaIdentities(Request $request, WhatsAppCommandService $waCmd): RedirectResponse
+    {
+        $this->requireAdmin();
+
+        $mode = (string) $request->input('mode', 'save_all');
+        $validWorkers = User::where('is_admin', false)->pluck('name')->map(fn ($n) => (string) $n)->all();
+        $phoneMap = $waCmd->getPhoneMap();
+        $aliasMap = $waCmd->getAliasMap();
+
+        if ($mode === 'unbind_phone') {
+            $phone = WhatsAppCommandService::normalizeWaPhone((string) $request->input('phone', ''));
+            if ($phone !== '' && isset($phoneMap[$phone])) {
+                $oldWorker = $phoneMap[$phone];
+                unset($phoneMap[$phone]);
+                BotSetting::set('wa_phone_map', json_encode($phoneMap));
+
+                ActivityLog::record([
+                    'category' => 'Bot WA',
+                    'action' => 'unbind_wa_operator',
+                    'target' => "+{$phone} ({$oldWorker})",
+                    'summary' => "Melepas tautan nomor WA +{$phone} dari operator {$oldWorker}",
+                ]);
+
+                return back()->with('success', "🔓 Nomor WA +{$phone} berhasil dilepas dari {$oldWorker}.");
+            }
+
+            return back()->with('error', 'Nomor WA tidak ditemukan di daftar tautan.');
+        }
+
+        if ($mode === 'quick_bind') {
+            $phone = WhatsAppCommandService::normalizeWaPhone((string) $request->input('phone', ''));
+            $workerName = trim((string) $request->input('worker_name', ''));
+            if ($phone === '' || ! in_array($workerName, $validWorkers, true)) {
+                return back()->with('error', '❌ Nomor WA atau Operator tidak valid.');
+            }
+            $phoneMap[$phone] = $workerName;
+            BotSetting::set('wa_phone_map', json_encode($phoneMap));
+
+            ActivityLog::record([
+                'credited_worker' => $workerName,
+                'category' => 'Bot WA',
+                'action' => 'bind_wa_operator',
+                'target' => "+{$phone} -> {$workerName}",
+                'summary' => "Menautkan nomor WA +{$phone} ke operator {$workerName} via Panel Admin",
+            ]);
+
+            return back()->with('success', "✅ Nomor WA +{$phone} berhasil ditautkan ke Operator {$workerName}!");
+        }
+
+        // Default: simpan seluruh alias & nomor WA baru per operator
+        $aliasesInput = $request->input('aliases', []);
+        $newAliasMap = [];
+        if (is_array($aliasesInput)) {
+            foreach ($aliasesInput as $workerKey => $rawAliases) {
+                $worker = trim((string) $workerKey);
+                if (! in_array($worker, $validWorkers, true)) {
+                    continue;
+                }
+                $parts = preg_split('/[,;\r\n]+/', (string) $rawAliases) ?: [];
+                foreach ($parts as $part) {
+                    $aliasLower = strtolower(trim($part));
+                    if ($aliasLower !== '') {
+                        $newAliasMap[$aliasLower] = $worker;
+                    }
+                }
+            }
+        } else {
+            $newAliasMap = $aliasMap;
+        }
+
+        $addPhonesInput = $request->input('add_phones', []);
+        if (is_array($addPhonesInput)) {
+            foreach ($addPhonesInput as $workerKey => $rawPhones) {
+                $worker = trim((string) $workerKey);
+                if (! in_array($worker, $validWorkers, true)) {
+                    continue;
+                }
+                $parts = preg_split('/[,;\r\n]+/', (string) $rawPhones) ?: [];
+                foreach ($parts as $pRaw) {
+                    $norm = WhatsAppCommandService::normalizeWaPhone($pRaw);
+                    if ($norm !== '') {
+                        $phoneMap[$norm] = $worker;
+                    }
+                }
+            }
+        }
+
+        BotSetting::set('wa_alias_map', json_encode($newAliasMap));
+        BotSetting::set('wa_phone_map', json_encode($phoneMap));
+
+        ActivityLog::record([
+            'category' => 'Bot WA',
+            'action' => 'update_wa_identities',
+            'target' => 'Identitas WA Operator',
+            'summary' => 'Memperbarui alias & daftar nomor WA operator ('.count($newAliasMap).' alias, '.count($phoneMap).' nomor tertaut)',
+            'details' => ['aliases' => $newAliasMap, 'phone_count' => count($phoneMap)],
+        ]);
+
+        return back()->with('success', '✅ Pengaturan Identitas & Alias Operator WhatsApp berhasil disimpan!');
     }
 
     /**

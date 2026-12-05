@@ -115,6 +115,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/', [AdminController::class, 'index'])->name('admin.index');
     Route::get('/export', [AdminController::class, 'export'])->name('admin.export');
     Route::post('/recap-settings', [AdminController::class, 'saveRecapSettings'])->name('admin.recapSettings');
+    Route::post('/wa-identities', [AdminController::class, 'saveWaIdentities'])->name('admin.waIdentities');
     Route::post('/recap-send-now', [AdminController::class, 'sendRecapNow'])->name('admin.recapSendNow');
     Route::post('/payday', [AdminController::class, 'processPayday'])->name('admin.payday');
     Route::post('/user/{id}/delete', [AdminController::class, 'deleteUser'])->name('admin.deleteUser');

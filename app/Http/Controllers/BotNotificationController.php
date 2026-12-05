@@ -401,32 +401,25 @@ class BotNotificationController extends Controller
         }
 
         $sender = (string) ($payload['sender'] ?? $request->input('sender', ''));
-        $member = (string) ($payload['member'] ?? $request->input('member', ''));
+        $member = (string) ($payload['member'] ?? ($payload['participant'] ?? ($payload['author'] ?? $request->input('member', ''))));
         $rawName = trim((string) ($payload['name'] ?? ($payload['pushname'] ?? ($request->input('name') ?: ''))));
         $message = trim((string) ($payload['message'] ?? $request->input('message', '')));
         $device = (string) ($payload['device'] ?? $request->input('device', ''));
         $inboxid = (string) ($payload['inboxid'] ?? $request->input('inboxid', ''));
 
         // Bersihkan angka untuk deteksi nomor bot sendiri
-        $cleanDevice = preg_replace('/[^0-9]/', '', $device);
-        $cleanMember = preg_replace('/[^0-9]/', '', $member);
-        $cleanSender = preg_replace('/[^0-9]/', '', $sender);
+        $cleanDevice = preg_replace('/[^0-9]/', '', $device) ?? '';
+        $cleanMember = WhatsAppCommandService::normalizeWaPhone($member);
+        $cleanSenderRaw = preg_replace('/[^0-9]/', '', $sender) ?? '';
+        $cleanSender = str_contains($sender, '@g.us') ? '' : WhatsAppCommandService::normalizeWaPhone($sender);
         $senderPhone = str_contains($sender, '@g.us') ? $cleanMember : $cleanSender;
 
-        $botSnapDevice = preg_replace('/[^0-9]/', '', (string) (FonnteService::getCachedDeviceSnapshot()['device'] ?? ''));
+        $botSnapDevice = preg_replace('/[^0-9]/', '', (string) (FonnteService::getCachedDeviceSnapshot()['device'] ?? '')) ?? '';
 
-        // Resolusi nama pengirim: cek ikatan nomor WA di wa_phone_map, lalu WA name/pushname
-        $phoneMapRaw = (string) BotSetting::get('wa_phone_map', '');
-        $phoneMap = $phoneMapRaw !== '' ? (json_decode($phoneMapRaw, true) ?: []) : [];
-        if ($senderPhone !== '' && ! empty($phoneMap[$senderPhone])) {
-            $name = (string) $phoneMap[$senderPhone];
-        } elseif (! empty($rawName) && $rawName !== 'Anggota Grup') {
-            $name = $rawName;
-        } elseif (! empty($senderPhone)) {
-            $name = '+'.$senderPhone;
-        } else {
-            $name = 'Operator';
-        }
+        /** @var WhatsAppCommandService $waCmd */
+        $waCmd = app(WhatsAppCommandService::class);
+        $resolvedIdentity = $waCmd->resolveDisplayIdentity($senderPhone, $rawName);
+        $name = $resolvedIdentity['worker'];
 
         // 1. FILTER UTAMA ANTI-LOOPING: Abaikan jika pesan berisi teks template / balasan bot sendiri
         $botSignatures = [
@@ -456,20 +449,23 @@ class BotNotificationController extends Controller
             'KIRIM RSS KD #',
             'ORDER RSS KD #',
             'STOK RSS MASUK KD #',
+            'IDENTITAS WA BELUM TERHUBUNG',
+            'PROFIL WA KAMU',
+            'TAUTAN WA BERHASIL',
         ];
         foreach ($botSignatures as $sig) {
             if (str_contains($message, $sig)) {
                 return response()->json(['status' => true, 'message' => 'Abaikan pesan otomatis bot sendiri']);
             }
         }
-        if (in_array(strtolower($rawName), ['bot rok', 'rokalth', 'bot'])) {
+        if (in_array(strtolower($rawName), ['bot rok', 'rokalth', 'bot'], true)) {
             return response()->json(['status' => true, 'message' => 'Abaikan pesan otomatis bot sendiri']);
         }
 
         // 2. Abaikan jika pesan dikirim oleh nomor bot aktif sendiri (agar tidak looping self-reply)
         $knownBotNumbers = array_values(array_filter(array_unique(['6289506819226', $cleanDevice, $botSnapDevice])));
-        if ((! empty($cleanMember) && in_array($cleanMember, $knownBotNumbers, true))
-            || (! empty($cleanSender) && in_array($cleanSender, $knownBotNumbers, true))) {
+        if (($cleanMember !== '' && in_array($cleanMember, $knownBotNumbers, true))
+            || ($cleanSender !== '' && in_array($cleanSender, $knownBotNumbers, true))) {
             return response()->json(['status' => true, 'message' => 'Abaikan pesan sendiri dari bot']);
         }
 
@@ -482,23 +478,26 @@ class BotNotificationController extends Controller
 
         $targetPhone = (string) BotSetting::get('target_phone', '');
         if (! empty($targetPhone)) {
-            $cleanTarget = preg_replace('/[^0-9]/', '', $targetPhone);
+            $cleanTarget = preg_replace('/[^0-9]/', '', $targetPhone) ?? '';
 
             // Validasi apakah pesan berasal dari grup target, member grup target, atau japri langsung ke bot
-            $isTargetGroup = ($cleanSender && $cleanTarget && $cleanSender === $cleanTarget)
+            $isTargetGroup = ($cleanSenderRaw !== '' && $cleanTarget !== '' && $cleanSenderRaw === $cleanTarget)
                 || str_contains($targetPhone, $sender)
-                || (! empty($cleanSender) && str_contains($sender, $cleanTarget))
-                || (! empty($cleanTarget) && str_contains($cleanSender, $cleanTarget));
-            $isTargetDirect = ($member && str_contains($targetPhone, $member))
-                || (! empty($cleanMember) && ! empty($cleanTarget) && str_contains($cleanTarget, $cleanMember));
+                || ($cleanSenderRaw !== '' && str_contains($sender, $cleanTarget))
+                || ($cleanTarget !== '' && str_contains($cleanSenderRaw, $cleanTarget));
+            $isTargetDirect = ($member !== '' && str_contains($targetPhone, $member))
+                || ($cleanMember !== '' && $cleanTarget !== '' && str_contains($cleanTarget, $cleanMember));
             $isSenderDirect = ($sender === $targetPhone)
-                || (! empty($cleanSender) && ! empty($cleanTarget) && $cleanSender === $cleanTarget);
+                || ($cleanSender !== '' && $cleanTarget !== '' && $cleanSender === $cleanTarget);
             $isPrivateChat = ! str_contains($sender, '@g.us');
 
             if (! $isTargetGroup && ! $isTargetDirect && ! $isSenderDirect && ! $isPrivateChat) {
                 return response()->json(['status' => true, 'message' => 'Pesan dari luar target diabaikan']);
             }
         }
+
+        // Catat kontak WA pengirim agar Admin bisa melihat & menautkan nomor di Panel Admin
+        $waCmd->recordSeenSender($senderPhone, $rawName, $message);
 
         // 4. Cek apakah pesan mengandung negasi / pembatalan untuk kalimat natural (contoh: "belum selesai 4180", "ga bisa otw")
         // Lewati guard ini untuk perintah eksplisit berawalan ! / / (misal "!lapor sventh banned Akun belum verified") atau blok RSS f/w/s/g
@@ -513,7 +512,7 @@ class BotNotificationController extends Controller
             ? $sender
             : ($sender !== '' ? $sender : $targetPhone);
 
-        $cmdResult = app(WhatsAppCommandService::class)->handle($message, $name, $senderPhone);
+        $cmdResult = $waCmd->handle($message, $name, $senderPhone);
         if ($cmdResult !== null) {
             $sendRes = ['success' => false];
             if (! empty($phoneToSend) && ! empty($cmdResult['reply'])) {
@@ -689,6 +688,9 @@ class BotNotificationController extends Controller
             $replyMsg .= "━━━━━━━━━━━━━━━━━\n";
             $replyMsg .= '🔗 *Buka & Ceklis di Web:* '.$this->getDashboardUrl()."\n";
             $replyMsg .= "_Jika dalam {$maxWorkMinutes} menit belum selesai/diceklis di web, bot akan spam tiap {$spamOverdueInterval} menit. Semangat macul!_ 🌾🚜";
+            if (! $resolvedIdentity['matched']) {
+                $replyMsg .= "\n_ℹ️ Identitas WA belum terhubung: ketik *!saya <NamaOperator>* agar bot tidak tertukar orang._";
+            }
 
             $phoneToSend = ($sender !== '' && str_contains($sender, '@g.us')) ? $sender : ($targetPhone ?: $sender);
             FonnteService::sendMessage($phoneToSend, $replyMsg, null, $inboxid ?: null);

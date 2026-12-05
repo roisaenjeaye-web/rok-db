@@ -12,6 +12,7 @@ use App\Models\Kingdom;
 use App\Models\OperatorKdTarget;
 use App\Models\Order;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class WhatsAppCommandService
@@ -37,8 +38,13 @@ class WhatsAppCommandService
             ];
         }
 
-        // 2. BIND / SET NAMA OPERATOR UNTUK NOMOR WA INI (!saya Therta / !nama Therta)
-        if (preg_match('/^[!\/]?(?:saya|nama|aku|link|bind)\s+(.+)$/i', $clean, $m)) {
+        // 1.5 CEK IDENTITAS WA PENGIRIM (!whoami / !siapa saya)
+        if (preg_match('/^(?:[!\/]?(?:siapa\s+saya|whoami|id\s*wa|status\s+saya)|[!\/](?:siapa|cek\s+nama))$/i', $clean)) {
+            return $this->cmdWhoAmI($senderName, $senderPhone);
+        }
+
+        // 2. BIND / SET NAMA OPERATOR UNTUK NOMOR WA INI (!saya Therta / !nama Raja iblis)
+        if (preg_match('/^[!\/](?:saya|nama|aku|link|bind)\s+(.+)$/i', $clean, $m)) {
             return $this->cmdBindSender($senderPhone, trim($m[1]));
         }
 
@@ -241,7 +247,20 @@ class WhatsAppCommandService
      */
     private function cmdPanenSingleKd(int $kd, string $senderName, string $senderPhone, ?string $explicitWorker = null, bool $compact = false): array
     {
-        $worker = $this->resolveOperatorName($kd, $senderName, $senderPhone, $explicitWorker);
+        $resolved = $this->resolveOperatorStrict($kd, $senderName, $senderPhone, $explicitWorker);
+        if (! $resolved['ok']) {
+            return [
+                'action' => $resolved['reason'] === 'explicit_not_found' ? 'worker_not_found' : 'sender_unrecognized',
+                'reply' => $this->buildUnrecognizedIdentityReply(
+                    $senderName,
+                    $senderPhone,
+                    $resolved['available'],
+                    $resolved['explicit'] ?? null,
+                    "selesai {$kd}"
+                ),
+            ];
+        }
+        $worker = $resolved['worker'];
 
         $kingdom = Kingdom::where('kd_number', $kd)->first();
         $cooldownHours = $kingdom ? (float) $kingdom->cooldown_hours : 4.0;
@@ -525,13 +544,11 @@ class WhatsAppCommandService
      */
     private function cmdToggleLockKd(int $kd, bool $shouldLock, string $senderName, string $senderPhone, ?string $explicitWorker = null): array
     {
-        $worker = $this->resolveOperatorName($kd, $senderName, $senderPhone, $explicitWorker);
-        $kingdom = Kingdom::firstOrCreate(
-            ['kd_number' => $kd],
-            ['food' => 0, 'wood' => 0, 'stone' => 0, 'gold' => 0, 'cooldown_hours' => 4.0]
-        );
-
         if (! $shouldLock) {
+            $kingdom = Kingdom::firstOrCreate(
+                ['kd_number' => $kd],
+                ['food' => 0, 'wood' => 0, 'stone' => 0, 'gold' => 0, 'cooldown_hours' => 4.0]
+            );
             $prev = $kingdom->getActiveLockHolder();
             $kingdom->locked_by = null;
             $kingdom->locked_at = null;
@@ -539,7 +556,7 @@ class WhatsAppCommandService
 
             ActivityLog::record([
                 'actor_name' => $senderName,
-                'credited_worker' => $worker,
+                'credited_worker' => $prev,
                 'category' => 'Cooldown & Anti-Cheat',
                 'action' => 'lepas_kunci_kd',
                 'kd_number' => $kd,
@@ -552,6 +569,26 @@ class WhatsAppCommandService
                 'reply' => "🔓 *KUNCI KD #{$kd} DILEPAS*\nSekarang bebas dikerjakan operator lain.",
             ];
         }
+
+        $resolved = $this->resolveOperatorStrict($kd, $senderName, $senderPhone, $explicitWorker);
+        if (! $resolved['ok']) {
+            return [
+                'action' => $resolved['reason'] === 'explicit_not_found' ? 'worker_not_found' : 'sender_unrecognized',
+                'reply' => $this->buildUnrecognizedIdentityReply(
+                    $senderName,
+                    $senderPhone,
+                    $resolved['available'],
+                    $resolved['explicit'] ?? null,
+                    "kunci {$kd}"
+                ),
+            ];
+        }
+        $worker = $resolved['worker'];
+
+        $kingdom = Kingdom::firstOrCreate(
+            ['kd_number' => $kd],
+            ['food' => 0, 'wood' => 0, 'stone' => 0, 'gold' => 0, 'cooldown_hours' => 4.0]
+        );
 
         if ($kingdom->isLocked() && $kingdom->getActiveLockHolder() !== $worker) {
             $holder = $kingdom->getActiveLockHolder();
@@ -843,19 +880,55 @@ class WhatsAppCommandService
     /**
      * @return array<string, mixed>
      */
+    private function cmdWhoAmI(string $senderName, string $senderPhone): array
+    {
+        $cleanPhone = self::normalizeWaPhone($senderPhone);
+        $identity = $this->resolveDisplayIdentity($cleanPhone, $senderName);
+        $phoneLabel = $cleanPhone !== '' ? "+{$cleanPhone}" : '(tidak terbaca)';
+        $available = User::where('is_admin', false)->pluck('name')->map(fn ($n) => (string) $n)->all();
+        $bindList = implode("\n", array_map(fn ($op) => "• *!saya {$op}*", $available));
+
+        if ($identity['matched']) {
+            return [
+                'action' => 'whoami_ok',
+                'reply' => "👤 *PROFIL WA KAMU*\n"
+                    ."━━━━━━━━━━━━━━━━━\n"
+                    ."📱 *Nomor:* {$phoneLabel}\n"
+                    ."💬 *Nama WA:* {$senderName}\n"
+                    ."✅ *Terhubung ke Operator:* *{$identity['worker']}* _(via {$identity['via']})_\n"
+                    ."_Jika ingin ganti operator, ketik salah satu:_\n{$bindList}",
+            ];
+        }
+
+        return [
+            'action' => 'whoami_unlinked',
+            'reply' => "👤 *PROFIL WA KAMU*\n"
+                ."━━━━━━━━━━━━━━━━━\n"
+                ."📱 *Nomor:* {$phoneLabel}\n"
+                ."💬 *Nama WA:* {$senderName}\n"
+                ."⚠️ *Status:* Belum terhubung ke Operator manapun.\n"
+                ."Silakan ketik salah satu untuk menautkan:\n{$bindList}",
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     private function cmdBindSender(string $senderPhone, string $targetName): array
     {
-        $cleanPhone = preg_replace('/[^0-9]/', '', $senderPhone);
+        $cleanPhone = self::normalizeWaPhone($senderPhone);
         if ($cleanPhone === '') {
             return ['action' => 'bind_no_phone', 'reply' => '⚠️ Nomor WA pengirim tidak terbaca oleh webhook.'];
         }
 
-        $matchedUser = User::where('is_admin', false)
-            ->whereRaw('LOWER(name) = ?', [strtolower(trim($targetName))])
-            ->first();
+        $operators = User::where('is_admin', false)->get();
+        $matchedName = $this->matchCandidateToOperator($targetName, $operators);
+        $matchedUser = $matchedName !== null
+            ? $operators->firstWhere('name', $matchedName)
+            : null;
 
         if (! $matchedUser) {
-            $avail = User::where('is_admin', false)->pluck('name')->implode(', ');
+            $avail = $operators->pluck('name')->implode(', ');
 
             return [
                 'action' => 'bind_not_found',
@@ -869,47 +942,167 @@ class WhatsAppCommandService
 
         return [
             'action' => 'bind_ok',
-            'reply' => "✅ Nomor WA (+{$cleanPhone}) berhasil ditautkan ke Operator *{$matchedUser->name}*!\nSekarang saat Anda ketik *selesai <KD>* atau *kunci <KD>*, poin otomatis masuk ke *{$matchedUser->name}*.",
+            'reply' => "✅ *TAUTAN WA BERHASIL!*\nNomor WA (+{$cleanPhone}) terhubung ke Operator *{$matchedUser->name}*.\nSekarang setiap *selesai <KD>*, *otw <KD>*, atau *kunci <KD>* otomatis masuk ke *{$matchedUser->name}*.",
         ];
     }
 
     /**
-     * Resolusi nama Operator non-admin yang dikreditkan saat eksekusi aksi dari WhatsApp.
+     * Normalisasi nomor WA dari Fonnte (menangani @s.whatsapp.net, @c.us, :deviceSuffix, 08xxx, +628xxx).
      */
-    public function resolveOperatorName(int $kd, string $senderName, string $senderPhone = '', ?string $explicitWorker = null): string
+    public static function normalizeWaPhone(string $raw): string
     {
-        $operators = User::where('is_admin', false)->get();
-        $opNames = $operators->pluck('name')->all();
-
-        // 1. Jika disebutkan langsung di perintah ("selesai 4180 Therta")
-        if ($explicitWorker !== null && trim($explicitWorker) !== '') {
-            foreach ($opNames as $op) {
-                if (strcasecmp($op, trim($explicitWorker)) === 0 || str_contains(strtolower($op), strtolower(trim($explicitWorker)))) {
-                    return $op;
-                }
-            }
+        $rawTrim = trim($raw);
+        if ($rawTrim === '' || str_contains(strtolower($rawTrim), '@g.us')) {
+            return '';
         }
 
-        // 2. Cek mapping nomor WA terikat (!saya Therta)
-        $cleanPhone = preg_replace('/[^0-9]/', '', $senderPhone);
+        $beforeAt = explode('@', $rawTrim)[0];
+        $beforeColon = explode(':', $beforeAt)[0];
+        $digits = preg_replace('/[^0-9]/', '', $beforeColon) ?? '';
+
+        if ($digits === '') {
+            return '';
+        }
+
+        if (str_starts_with($digits, '08')) {
+            $digits = '62'.substr($digits, 1);
+        }
+
+        return strlen($digits) >= 8 ? $digits : '';
+    }
+
+    /**
+     * Catat daftar kontak pengirim WA terbaru agar Admin mudah menautkan nomor WA di Panel Admin Web.
+     */
+    public function recordSeenSender(string $senderPhone, string $rawName, string $message = ''): void
+    {
+        $cleanPhone = self::normalizeWaPhone($senderPhone);
+        $cleanName = trim($rawName);
+        if ($cleanPhone === '' && ($cleanName === '' || $cleanName === 'Anggota Grup' || $cleanName === 'Operator')) {
+            return;
+        }
+
+        $key = $cleanPhone !== '' ? $cleanPhone : 'name:'.strtolower($cleanName);
+        $seen = $this->getSeenSenders();
+        $nowWib = now()->setTimezone(OperatorRecapService::TZ)->format('d/m H:i').' WIB';
+
+        $existing = $seen[$key] ?? null;
+        $snippet = mb_substr(trim((string) preg_replace('/\s+/', ' ', $message)), 0, 80);
+
+        if (is_array($existing)
+            && ($existing['raw_name'] ?? '') === $cleanName
+            && ($existing['last_message'] ?? '') === $snippet
+            && ($existing['last_seen_at'] ?? '') === $nowWib) {
+            return;
+        }
+
+        $seen[$key] = [
+            'phone' => $cleanPhone,
+            'raw_name' => $cleanName !== '' ? $cleanName : ('+'.$cleanPhone),
+            'last_message' => $snippet,
+            'last_seen_at' => $nowWib,
+            'updated_ts' => time(),
+        ];
+
+        uasort($seen, fn ($a, $b) => (int) ($b['updated_ts'] ?? 0) <=> (int) ($a['updated_ts'] ?? 0));
+        if (count($seen) > 40) {
+            $seen = array_slice($seen, 0, 40, true);
+        }
+
+        BotSetting::set('wa_seen_senders', json_encode($seen));
+    }
+
+    /**
+     * Resolusi tampilan nama pengirim WA untuk OTW / ActivityLog (misal "Rois" -> "Raja iblis").
+     *
+     * @return array{matched: bool, worker: string, via: string}
+     */
+    public function resolveDisplayIdentity(string $senderPhone, string $rawName): array
+    {
+        $operators = User::where('is_admin', false)->get();
+        $opNames = $operators->pluck('name')->map(fn ($n) => (string) $n)->all();
+        $cleanPhone = self::normalizeWaPhone($senderPhone);
+
         if ($cleanPhone !== '') {
             $map = $this->getPhoneMap();
             if (! empty($map[$cleanPhone]) && in_array($map[$cleanPhone], $opNames, true)) {
-                return $map[$cleanPhone];
+                return ['matched' => true, 'worker' => $map[$cleanPhone], 'via' => 'nomor WA'];
             }
         }
 
-        // 3. Cocokkan WA pushname/name dengan operator terdaftar
-        $lowerSender = strtolower(trim($senderName));
-        if ($lowerSender !== '') {
-            foreach ($opNames as $op) {
-                if (strcasecmp($op, $senderName) === 0 || str_contains($lowerSender, strtolower($op))) {
-                    return $op;
-                }
+        $matchedByName = $this->matchCandidateToOperator($rawName, $operators);
+        if ($matchedByName !== null) {
+            return ['matched' => true, 'worker' => $matchedByName, 'via' => 'nama/alias WA'];
+        }
+
+        $fallback = trim($rawName);
+        if ($fallback === '' || $fallback === 'Anggota Grup') {
+            $fallback = $cleanPhone !== '' ? ('+'.$cleanPhone) : 'Operator';
+        }
+
+        return ['matched' => false, 'worker' => $fallback, 'via' => 'unlinked'];
+    }
+
+    /**
+     * Resolusi ketat Operator non-admin pengirim perintah WA (tidak pernah asal menebak ke operator lain).
+     *
+     * @return array{ok: true, worker: string, via: string}|array{ok: false, reason: string, available: array<int, string>, explicit?: string}
+     */
+    public function resolveOperatorStrict(int $kd, string $senderName, string $senderPhone = '', ?string $explicitWorker = null): array
+    {
+        $operators = User::where('is_admin', false)->get();
+        $opNames = array_values($operators->pluck('name')->map(fn ($n) => (string) $n)->all());
+
+        // 1. Jika disebutkan eksplisit dalam perintah ("selesai 4190 Raja iblis" atau "selesai 4190 rois")
+        if ($explicitWorker !== null && trim($explicitWorker) !== '') {
+            $cleanExplicit = trim(ltrim($explicitWorker, '@'));
+            $matched = $this->matchCandidateToOperator($cleanExplicit, $operators);
+            if ($matched !== null) {
+                return ['ok' => true, 'worker' => $matched, 'via' => 'explicit'];
+            }
+
+            return [
+                'ok' => false,
+                'reason' => 'explicit_not_found',
+                'explicit' => $cleanExplicit,
+                'available' => $opNames,
+            ];
+        }
+
+        // 2. Cocokkan Nomor HP WA yang tersimpan di wa_phone_map (paling akurat & unik per orang)
+        $cleanPhone = self::normalizeWaPhone($senderPhone);
+        if ($cleanPhone !== '') {
+            $map = $this->getPhoneMap();
+            if (! empty($map[$cleanPhone]) && in_array($map[$cleanPhone], $opNames, true)) {
+                return ['ok' => true, 'worker' => $map[$cleanPhone], 'via' => 'phone_map'];
             }
         }
 
-        // 4. Jika pengirim adalah Admin atau nomor WA belum terikat: pakai locker/replied_by KD atau jatah KD operator
+        // 3. Cocokkan WA pushname / alias Admin / prefix email unik operator (misal "Rois" -> "roisaenjeaye@..." -> "Raja iblis")
+        $matched = $this->matchCandidateToOperator($senderName, $operators);
+        if ($matched !== null) {
+            return ['ok' => true, 'worker' => $matched, 'via' => 'name_alias_email'];
+        }
+
+        // 4. JANGAN PERNAH fallback menebak ke $opNames[0] (Therta)! Kembalikan status unrecognized agar tidak salah orang.
+        return [
+            'ok' => false,
+            'reason' => 'sender_unrecognized',
+            'available' => $opNames,
+        ];
+    }
+
+    /**
+     * Resolusi nama Operator non-admin yang dikreditkan (wrapper kompatibilitas untuk caller yang butuh string).
+     */
+    public function resolveOperatorName(int $kd, string $senderName, string $senderPhone = '', ?string $explicitWorker = null): string
+    {
+        $res = $this->resolveOperatorStrict($kd, $senderName, $senderPhone, $explicitWorker);
+        if ($res['ok']) {
+            return $res['worker'];
+        }
+
+        $opNames = $res['available'];
         $kingdom = Kingdom::where('kd_number', $kd)->first();
         if ($kingdom) {
             if ($kingdom->locked_by && in_array($kingdom->locked_by, $opNames, true)) {
@@ -932,11 +1125,157 @@ class WhatsAppCommandService
     }
 
     /**
+     * Cocokkan nama/alias/email kandidat secara aman & hanya kembalikan bila unik ke 1 operator.
+     *
+     * @param  Collection<int, User>  $operators
+     */
+    private function matchCandidateToOperator(string $candidate, Collection $operators): ?string
+    {
+        $needle = strtolower(trim($candidate));
+        if ($needle === '' || $needle === 'anggota grup' || $needle === 'operator') {
+            return null;
+        }
+
+        $opNames = $operators->pluck('name')->map(fn ($n) => (string) $n)->all();
+
+        // A. Exact match nama operator
+        foreach ($opNames as $op) {
+            if (strtolower($op) === $needle) {
+                return $op;
+            }
+        }
+
+        // B. Alias yang dikonfigurasi Admin di wa_alias_map (exact)
+        $aliasMap = $this->getAliasMap();
+        if (! empty($aliasMap[$needle]) && in_array($aliasMap[$needle], $opNames, true)) {
+            return $aliasMap[$needle];
+        }
+
+        // Strip karakter non-alfanumerik/spasi untuk perbandingan kata fleksibel
+        $cleanNeedle = trim(preg_replace('/[^a-z0-9\s]/', ' ', $needle) ?? '');
+        if ($cleanNeedle !== '' && ! empty($aliasMap[$cleanNeedle]) && in_array($aliasMap[$cleanNeedle], $opNames, true)) {
+            return $aliasMap[$cleanNeedle];
+        }
+
+        // C. Partial name match hanya jika unik (minimal 3 karakter)
+        if (strlen($cleanNeedle) >= 3) {
+            $nameMatches = [];
+            foreach ($opNames as $op) {
+                $opLower = strtolower($op);
+                if (str_contains($cleanNeedle, $opLower) || str_contains($opLower, $cleanNeedle)) {
+                    $nameMatches[] = $op;
+                }
+            }
+            if (count($nameMatches) === 1) {
+                return $nameMatches[0];
+            }
+
+            // D. Unique prefix/substring di local-part email operator non-admin (misal WA "Rois" -> "roisaenjeaye@gmail.com" => "Raja iblis")
+            $compactNeedle = preg_replace('/\s+/', '', $cleanNeedle) ?? '';
+            if (strlen($compactNeedle) >= 3) {
+                $emailMatches = [];
+                foreach ($operators as $opUser) {
+                    $emailLocal = strtolower(strstr((string) $opUser->email, '@', true) ?: (string) $opUser->email);
+                    if ($emailLocal !== '' && (str_starts_with($emailLocal, $compactNeedle) || str_contains($emailLocal, $compactNeedle))) {
+                        $emailMatches[] = (string) $opUser->name;
+                    }
+                }
+                $emailMatches = array_values(array_unique($emailMatches));
+                if (count($emailMatches) === 1) {
+                    return $emailMatches[0];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<int, string>  $availableOps
+     */
+    private function buildUnrecognizedIdentityReply(
+        string $senderName,
+        string $senderPhone,
+        array $availableOps,
+        ?string $explicitInvalid,
+        string $sampleCmd
+    ): string {
+        $availStr = implode(', ', $availableOps);
+        if ($explicitInvalid !== null) {
+            return "⚠️ Operator *{$explicitInvalid}* tidak terdaftar.\nOperator tersedia: *{$availStr}*\nContoh: *{$sampleCmd} ".($availableOps[0] ?? 'Raja iblis').'*';
+        }
+
+        $cleanPhone = self::normalizeWaPhone($senderPhone);
+        $whoLabel = trim($senderName) !== '' ? $senderName : 'Pengirim';
+        if ($cleanPhone !== '') {
+            $whoLabel .= " (+{$cleanPhone})";
+        }
+        $bindExamples = implode("\n", array_map(fn ($op) => "• *!saya {$op}*", $availableOps));
+
+        return "❓ *IDENTITAS WA BELUM TERHUBUNG*\n"
+            ."━━━━━━━━━━━━━━━━━\n"
+            ."👤 *Pengirim:* {$whoLabel}\n"
+            ."Agar poin macul tidak masuk ke orang yang salah, tautkan nomor WA kamu dulu (cukup 1x):\n"
+            ."{$bindExamples}\n\n"
+            .'Atau sebut nama di perintah: *'.$sampleCmd.' '.($availableOps[0] ?? 'Raja iblis').'*';
+    }
+
+    /**
      * @return array<string, string>
      */
-    private function getPhoneMap(): array
+    public function getPhoneMap(): array
     {
         $raw = (string) BotSetting::get('wa_phone_map', '');
+        if ($raw === '') {
+            return [];
+        }
+        $decoded = json_decode($raw, true);
+        if (! is_array($decoded)) {
+            return [];
+        }
+
+        $clean = [];
+        foreach ($decoded as $k => $v) {
+            $normKey = self::normalizeWaPhone((string) $k);
+            if ($normKey !== '' && is_string($v) && trim($v) !== '') {
+                $clean[$normKey] = trim($v);
+            }
+        }
+
+        return $clean;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function getAliasMap(): array
+    {
+        $raw = (string) BotSetting::get('wa_alias_map', '');
+        if ($raw === '') {
+            return [];
+        }
+        $decoded = json_decode($raw, true);
+        if (! is_array($decoded)) {
+            return [];
+        }
+
+        $clean = [];
+        foreach ($decoded as $k => $v) {
+            $ak = strtolower(trim((string) $k));
+            if ($ak !== '' && is_string($v) && trim($v) !== '') {
+                $clean[$ak] = trim($v);
+            }
+        }
+
+        return $clean;
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    public function getSeenSenders(): array
+    {
+        $raw = (string) BotSetting::get('wa_seen_senders', '');
         if ($raw === '') {
             return [];
         }
@@ -990,7 +1329,8 @@ class WhatsAppCommandService
             ."• *!rekap* _(rekap target & estimasi gaji hari ini)_\n"
             ."• *!akun 4180* _(daftar Gmail & status di KD)_\n"
             ."• *!lapor sventh captcha* / *!aman sventh*\n"
-            .'• *!saya NamaOperator* _(tautkan nomor WA Anda)_';
+            ."• *!saya Raja iblis* / *!saya Therta* _(tautkan nomor WA)_\n"
+            .'• *!whoami* _(cek akun WA Anda terhubung ke siapa)_';
     }
 
     /**
