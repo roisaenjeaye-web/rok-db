@@ -550,7 +550,7 @@ class BotNotificationController extends Controller
 
         // Respons singkat spesifik (hanya jika pesan pendek <= 15 karakter)
         $trimmedMsg = trim(strtolower($message));
-        $isShortAck = strlen($trimmedMsg) <= 15 && (bool) preg_match('/^(?:ok+|oke+|ok\s*siap|ok\s*gas|done|aman|siap\s*(?:min|gan|bang|bro|bos)?)$/i', $trimmedMsg);
+        $isShortAck = strlen($trimmedMsg) <= 15 && (bool) preg_match('/^(?:ok+|oke+|ok\s*siap|ok\s*gas|aman|siap\s*(?:min|gan|bang|bro|bos)?)$/i', $trimmedMsg);
         $hasTargetedAck = ! empty($targetKds) && (bool) preg_match('/\b(?:ok+|oke+|ready)\b/i', $message);
 
         $isAckKeyword = $isActionKeyword || $isShortAck || $hasTargetedAck;

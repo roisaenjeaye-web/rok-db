@@ -114,6 +114,15 @@ class Character extends Model
         $this->save();
     }
 
+    /**
+     * Mulai ulang jeda cooldown tanpa menambah hitungan farm operator mana pun (saat Admin klik selesai).
+     */
+    public function recordCooldownOnly(): void
+    {
+        $this->last_farmed_at = now();
+        $this->save();
+    }
+
     // Helper untuk mengurangi atau reset log farm per worker
     public function adjustFarmLog(string $worker, string $action, int $customCount = 0): void
     {

@@ -95,7 +95,7 @@
     </div>
 
     @php
-        $activeWorker = $activeWorker ?? (auth()->check() && !auth()->user()->isAdmin() ? auth()->user()->name : ($knownWorkers[0] ?? 'Operator'));
+        $activeWorker = $activeWorker ?? (auth()->check() && !auth()->user()->isAdmin() ? auth()->user()->name : null);
     @endphp
 
 
@@ -290,7 +290,7 @@
                             $isKdLocked = $currentKd ? $currentKd->isLocked() : false;
                             $lockedBy = $currentKd ? $currentKd->getActiveLockHolder() : null;
                             $lockMinsLeft = $currentKd ? $currentKd->getLockMinutesLeft() : 0;
-                            $isLockedByMe = ($lockedBy === $activeWorker);
+                            $isLockedByMe = ($activeWorker !== null && $lockedBy === $activeWorker);
                         @endphp
 
                         {{-- Fitur Anti-Tabrakan Akun: Active Session Lock --}}
@@ -434,9 +434,9 @@
                             @if($readyCount > 0)
                                 <form action="/jadwal/kd/{{ $kd }}/farm" method="POST" class="m-0">
                                     @csrf
-                                    <input type="hidden" name="worker_name" value="{{ $activeWorker }}">
+                                    <input type="hidden" name="worker_name" value="{{ $activeWorker ?? '' }}">
                                     <button type="submit" class="btn btn-danger btn-sm w-100 fw-bold shadow-sm py-2">
-                                        <i class="bi bi-lightning-charge-fill me-1"></i>Panen ({{ $readyCount }} Char) &middot; {{ $activeWorker }}
+                                        <i class="bi bi-lightning-charge-fill me-1"></i>Panen ({{ $readyCount }} Char) &middot; {{ $activeWorker ?: 'Admin (Tanpa +1)' }}
                                     </button>
                                 </form>
                             @else
@@ -486,7 +486,7 @@
                                     data-cooldown="{{ $cooldownText }}" 
                                     data-cooldown-hours="{{ $kdCooldownHours }}" 
                                     data-target-time="{{ $maxCooldownEnd ? $maxCooldownEnd->timestamp : 0 }}"
-                                    data-worker="{{ $activeWorker }}"
+                                    data-worker="{{ $activeWorker ?: 'Admin' }}"
                                     title="Buka Chat WhatsApp (Direct WA)">
                                     <i class="bi bi-whatsapp"></i><span>WA</span>
                                 </button>

@@ -209,6 +209,35 @@ class WhatsAppCommandService
             }
         }
 
+        // Pola C: kata selesai/done/kelar/beres tanpa menyebut KD (misal "Done" saat hanya 1 KD aktif dikerjakan)
+        elseif (preg_match('/^[!\/]?(?:selesai(?:\s+macul|\s+panen|\s+farm)?|kelar(?:\s+macul)?|beres(?:\s+macul)?|done)$/i', $clean)) {
+            $activeOtw = Kingdom::whereNotNull('replied_at')
+                ->where('replied_at', '>=', now()->subHours(2))
+                ->orderByDesc('replied_at')
+                ->get();
+
+            if ($activeOtw->isEmpty()) {
+                return null;
+            }
+
+            $identity = $this->resolveDisplayIdentity($senderPhone, $senderName);
+            $bySender = $activeOtw->filter(fn (Kingdom $k) => $k->replied_by !== null && strcasecmp($k->replied_by, $identity['worker']) === 0);
+            $candidates = $bySender->isNotEmpty() ? $bySender : $activeOtw;
+
+            if ($candidates->count() === 1) {
+                /** @var Kingdom $onlyKd */
+                $onlyKd = $candidates->first();
+                $kds = [(int) $onlyKd->kd_number];
+            } else {
+                $kdTags = $candidates->map(fn (Kingdom $k) => '#'.$k->kd_number)->implode(', ');
+
+                return [
+                    'action' => 'panen_ambiguous_kd',
+                    'reply' => "⚠️ Ada lebih dari 1 KD sedang dikerjakan ({$kdTags}).\nKetik nomor KD-nya, contoh: *done ".$candidates->first()->kd_number.'*',
+                ];
+            }
+        }
+
         if (empty($kds)) {
             return null;
         }
