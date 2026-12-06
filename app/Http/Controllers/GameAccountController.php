@@ -661,6 +661,8 @@ class GameAccountController extends Controller
         $quietHoursEnabled = BotSetting::getBoolean('quiet_hours_enabled', true);
         $isQuietHours = BotNotificationController::isQuietHours();
         $botDeviceSnapshot = FonnteService::getCachedDeviceSnapshot();
+        $botCronMeta = BotNotificationController::getCronStatusMeta();
+        $cronUrl = BotNotificationController::resolveCronUrl();
         $recapStats = app(OperatorRecapService::class)->buildRecapData(null, [
             'kingdoms' => $kingdoms,
             'kd_stats' => $allKdStats,
@@ -670,7 +672,8 @@ class GameAccountController extends Controller
         return view('jadwal', compact(
             'groupedByKD', 'kdStats', 'knownWorkers', 'activeWorker', 'kingdoms', 'isAdmin',
             'isAutoNotify', 'spamUnrepliedInterval', 'maxWorkMinutes', 'spamOverdueInterval',
-            'quietHoursEnabled', 'isQuietHours', 'kdMuteMap', 'accounts', 'recapStats', 'botDeviceSnapshot'
+            'quietHoursEnabled', 'isQuietHours', 'kdMuteMap', 'accounts', 'recapStats', 'botDeviceSnapshot',
+            'botCronMeta', 'cronUrl'
         ));
     }
 

@@ -1030,6 +1030,31 @@
             const btnTestConn = document.getElementById('btnTestDeviceConn');
             const inputWebhook = document.getElementById('inputWebhookUrl');
             const btnCopyWebhook = document.getElementById('btnCopyWebhookUrl');
+            const inputCronUrl = document.getElementById('inputCronUrl');
+            const btnCopyCronUrl = document.getElementById('btnCopyCronUrl');
+            const btnRunCronNow = document.getElementById('btnRunCronNow');
+            const cronStatusBadge = document.getElementById('badgeCronStatus');
+            const cronStatusDetail = document.getElementById('cronStatusDetail');
+
+            function renderCronStatus(meta) {
+                if (!cronStatusBadge || !cronStatusDetail) return;
+                if (!meta || !meta.checked_at_wib) {
+                    cronStatusBadge.className = 'badge bg-danger';
+                    cronStatusBadge.textContent = 'Belum Pernah Jalan';
+                    cronStatusDetail.innerHTML = '⚠️ <b>Scheduler eksternal belum pernah memanggil URL cron.</b> Pasang di <b>cron-job.org</b> agar bot tetap spam 24/7 walau tab browser ditutup.';
+                    return;
+                }
+                const ago = meta.checked_ago_minutes;
+                const stale = !!meta.is_stale;
+                cronStatusBadge.className = stale ? 'badge bg-warning text-dark' : 'badge bg-success';
+                cronStatusBadge.textContent = stale
+                    ? `Terlambat (${ago}m lalu)`
+                    : `Aktif (${ago <= 0 ? 'Baru saja' : `${ago}m lalu`})`;
+                const sentTxt = meta.last_sent_at_wib
+                    ? `${meta.last_sent_at_wib} (${meta.last_sent_ago_minutes}m lalu)`
+                    : 'Belum ada';
+                cronStatusDetail.innerHTML = `Cek terakhir: <b>${meta.checked_at_wib}</b> via <b>${meta.source || '-'}</b> · Spam WA terakhir: <b>${sentTxt}</b>`;
+            }
 
             function syncQuickBtns(selector, val) {
                 document.querySelectorAll(selector).forEach(b => {
@@ -1062,21 +1087,58 @@
                 }
             });
 
-            if (btnCopyWebhook && inputWebhook) {
-                btnCopyWebhook.addEventListener('click', function () {
-                    const urlVal = inputWebhook.value;
+            function bindInputCopy(btn, input, msg) {
+                if (!btn || !input) return;
+                btn.addEventListener('click', function () {
+                    const urlVal = input.value;
+                    const done = () => showSatsetToast(msg, 'success');
                     if (navigator.clipboard && navigator.clipboard.writeText) {
-                        navigator.clipboard.writeText(urlVal).then(() => {
-                            showSatsetToast('📋 <b>URL Webhook disalin!</b> Tempel di dashboard Fonnte menu Webhook.', 'success');
-                        }).catch(() => {
-                            inputWebhook.select();
+                        navigator.clipboard.writeText(urlVal).then(done).catch(() => {
+                            input.select();
                             document.execCommand('copy');
-                            showSatsetToast('📋 <b>URL Webhook disalin!</b>', 'success');
+                            done();
                         });
                     } else {
-                        inputWebhook.select();
+                        input.select();
                         document.execCommand('copy');
-                        showSatsetToast('📋 <b>URL Webhook disalin!</b>', 'success');
+                        done();
+                    }
+                });
+            }
+
+            bindInputCopy(btnCopyWebhook, inputWebhook, '📋 <b>URL Webhook disalin!</b> Tempel di dashboard Fonnte menu Webhook.');
+            bindInputCopy(btnCopyCronUrl, inputCronUrl, '📋 <b>URL Cron disalin!</b> Pasang interval 5 menit di cron-job.org.');
+
+            if (btnRunCronNow) {
+                btnRunCronNow.addEventListener('click', async function () {
+                    const origHtml = btnRunCronNow.innerHTML;
+                    btnRunCronNow.disabled = true;
+                    btnRunCronNow.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mengecek...';
+                    try {
+                        const res = await fetch('/bot/check-auto-notify?source=manual', {
+                            method: 'POST',
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'X-CSRF-TOKEN': getCsrfToken(),
+                                'Accept': 'application/json'
+                            }
+                        });
+                        const data = await res.json();
+                        if (data.cron_meta) renderCronStatus(data.cron_meta);
+                        if (res.ok && data.notified_count > 0) {
+                            showSatsetToast(`🔔 <b>Spam terkirim!</b> ${data.notified_count} KD dinotifikasi ke WhatsApp.`, 'success');
+                        } else if (res.ok && data.auto_enabled === false) {
+                            showSatsetToast('😴 Bot sedang dalam Mode Tidur atau Jam Hening Malam (Quiet Hours).', 'warning');
+                        } else if (res.ok) {
+                            showSatsetToast(`✅ Dicek: belum ada KD yang jatuh tempo spam (Unreplied: ${data.unreplied_count || 0}, Overdue: ${data.overdue_count || 0}).`, 'info');
+                        } else {
+                            showSatsetToast(data.message || 'Gagal menjalankan pengecekan spam', 'danger');
+                        }
+                    } catch (e) {
+                        showSatsetToast('Gagal menghubungi server bot', 'danger');
+                    } finally {
+                        btnRunCronNow.disabled = false;
+                        btnRunCronNow.innerHTML = origHtml;
                     }
                 });
             }
@@ -1099,6 +1161,8 @@
                             }
                         }
                         if (inputWebhook && data.webhook_url) inputWebhook.value = data.webhook_url;
+                        if (inputCronUrl && data.cron_url) inputCronUrl.value = data.cron_url;
+                        renderCronStatus(data.bot_cron_meta || null);
 
                         if (inputUnreplied && data.spam_unreplied_interval) {
                             inputUnreplied.value = data.spam_unreplied_interval;
@@ -1396,9 +1460,18 @@
         // - Interval 60 detik (server guard 2 menit cegah duplikat dari multiple tab)
         // - Pause otomatis saat tab tersembunyi (hemat kuota Fonnte)
         // - Langsung cek ulang saat tab aktif kembali setelah >= 8 menit tidak aktif
-        async function runAutoNotifyHeartbeat() {
-            // Jangan kirim saat tab sedang tersembunyi/minimize
-            if (document.visibilityState === 'hidden') return;
+        let lastAutoNotifyBeatAt = 0;
+
+        async function runAutoNotifyHeartbeat(force = false) {
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+            const nowMs = Date.now();
+            const minGapMs = force === true
+                ? 15000
+                : (document.visibilityState === 'hidden' ? 115000 : 50000);
+            if (lastAutoNotifyBeatAt > 0 && (nowMs - lastAutoNotifyBeatAt) < minGapMs) {
+                return;
+            }
+            lastAutoNotifyBeatAt = nowMs;
 
             try {
                 const res = await fetch('/bot/check-auto-notify', {
@@ -1529,7 +1602,9 @@
         });
 
         // Ekspor fungsi trigger heartbeat langsung saat timer 00:00
-        window.SatsetTriggerHeartbeat = runAutoNotifyHeartbeat;
+        window.SatsetTriggerHeartbeat = function () {
+            return runAutoNotifyHeartbeat(true);
+        };
     }
 
     // ==========================================

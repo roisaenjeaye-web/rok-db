@@ -151,6 +151,17 @@
                         <span>{{ $snapInvalid ? 'Token Invalid' : ($snapConnected === false ? 'WA Terputus' : 'Kuota WA: ' . ($snapQuota ?? '-')) }}</span>
                     </button>
                 @endif
+                @if($isAdmin && $isAutoNotify && ($botCronMeta['is_stale'] ?? false))
+                    <button type="button"
+                            class="btn btn-sm btn-warning text-dark rounded-pill px-2 py-1 fw-bold shadow-xs d-none d-sm-inline-flex align-items-center gap-1"
+                            style="font-size: 11px;"
+                            data-bs-toggle="modal"
+                            data-bs-target="#modalSettingWA"
+                            title="Scheduler cron terakhir cek: {{ $botCronMeta['checked_at_wib'] ?: 'Belum pernah' }} via {{ $botCronMeta['source'] ?? '-' }}. Klik untuk cek atau pasang cron-job.org.">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        <span>Cron {{ isset($botCronMeta['checked_ago_minutes']) ? $botCronMeta['checked_ago_minutes'] . 'm lalu' : 'Belum Aktif' }}</span>
+                    </button>
+                @endif
                 <button type="button" class="btn btn-sm btn-success rounded-pill px-2 py-1 fw-bold shadow-xs d-flex align-items-center gap-1" id="btnBotShareAll" style="font-size: 11px;" title="Kirim Rekap Otomatis via Bot Fonnte (Tanpa Buka WA)">
                     <i class="bi bi-robot"></i> <span>Bot Rekap</span>
                 </button>
@@ -878,6 +889,7 @@
                                 <span class="input-group-text fw-bold">Menit Sekali</span>
                             </div>
                             <div class="d-flex gap-1 flex-wrap mb-1">
+                                <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-unreplied" data-val="5">5m</button>
                                 <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-unreplied" data-val="10">10m</button>
                                 <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-unreplied" data-val="15">15m</button>
                                 <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-unreplied" data-val="20">20m</button>
@@ -894,7 +906,7 @@
                                 2. BATAS MAKSIMAL WAKTU NGERJAIN (SETELAH BALAS "OTW"):
                             </label>
                             <div class="input-group input-group-sm mb-1">
-                                <input type="number" id="inputMaxWorkMinutes" class="form-control text-center fw-bold text-primary" value="30" min="1" max="1440">
+                                <input type="number" id="inputMaxWorkMinutes" class="form-control text-center fw-bold text-primary" value="{{ $maxWorkMinutes ?? 30 }}" min="1" max="1440">
                                 <span class="input-group-text fw-bold">Menit</span>
                             </div>
                             <div class="d-flex gap-1 flex-wrap mb-1">
@@ -950,7 +962,7 @@
                         </div>
                         <ul class="mb-0 ps-3" style="font-size: 11px;">
                             <li><b>Chat Tunggal (Hemat Token):</b> Notifikasi beberapa KD digabung jadi <b>1 chat WA</b> beserta rincian waktu keterlambatan.</li>
-                            <li><b>Siklus CD Bot:</b> Waktu jeda spam bot otomatis <b>mengikuti KD yang paling baru</b> selesai jeda/overdue.</li>
+                            <li><b>Siklus CD Bot:</b> Bot langsung memicu spam gabungan saat KD yang paling lama menunggu mencapai batas interval (tidak tertahan KD lain).</li>
                             <li><b>Belum Dibalas:</b> Spam dikirim setiap <b>{{ $spamUnrepliedInterval ?? 30 }} menit sekali</b> (dapat diatur).</li>
                             <li><b>Balas OTW / Siap:</b> Diberi toleransi waktu ngerjain (misal <b>{{ $maxWorkMinutes ?? 30 }} menit</b>) tanpa spam.</li>
                             <li><b>Overdue:</b> Jika lewat batas waktu belum selesai di web, bot otomatis <b>spam tiap {{ $spamOverdueInterval ?? 15 }} menit sekali</b>.</li>
@@ -974,6 +986,46 @@
                         </div>
                         <div class="form-text small" style="font-size: 11px;">
                             Tempel URL ini di menu <b>Device Settings -> Webhook</b> pada Fonnte & set <b>Auto Read: On</b> agar balasan member grup langsung tercatat otomatis!
+                        </div>
+                    </div>
+
+                    <!-- Auto-Scheduler Cron 24/7 -->
+                    @php
+                        $cronMetaInit = $botCronMeta ?? [];
+                        $cronStaleInit = $cronMetaInit['is_stale'] ?? true;
+                        $cronCheckedWibInit = $cronMetaInit['checked_at_wib'] ?? '';
+                        $cronAgoInit = $cronMetaInit['checked_ago_minutes'] ?? null;
+                        $cronSentWibInit = $cronMetaInit['last_sent_at_wib'] ?? '';
+                        $cronSentAgoInit = $cronMetaInit['last_sent_ago_minutes'] ?? null;
+                    @endphp
+                    <div class="card border p-2 mb-3 bg-light">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label small fw-bold text-muted m-0">4. AUTO-SCHEDULER CRON 24/7 (ANTI TELAT SPAM)</label>
+                            <span id="badgeCronStatus" class="badge {{ !$cronCheckedWibInit ? 'bg-danger' : ($cronStaleInit ? 'bg-warning text-dark' : 'bg-success') }}" style="font-size: 10px;">
+                                {{ !$cronCheckedWibInit ? 'Belum Pernah Jalan' : ($cronStaleInit ? "Terlambat ({$cronAgoInit}m lalu)" : 'Aktif (' . ($cronAgoInit <= 0 ? 'Baru saja' : "{$cronAgoInit}m lalu") . ')') }}
+                            </span>
+                        </div>
+                        <div id="cronStatusDetail" class="text-muted mb-2" style="font-size: 11px;">
+                            @if($cronCheckedWibInit)
+                                Cek terakhir: <b>{{ $cronCheckedWibInit }}</b> via <b>{{ $cronMetaInit['source'] ?? '-' }}</b> · Spam WA terakhir: <b>{{ $cronSentWibInit ? "{$cronSentWibInit} ({$cronSentAgoInit}m lalu)" : 'Belum ada' }}</b>
+                            @else
+                                ⚠️ <b>Scheduler eksternal belum pernah memanggil URL cron.</b> Pasang di <b>cron-job.org</b> agar bot tetap spam 24/7 walau tab browser ditutup.
+                            @endif
+                        </div>
+                        <div class="input-group input-group-sm mb-2">
+                            <span class="input-group-text bg-white"><i class="bi bi-clock-history text-primary"></i></span>
+                            <input type="text" id="inputCronUrl" class="form-control font-monospace" readonly value="{{ $cronUrl ?? url('/api/bot/cron') }}" style="font-size: 11px;">
+                            <button type="button" class="btn btn-outline-secondary fw-bold" id="btnCopyCronUrl" style="font-size: 11px;">
+                                <i class="bi bi-clipboard me-1"></i> Salin
+                            </button>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+                            <div class="text-muted" style="font-size: 10px; flex: 1;">
+                                <b>Penting:</b> GitHub Actions gratis sering menunda jadwal <code>*/5</code> hingga 6–8 jam. Untuk spam konsisten 24/7, pasang URL di atas di <a href="https://cron-job.org" target="_blank" rel="noopener noreferrer" class="fw-bold">cron-job.org</a> tiap <b>5 menit</b> (tambahkan <code>?secret=BOT_CRON_SECRET</code>).
+                            </div>
+                            <button type="button" class="btn btn-xs btn-outline-primary fw-bold py-1 px-2" id="btnRunCronNow">
+                                <i class="bi bi-play-fill me-1"></i> Cek Spam Sekarang
+                            </button>
                         </div>
                     </div>
 

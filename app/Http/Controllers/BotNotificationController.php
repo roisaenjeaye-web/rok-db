@@ -78,6 +78,9 @@ class BotNotificationController extends Controller
             'quiet_hours_end' => (int) BotSetting::get('quiet_hours_end', 8),
             'is_quiet_hours' => self::isQuietHours(),
             'webhook_url' => $this->getWebhookUrl(),
+            'cron_url' => self::resolveCronUrl(),
+            'cron_secret_configured' => (string) config('services.bot.cron_secret', '') !== '',
+            'bot_cron_meta' => self::getCronStatusMeta(),
         ];
     }
 
@@ -555,9 +558,15 @@ class BotNotificationController extends Controller
 
         $isAckKeyword = $isActionKeyword || $isShortAck || $hasTargetedAck;
 
-        // Jika tidak ada nomor KD valid dan juga bukan kata kunci konfirmasi, abaikan agar obrolan biasa di grup tidak memicu bot
+        // Jika tidak ada nomor KD valid dan juga bukan kata kunci konfirmasi, tetap probe spam throttled lalu keluar tanpa menandai OTW
         if (empty($targetKds) && ! $isAckKeyword) {
-            return response()->json(['status' => true, 'message' => 'Bukan pesan konfirmasi KD']);
+            $probeResult = self::probeAutoNotifyFromWebhook($sender);
+
+            return response()->json([
+                'status' => true,
+                'message' => 'Bukan pesan konfirmasi KD',
+                'auto_notify_probe' => $probeResult['notified_count'] ?? 0,
+            ]);
         }
 
         $maxWorkMinutes = (int) BotSetting::get('max_work_minutes', 30);
@@ -707,22 +716,30 @@ class BotNotificationController extends Controller
             ]);
         }
 
+        $probeResult = self::probeAutoNotifyFromWebhook($sender);
+
         return response()->json([
             'status' => true,
             'message' => 'Tidak ada panggilan panen aktif yang membutuhkan balasan saat ini',
             'acknowledged_kds' => [],
+            'auto_notify_probe' => $probeResult['notified_count'] ?? 0,
         ]);
     }
 
-    // Heartbeat Auto-Notify: Dipanggil oleh browser satset.js
+    // Heartbeat Auto-Notify: Dipanggil oleh browser satset.js atau external cron (/api/bot/cron)
     public function checkAndAutoNotify(Request $request): JsonResponse
     {
         $gameCtrl = app(GameAccountController::class);
         $worker = $gameCtrl->getActiveWorker($request);
+        $source = self::detectTriggerSource($request, $worker);
 
         $result = self::evaluateAndNotifyKingdoms($worker);
+        $cronMeta = self::recordCronHeartbeat($source, $result);
 
-        return response()->json($result);
+        return response()->json(array_merge($result, [
+            'trigger_source' => $source,
+            'cron_meta' => $cronMeta,
+        ]));
     }
 
     /**
@@ -1024,45 +1041,17 @@ class BotNotificationController extends Controller
         }
 
         // EVALUASI APAKAH SAATNYA MENGIRIM PESAN GABUNGAN:
-        // 1. Untuk Unreplied:
-        //    - Ada yang baru ready ($hasNewReadyTrigger = true), ATAU
-        //    - Jeda dari pengingat terbaru sudah mencapai $spamUnrepliedInterval (misal 30 menit)
-        $unrepliedDue = false;
-        if (! empty($unrepliedCandidates)) {
-            if ($hasNewReadyTrigger) {
-                $unrepliedDue = true;
-            } else {
-                $minUnrepliedElapsed = 9999;
-                foreach ($unrepliedCandidates as $c) {
-                    if ($c['mins_since_last_notif'] !== null && $c['mins_since_last_notif'] < $minUnrepliedElapsed) {
-                        $minUnrepliedElapsed = $c['mins_since_last_notif'];
-                    }
-                }
-                if ($minUnrepliedElapsed >= max(1, $spamUnrepliedInterval - 1)) {
-                    $unrepliedDue = true;
-                }
-            }
-        }
+        // 1. Untuk Unreplied: ada yang baru ready, ATAU kandidat paling lama menunggu >= interval
+        $unrepliedDue = ! empty($unrepliedCandidates) && (
+            $hasNewReadyTrigger
+            || self::hasElapsedSinceLastNotif($unrepliedCandidates, $spamUnrepliedInterval)
+        );
 
-        // 2. Untuk Overdue:
-        //    - Ada yang baru overdue ($hasNewOverdueTrigger = true), ATAU
-        //    - Jeda dari pengingat terbaru sudah mencapai $spamOverdueInterval (misal 15 menit)
-        $overdueDue = false;
-        if (! empty($overdueCandidates)) {
-            if ($hasNewOverdueTrigger) {
-                $overdueDue = true;
-            } else {
-                $minOverdueElapsed = 9999;
-                foreach ($overdueCandidates as $c) {
-                    if ($c['mins_since_last_notif'] !== null && $c['mins_since_last_notif'] < $minOverdueElapsed) {
-                        $minOverdueElapsed = $c['mins_since_last_notif'];
-                    }
-                }
-                if ($minOverdueElapsed >= max(1, $spamOverdueInterval - 1)) {
-                    $overdueDue = true;
-                }
-            }
-        }
+        // 2. Untuk Overdue: ada yang baru overdue, ATAU kandidat paling lama menunggu >= interval
+        $overdueDue = ! empty($overdueCandidates) && (
+            $hasNewOverdueTrigger
+            || self::hasElapsedSinceLastNotif($overdueCandidates, $spamOverdueInterval)
+        );
 
         // Jika tidak ada yang jatuh tempo kirim, keluar tanpa kirim apa-apa
         if (! $unrepliedDue && ! $overdueDue) {
@@ -1431,26 +1420,50 @@ class BotNotificationController extends Controller
         return $text;
     }
 
+    /**
+     * Cek apakah kandidat terlama dalam kelompok sudah mencapai jeda spam yang ditentukan.
+     *
+     * @param  array<int, array<string, mixed>>  $candidates
+     */
+    protected static function hasElapsedSinceLastNotif(array $candidates, int $intervalMinutes): bool
+    {
+        $maxElapsed = null;
+        foreach ($candidates as $c) {
+            $elapsed = $c['mins_since_last_notif'] ?? null;
+            if ($elapsed !== null && ($maxElapsed === null || $elapsed > $maxElapsed)) {
+                $maxElapsed = (int) $elapsed;
+            }
+        }
+
+        return $maxElapsed !== null && $maxElapsed >= max(1, $intervalMinutes - 1);
+    }
+
     // Helper ambil URL dashboard publik yang bisa diakses langsung via WA
     protected function getDashboardUrl(): string
     {
         return self::resolveDashboardUrl();
     }
 
-    public static function resolveDashboardUrl(): string
+    protected static function resolveAppEndpointUrl(string $path): string
     {
+        $normalizedPath = '/'.ltrim($path, '/');
         if (app()->bound('request')) {
             $req = request();
             if ($req->getHttpHost() !== '' && ! in_array($req->getHost(), ['localhost', '127.0.0.1'], true)) {
-                return $req->getSchemeAndHttpHost().'/jadwal';
+                return $req->getSchemeAndHttpHost().$normalizedPath;
             }
         }
         $appUrl = (string) config('app.url');
         if ($appUrl !== '' && ! str_contains($appUrl, 'localhost') && ! str_contains($appUrl, '127.0.0.1')) {
-            return rtrim($appUrl, '/').'/jadwal';
+            return rtrim($appUrl, '/').$normalizedPath;
         }
 
-        return 'https://rok-db.vercel.app/jadwal';
+        return 'https://rok-db.vercel.app'.$normalizedPath;
+    }
+
+    public static function resolveDashboardUrl(): string
+    {
+        return self::resolveAppEndpointUrl('/jadwal');
     }
 
     // Helper ambil URL Webhook Fonnte publik
@@ -1461,17 +1474,174 @@ class BotNotificationController extends Controller
 
     public static function resolveWebhookUrl(): string
     {
-        if (app()->bound('request')) {
-            $req = request();
-            if ($req->getHttpHost() !== '' && ! in_array($req->getHost(), ['localhost', '127.0.0.1'], true)) {
-                return $req->getSchemeAndHttpHost().'/api/fonnte/webhook';
+        return self::resolveAppEndpointUrl('/api/fonnte/webhook');
+    }
+
+    public static function resolveCronUrl(): string
+    {
+        return self::resolveAppEndpointUrl('/api/bot/cron');
+    }
+
+    protected static function detectTriggerSource(Request $request, ?string $worker = null): string
+    {
+        $explicit = trim((string) $request->input('source', ''));
+        if ($explicit !== '') {
+            $lower = strtolower($explicit);
+            if ($lower === 'github-actions' || $lower === 'github') {
+                return 'GitHub Actions';
             }
-        }
-        $appUrl = (string) config('app.url');
-        if ($appUrl !== '' && ! str_contains($appUrl, 'localhost') && ! str_contains($appUrl, '127.0.0.1')) {
-            return rtrim($appUrl, '/').'/api/fonnte/webhook';
+            if ($lower === 'cron-job' || $lower === 'cron-job.org') {
+                return 'Cron-Job.org';
+            }
+            if ($lower === 'manual') {
+                return 'Manual'.($worker ? " ({$worker})" : ' Admin');
+            }
+
+            return substr($explicit, 0, 40);
         }
 
-        return 'https://rok-db.vercel.app/api/fonnte/webhook';
+        $isCronRoute = $request->is('api/bot/*') || $request->bearerToken() !== null || $request->has('secret');
+        if ($isCronRoute) {
+            $ua = strtolower((string) $request->userAgent());
+            if (str_contains($ua, 'github') || str_contains($ua, 'curl/')) {
+                return 'GitHub Actions';
+            }
+            if (str_contains($ua, 'cron-job')) {
+                return 'Cron-Job.org';
+            }
+
+            return 'External Cron';
+        }
+
+        return 'Web Heartbeat'.($worker ? " ({$worker})" : '');
+    }
+
+    /**
+     * @param  array<string, mixed>  $result
+     * @return array<string, mixed>
+     */
+    public static function recordCronHeartbeat(string $source, array $result, bool $forceWrite = false): array
+    {
+        $now = now();
+        $notified = (int) ($result['notified_count'] ?? 0);
+        $rawExisting = BotSetting::get('bot_cron_meta');
+        $existing = is_string($rawExisting) ? json_decode($rawExisting, true) : null;
+        $existingAt = is_array($existing) && ! empty($existing['at']) ? Carbon::parse($existing['at']) : null;
+
+        $isCronSource = str_contains(strtolower($source), 'cron')
+            || str_contains(strtolower($source), 'github')
+            || str_contains(strtolower($source), 'manual')
+            || str_contains(strtolower($source), 'webhook');
+
+        $shouldWrite = $forceWrite
+            || $notified > 0
+            || $isCronSource
+            || $existingAt === null
+            || $existingAt->diffInSeconds($now) >= 120;
+
+        $note = ! empty($result['quiet_hours'])
+            ? 'quiet_hours'
+            : ((isset($result['auto_enabled']) && $result['auto_enabled'] === false)
+                ? 'paused'
+                : (string) ($result['reason'] ?? ($notified > 0 ? 'sent' : 'checked')));
+        $payload = [
+            'at' => $now->toIso8601String(),
+            'source' => $source,
+            'notified' => $notified,
+            'unreplied' => (int) ($result['unreplied_count'] ?? 0),
+            'overdue' => (int) ($result['overdue_count'] ?? 0),
+            'note' => $note,
+        ];
+
+        if ($shouldWrite) {
+            try {
+                BotSetting::set('bot_cron_meta', (string) json_encode($payload));
+            } catch (\Throwable $e) {
+                Log::warning('Failed to persist bot_cron_meta: '.$e->getMessage());
+            }
+        }
+
+        return self::getCronStatusMeta();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function getCronStatusMeta(): array
+    {
+        BotSetting::warm();
+        $now = now();
+        $rawMeta = BotSetting::get('bot_cron_meta');
+        $meta = is_string($rawMeta) ? json_decode($rawMeta, true) : null;
+        $checkedAt = (is_array($meta) && ! empty($meta['at'])) ? Carbon::parse($meta['at']) : null;
+        $checkedAgoMins = $checkedAt ? max(0, (int) floor($checkedAt->diffInSeconds($now) / 60)) : null;
+
+        $lastSentIso = BotSetting::get('bot_last_bundled_sent_at');
+        $lastSentAt = ! empty($lastSentIso) ? Carbon::parse((string) $lastSentIso) : null;
+        $lastSentAgoMins = $lastSentAt ? max(0, (int) floor($lastSentAt->diffInSeconds($now) / 60)) : null;
+
+        return [
+            'checked_at_iso' => $checkedAt?->toIso8601String(),
+            'checked_at_wib' => $checkedAt?->copy()->setTimezone('Asia/Jakarta')->format('d/m H:i').($checkedAt ? ' WIB' : ''),
+            'checked_ago_minutes' => $checkedAgoMins,
+            'is_stale' => $checkedAgoMins === null || $checkedAgoMins >= 15,
+            'source' => is_array($meta) ? ($meta['source'] ?? '-') : '-',
+            'last_result_note' => is_array($meta) ? ($meta['note'] ?? '-') : '-',
+            'last_notified_count' => is_array($meta) ? (int) ($meta['notified'] ?? 0) : 0,
+            'last_sent_at_wib' => $lastSentAt?->copy()->setTimezone('Asia/Jakarta')->format('d/m H:i').($lastSentAt ? ' WIB' : ''),
+            'last_sent_ago_minutes' => $lastSentAgoMins,
+        ];
+    }
+
+    /**
+     * Opportunistically run spam evaluation on incoming group WA chat if cron hasn't checked in >= 120s.
+     *
+     * @return array<string, mixed>
+     */
+    protected static function probeAutoNotifyFromWebhook(string $sender): array
+    {
+        BotSetting::warm();
+        if (! BotSetting::getBoolean('is_auto_notify', true) || self::isQuietHours()) {
+            return ['notified_count' => 0, 'skipped' => 'paused_or_quiet'];
+        }
+
+        $targetPhone = trim((string) BotSetting::get('target_phone', ''));
+        if ($targetPhone !== '' && $sender !== '') {
+            $targets = array_filter(array_map('trim', explode(',', $targetPhone)));
+            $matched = false;
+            foreach ($targets as $t) {
+                if ($t === $sender) {
+                    $matched = true;
+                    break;
+                }
+                if (! str_contains($t, '@g.us') && ! str_contains($sender, '@g.us')) {
+                    if (WhatsAppCommandService::normalizeWaPhone($t) === WhatsAppCommandService::normalizeWaPhone($sender)) {
+                        $matched = true;
+                        break;
+                    }
+                }
+            }
+            if (! $matched) {
+                return ['notified_count' => 0, 'skipped' => 'sender_mismatch'];
+            }
+        }
+
+        $now = now();
+        $rawMeta = BotSetting::get('bot_cron_meta');
+        $meta = is_string($rawMeta) ? json_decode($rawMeta, true) : null;
+        $checkedAt = (is_array($meta) && ! empty($meta['at'])) ? Carbon::parse($meta['at']) : null;
+        if ($checkedAt && $checkedAt->diffInSeconds($now) < 120) {
+            return ['notified_count' => 0, 'skipped' => 'throttled'];
+        }
+
+        $lastSentIso = BotSetting::get('bot_last_bundled_sent_at');
+        if (! empty($lastSentIso) && Carbon::parse((string) $lastSentIso)->diffInSeconds($now) < 120) {
+            return ['notified_count' => 0, 'skipped' => 'recently_sent'];
+        }
+
+        $result = self::evaluateAndNotifyKingdoms(null);
+        self::recordCronHeartbeat('Webhook WA', $result, true);
+
+        return $result;
     }
 }
