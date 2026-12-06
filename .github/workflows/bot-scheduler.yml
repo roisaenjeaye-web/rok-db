@@ -2,8 +2,8 @@ name: 🤖 Bot Auto-Notify Scheduler
 
 on:
   schedule:
-    # Jalankan setiap 5 menit (GitHub Actions minimum interval)
-    - cron: '*/5 * * * *'
+    # Off-peak menit ganjil/bergeser untuk mengurangi antrean global GitHub Actions di menit :00/:05/:10
+    - cron: '2,7,12,17,22,27,32,37,42,47,52,57 * * * *'
   # Bisa juga di-trigger manual dari tab Actions di GitHub
   workflow_dispatch:
 
@@ -15,24 +15,32 @@ jobs:
 
     steps:
       - name: 🔔 Ping Bot Cron Endpoint
+        env:
+          APP_URL_RAW: ${{ secrets.APP_URL }}
+          CRON_SECRET_RAW: ${{ secrets.BOT_CRON_SECRET }}
         run: |
-          echo "⏰ Triggering bot at $(date '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "⏰ Triggering bot at $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
 
-          RESPONSE=$(curl -s -o /tmp/response.txt -w "%{http_code}" \
+          BASE_URL="${APP_URL_RAW:-https://rok-db.vercel.app}"
+          BASE_URL="${BASE_URL%/}"
+          TARGET_URL="${BASE_URL}/api/bot/cron?source=github-actions"
+          echo "Target endpoint: ${TARGET_URL}"
+
+          RESPONSE=$(curl -sS -o /tmp/response.txt -w "%{http_code}" \
             --max-time 30 \
             -X POST \
-            -H "Authorization: Bearer ${{ secrets.BOT_CRON_SECRET }}" \
+            -H "Authorization: Bearer ${CRON_SECRET_RAW}" \
             -H "Content-Type: application/json" \
-            "${{ secrets.APP_URL }}/api/bot/cron")
+            -H "Accept: application/json" \
+            "${TARGET_URL}" || true)
 
-          BODY=$(cat /tmp/response.txt)
-          echo "HTTP Status: $RESPONSE"
-          echo "Response: $BODY"
+          BODY=$(cat /tmp/response.txt 2>/dev/null || true)
+          echo "HTTP Status: ${RESPONSE:-000}"
+          echo "Response: ${BODY}"
 
-          if [ "$RESPONSE" -ge 200 ] && [ "$RESPONSE" -lt 300 ]; then
+          if [ -n "$RESPONSE" ] && [ "$RESPONSE" -ge 200 ] && [ "$RESPONSE" -lt 300 ]; then
             echo "✅ Bot cron berhasil dijalankan!"
           else
-            echo "⚠️ Bot cron response: $RESPONSE — mungkin tidak ada KD yang perlu dinotif, atau endpoint tidak tersedia."
-            # Tidak fail workflow agar tidak spam notif error
-            exit 0
+            echo "❌ Bot cron gagal (HTTP ${RESPONSE:-000}) — cek BOT_CRON_SECRET & APP_URL di GitHub Secrets / Vercel!"
+            exit 1
           fi

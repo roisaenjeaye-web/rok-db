@@ -531,7 +531,7 @@ class BotNotificationController extends Controller
             $skipProbeActions = ['help', 'bind_ok', 'whoami', 'status_all', 'status_single', 'recap', 'global_sleep', 'ready_ok'];
             $probeResult = in_array($cmdAction, $skipProbeActions, true)
                 ? ['notified_count' => 0]
-                : self::probeAutoNotifyFromWebhook($sender);
+                : self::probeAutoNotifyFromWebhook($sender, $request->isMethod('post'));
 
             return response()->json([
                 'status' => true,
@@ -567,7 +567,7 @@ class BotNotificationController extends Controller
 
         // Jika tidak ada nomor KD valid dan juga bukan kata kunci konfirmasi, tetap probe spam throttled lalu keluar tanpa menandai OTW
         if (empty($targetKds) && ! $isAckKeyword) {
-            $probeResult = self::probeAutoNotifyFromWebhook($sender);
+            $probeResult = self::probeAutoNotifyFromWebhook($sender, $request->isMethod('post'));
 
             return response()->json([
                 'status' => true,
@@ -723,7 +723,7 @@ class BotNotificationController extends Controller
             ]);
         }
 
-        $probeResult = self::probeAutoNotifyFromWebhook($sender);
+        $probeResult = self::probeAutoNotifyFromWebhook($sender, $request->isMethod('post'));
 
         return response()->json([
             'status' => true,
@@ -1605,15 +1605,19 @@ class BotNotificationController extends Controller
      *
      * @return array<string, mixed>
      */
-    protected static function probeAutoNotifyFromWebhook(string $sender): array
+    protected static function probeAutoNotifyFromWebhook(string $sender, bool $isPostRequest = true): array
     {
+        if (! $isPostRequest || trim($sender) === '') {
+            return ['notified_count' => 0, 'skipped' => 'non_post_or_empty_sender'];
+        }
+
         BotSetting::warm();
         if (! BotSetting::getBoolean('is_auto_notify', true) || self::isQuietHours()) {
             return ['notified_count' => 0, 'skipped' => 'paused_or_quiet'];
         }
 
         $targetPhone = trim((string) BotSetting::get('target_phone', ''));
-        if ($targetPhone !== '' && $sender !== '') {
+        if ($targetPhone !== '') {
             $targets = array_filter(array_map('trim', explode(',', $targetPhone)));
             $matched = false;
             foreach ($targets as $t) {

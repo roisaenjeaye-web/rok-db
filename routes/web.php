@@ -212,10 +212,10 @@ Route::match(['get', 'post'], '/bot/webhook', [BotNotificationController::class,
 // Trigger Cron Bot Pengingat / Spam (dipanggil GitHub Actions setiap 5 menit)
 // Dilindungi BOT_CRON_SECRET agar tidak bisa di-spam orang lain
 $handleBotCron = function (Request $request) {
-    $secret = (string) config('services.bot.cron_secret', '');
-    $incoming = $request->bearerToken() ?? $request->input('secret', '');
+    $secret = trim((string) config('services.bot.cron_secret', ''));
+    $incoming = trim((string) ($request->bearerToken() ?: $request->input('secret', '')));
 
-    if (! empty($secret) && $incoming !== $secret) {
+    if ($secret !== '' && ! hash_equals($secret, $incoming)) {
         return response()->json(['error' => 'Unauthorized'], 401);
     }
 
