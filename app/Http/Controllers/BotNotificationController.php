@@ -527,12 +527,19 @@ class BotNotificationController extends Controller
                 $sendRes = FonnteService::sendMessage($phoneToSend, $cmdResult['reply'], null, $inboxid ?: null);
             }
 
+            $cmdAction = (string) ($cmdResult['action'] ?? 'cmd');
+            $skipProbeActions = ['help', 'bind_ok', 'whoami', 'status_all', 'status_single', 'recap', 'global_sleep', 'ready_ok'];
+            $probeResult = in_array($cmdAction, $skipProbeActions, true)
+                ? ['notified_count' => 0]
+                : self::probeAutoNotifyFromWebhook($sender);
+
             return response()->json([
                 'status' => true,
-                'command' => $cmdResult['action'] ?? 'cmd',
+                'command' => $cmdAction,
                 'message' => 'Perintah WhatsApp diproses',
                 'wa_sent' => $sendRes['success'] ?? false,
                 'reply' => $cmdResult['reply'] ?? '',
+                'auto_notify_probe' => $probeResult['notified_count'] ?? 0,
             ]);
         }
 

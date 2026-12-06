@@ -26,6 +26,7 @@ class BotAutoNotify extends Command
 
         try {
             $result = BotNotificationController::evaluateAndNotifyKingdoms('Auto-Scheduler');
+            BotNotificationController::recordCronHeartbeat('CLI Scheduler', $result, true);
 
             if (! $result['auto_enabled']) {
                 $this->line('  → Auto-notify dimatikan, skip.');
