@@ -549,6 +549,7 @@ class WhatsAppCommandService
                 $kingdom->replied_at = null;
                 $kingdom->replied_by = null;
                 $kingdom->ready_since = null;
+                $kingdom->last_notified_at = null;
                 $kingdom->reminder_count = 0;
                 $kingdom->save();
             }

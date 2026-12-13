@@ -42,7 +42,10 @@ class FonnteService
      */
     public static function getTokenPool(?string $primary = null): array
     {
-        $main = trim((string) ($primary ?: BotSetting::get('fonnte_token', config('services.fonnte.token'))));
+        $main = trim((string) ($primary ?: BotSetting::get('fonnte_token', '')));
+        if ($main === '') {
+            $main = trim((string) config('services.fonnte.token', ''));
+        }
         $pool = [];
         if ($main !== '') {
             $pool[] = $main;
@@ -51,6 +54,10 @@ class FonnteService
             if (! in_array($bak, $pool, true)) {
                 $pool[] = $bak;
             }
+        }
+        $envFallback = trim((string) config('services.fonnte.token', ''));
+        if ($envFallback !== '' && ! in_array($envFallback, $pool, true)) {
+            $pool[] = $envFallback;
         }
 
         return $pool;
@@ -88,13 +95,28 @@ class FonnteService
         return substr($token, 0, 4).str_repeat('*', max(4, $len - 8)).substr($token, -4);
     }
 
-    private static function isTargetError(string $errMsg): bool
+    public static function isTargetError(string $errMsg): bool
     {
         $lower = strtolower($errMsg);
 
         return str_contains($lower, 'target invalid')
+            || str_contains($lower, 'target input invalid')
             || str_contains($lower, 'invalid number')
             || str_contains($lower, 'recipient');
+    }
+
+    private static function isAuthOrQuotaError(string $errMsg): bool
+    {
+        $lower = strtolower($errMsg);
+
+        return str_contains($lower, 'invalid token')
+            || str_contains($lower, 'token invalid')
+            || str_contains($lower, 'unauthorized')
+            || str_contains($lower, 'disconnect')
+            || str_contains($lower, 'not connected')
+            || str_contains($lower, 'quota')
+            || str_contains($lower, 'limit')
+            || str_contains($lower, 'expired');
     }
 
     /**
@@ -184,6 +206,37 @@ class FonnteService
     }
 
     /**
+     * Eksekusi HTTP POST ke endpoint Fonnte /send untuk payload tertentu.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private static function postSendPayload(string $token, array $payload): array
+    {
+        $response = Http::withHeaders([
+            'Authorization' => $token,
+        ])->connectTimeout(4)->timeout(10)->post('https://api.fonnte.com/send', $payload);
+
+        $json = $response->json();
+
+        if ($response->successful() && isset($json['status']) && $json['status'] == true) {
+            return [
+                'success' => true,
+                'message' => 'Pesan WhatsApp berhasil terkirim via Bot Fonnte!',
+                'data' => $json,
+            ];
+        }
+
+        $errMsg = $json['reason'] ?? ($json['detail'] ?? ($json['message'] ?? 'Gagal mengirim pesan via Fonnte. Periksa token atau koneksi WhatsApp di dashboard Fonnte.'));
+
+        return [
+            'success' => false,
+            'message' => (string) $errMsg,
+            'data' => $json,
+        ];
+    }
+
+    /**
      * Eksekusi 1 kali HTTP POST ke https://api.fonnte.com/send untuk 1 token spesifik.
      *
      * @return array<string, mixed>
@@ -191,14 +244,16 @@ class FonnteService
     private static function dispatchSingleSend(string $target, string $message, string $token, ?string $inboxid = null): array
     {
         try {
+            $baseMessage = $message;
             $payload = [
                 'target' => $target,
                 'message' => $message,
                 'countryCode' => '62',
             ];
 
-            if (! empty($inboxid)) {
-                $payload['inboxid'] = $inboxid;
+            $cleanInboxId = trim((string) ($inboxid ?? ''));
+            if ($cleanInboxId !== '' && $cleanInboxId !== '0' && strtolower($cleanInboxId) !== 'null') {
+                $payload['inboxid'] = $cleanInboxId;
             }
 
             // Jika target berupa Grup WhatsApp (@g.us), lakukan tag ke seluruh member grup
@@ -231,27 +286,35 @@ class FonnteService
                 $payload['message'] = str_replace('@all', '', $payload['message']);
             }
 
-            $response = Http::withHeaders([
-                'Authorization' => $token,
-            ])->connectTimeout(4)->timeout(10)->post('https://api.fonnte.com/send', $payload);
-
-            $json = $response->json();
-
-            if ($response->successful() && isset($json['status']) && $json['status'] == true) {
-                return [
-                    'success' => true,
-                    'message' => 'Pesan WhatsApp berhasil terkirim via Bot Fonnte!',
-                    'data' => $json,
-                ];
+            $res = self::postSendPayload($token, $payload);
+            if (! empty($res['success'])) {
+                return $res;
             }
 
-            $errMsg = $json['reason'] ?? ($json['detail'] ?? ($json['message'] ?? 'Gagal mengirim pesan via Fonnte. Periksa token atau koneksi WhatsApp di dashboard Fonnte.'));
+            $errMsg = (string) ($res['message'] ?? '');
+            if (! self::isAuthOrQuotaError($errMsg) && ! self::isTargetError($errMsg)) {
+                // Retry tanpa inboxid apabila Inbox Fonnte dalam keadaan Off / ID tidak diterima
+                if (isset($payload['inboxid'])) {
+                    unset($payload['inboxid']);
+                    $res = self::postSendPayload($token, $payload);
+                    if (! empty($res['success'])) {
+                        return $res;
+                    }
+                    $errMsg = (string) ($res['message'] ?? '');
+                }
 
-            return [
-                'success' => false,
-                'message' => $errMsg,
-                'data' => $json,
-            ];
+                // Retry tanpa parameter mentions jika Fonnte menolak field mentions pada akun/mode tertentu
+                if (! self::isAuthOrQuotaError($errMsg) && ! self::isTargetError($errMsg) && isset($payload['mentions'])) {
+                    unset($payload['mentions']);
+                    $payload['message'] = trim(str_replace(["@all\n", '@all'], '', $baseMessage));
+                    $res = self::postSendPayload($token, $payload);
+                    if (! empty($res['success'])) {
+                        return $res;
+                    }
+                }
+            }
+
+            return $res;
         } catch (\Exception $e) {
             Log::error('Fonnte API Error: '.$e->getMessage());
 
@@ -269,7 +332,7 @@ class FonnteService
      */
     public static function updateDeviceWebhook(string $webhookUrl, ?string $token = null): array
     {
-        $token = $token ?: BotSetting::get('fonnte_token', config('services.fonnte.token'));
+        $token = $token ?: (self::getTokenPool()[0] ?? '');
         if (empty($token)) {
             return ['success' => false, 'message' => 'Token belum diatur'];
         }
@@ -318,7 +381,7 @@ class FonnteService
     public static function checkDeviceStatus(?string $token = null): array
     {
         $isCheckingActive = empty($token) || ($token === (string) BotSetting::get('fonnte_token', ''));
-        $token = $token ?: BotSetting::get('fonnte_token', config('services.fonnte.token'));
+        $token = $token ?: (self::getTokenPool()[0] ?? '');
 
         if (empty($token)) {
             return [
@@ -422,7 +485,7 @@ class FonnteService
      */
     public static function getGroups(?string $token = null): array
     {
-        $token = $token ?: BotSetting::get('fonnte_token', config('services.fonnte.token'));
+        $token = $token ?: (self::getTokenPool()[0] ?? '');
 
         if (empty($token)) {
             return [
@@ -473,7 +536,7 @@ class FonnteService
      */
     public static function getGroupMembers(string $groupId, ?string $token = null): array
     {
-        $token = $token ?: BotSetting::get('fonnte_token', config('services.fonnte.token'));
+        $token = $token ?: (self::getTokenPool()[0] ?? '');
         if (empty($token) || ! str_contains($groupId, '@g.us')) {
             return [];
         }
@@ -517,7 +580,7 @@ class FonnteService
             if ($foundGroup && ! empty($foundGroup['member'])) {
                 $raw = is_array($foundGroup['member']) ? $foundGroup['member'] : json_decode($foundGroup['member'], true);
                 if (is_array($raw)) {
-                    $activeToken = trim((string) BotSetting::get('fonnte_token', config('services.fonnte.token')));
+                    $activeToken = self::getTokenPool()[0] ?? '';
                     $botNum = ($token === $activeToken)
                         ? (string) (self::getCachedDeviceSnapshot()['device'] ?? '')
                         : '';

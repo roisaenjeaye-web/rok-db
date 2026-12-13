@@ -1209,6 +1209,8 @@
                 }
             }
 
+            window.satsetRenderCronStatus = renderCronStatus;
+
             async function checkDeviceStatusDirect(tokenVal, showToastOnResult = false) {
                 if (!badgeStatus) return;
                 const healthBox = document.getElementById('botDeviceHealthBox');
@@ -1478,6 +1480,8 @@
 
         async function runAutoNotifyHeartbeat(force = false) {
             if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+            const csrf = getCsrfToken();
+            if (!csrf) return;
             const nowMs = Date.now();
             const minGapMs = force === true
                 ? 15000
@@ -1492,12 +1496,16 @@
                     method: 'POST',
                     headers: {
                         'X-Requested-With': 'XMLHttpRequest',
-                        'X-CSRF-TOKEN': getCsrfToken(),
+                        'X-CSRF-TOKEN': csrf,
                         'Accept': 'application/json'
                     }
                 });
                 const data = await res.json();
+                if (data.cron_meta && typeof window.satsetRenderCronStatus === 'function') {
+                    window.satsetRenderCronStatus(data.cron_meta);
+                }
                 if (data.notified_count > 0) {
+                    window._satsetBotErrShown = false;
                     if (data.bundled) {
                         showSatsetToast(`🤖 <b>[Bot WA Fonnte]</b> Chat pengingat gabungan (${data.notified_count} KD) berhasil dikirim ke grup WhatsApp!`, 'success');
                     } else {

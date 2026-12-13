@@ -1220,12 +1220,13 @@ class GameAccountController extends Controller
             // Update langsung atomic 1 query SQL (10ms instan tanpa lag looping save)
             Character::where('kd_number', $kd)->update(['last_farmed_at' => null]);
 
-            // Reset tracking notif KD juga
+            // Reset tracking notif KD juga agar bot segera memanggil panen ulang
             $kingdom = Kingdom::where('kd_number', $kd)->first();
             if ($kingdom) {
                 $kingdom->replied_at = null;
                 $kingdom->replied_by = null;
                 $kingdom->ready_since = null;
+                $kingdom->last_notified_at = null;
                 $kingdom->reminder_count = 0;
                 $kingdom->save();
             }
@@ -1260,6 +1261,7 @@ class GameAccountController extends Controller
         $char = Character::findOrFail((int) $id);
         $char->last_farmed_at = null;
         $char->save();
+        Kingdom::where('kd_number', $char->kd_number)->whereNull('replied_at')->update(['last_notified_at' => null]);
 
         $msg = "✅ Char {$char->ign} berhasil di-Get Ready (siap panen sekarang)!";
 

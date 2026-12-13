@@ -234,7 +234,7 @@ class BotNotificationController extends Controller
     public function testConnection(Request $request): JsonResponse
     {
         $this->requireAdmin();
-        $token = $request->input('fonnte_token') ?: BotSetting::get('fonnte_token');
+        $token = trim((string) $request->input('fonnte_token', '')) ?: (FonnteService::getTokenPool()[0] ?? '');
         $result = FonnteService::checkDeviceStatus($token);
 
         return response()->json($result);
@@ -244,7 +244,7 @@ class BotNotificationController extends Controller
     public function getGroups(Request $request): JsonResponse
     {
         $this->requireAdmin();
-        $token = $request->input('fonnte_token') ?: BotSetting::get('fonnte_token');
+        $token = trim((string) $request->input('fonnte_token', '')) ?: (FonnteService::getTokenPool()[0] ?? '');
         $result = FonnteService::getGroups($token);
 
         return response()->json($result);
@@ -386,6 +386,67 @@ class BotNotificationController extends Controller
         ]);
     }
 
+    /**
+     * Tentukan target pengiriman balasan webhook WA secara aman (mendukung grup @g.us, nomor HP, atau JID multi-device).
+     */
+    private static function resolveReplyTarget(string $sender, string $senderPhone, string $targetPhone): string
+    {
+        $senderTrim = trim($sender);
+        $targetTrim = trim($targetPhone);
+
+        if ($senderTrim !== '' && str_contains($senderTrim, '@g.us')) {
+            return $senderTrim;
+        }
+        if ($senderTrim !== '') {
+            if (str_contains($senderTrim, '@s.whatsapp.net') || str_contains($senderTrim, ':')) {
+                $clean = WhatsAppCommandService::normalizeWaPhone($senderTrim);
+                if ($clean !== '') {
+                    return $clean;
+                }
+            }
+
+            return $senderTrim;
+        }
+
+        return $targetTrim;
+    }
+
+    /**
+     * Kirim balasan webhook WA, fallback ke target grup bila JID DM invalid, dan catat error bila pengiriman gagal.
+     *
+     * @return array<string, mixed>
+     */
+    private static function sendWebhookReply(string $sender, string $senderPhone, string $targetPhone, string $replyText, string $inboxid): array
+    {
+        $phoneToSend = self::resolveReplyTarget($sender, $senderPhone, $targetPhone);
+        if ($phoneToSend === '' || trim($replyText) === '') {
+            return ['success' => false, 'message' => 'Nomor WhatsApp tujuan atau isi balasan kosong.'];
+        }
+
+        $cleanInbox = ($inboxid !== '' && $inboxid !== '0' && strtolower($inboxid) !== 'null') ? $inboxid : null;
+        $sendRes = FonnteService::sendMessage($phoneToSend, $replyText, null, $cleanInbox);
+
+        // Jika DM @lid ditolak Fonnte dan grup target tersedia, coba kirim ke grup target
+        if (empty($sendRes['success'])
+            && str_contains($phoneToSend, '@lid')
+            && trim($targetPhone) !== ''
+            && $phoneToSend !== trim($targetPhone)
+            && FonnteService::isTargetError((string) ($sendRes['message'] ?? ''))) {
+            $sendRes = FonnteService::sendMessage(trim($targetPhone), $replyText, null, null);
+        }
+
+        if (empty($sendRes['success'])) {
+            $errMsg = (string) ($sendRes['message'] ?? 'unknown');
+            Log::warning('Fonnte webhook reply failed: '.$errMsg);
+            self::recordCronHeartbeat('Webhook WA', [
+                'success' => false,
+                'message' => $errMsg,
+            ], true);
+        }
+
+        return $sendRes;
+    }
+
     // Webhook Fonnte untuk menerima balasan chat dari member grup atau nomor user
     public function handleWebhook(Request $request): JsonResponse
     {
@@ -414,12 +475,12 @@ class BotNotificationController extends Controller
             return response()->json(['status' => true, 'message' => 'Status delivery diabaikan']);
         }
 
-        $sender = (string) ($payload['sender'] ?? $request->input('sender', ''));
-        $member = (string) ($payload['member'] ?? ($payload['participant'] ?? ($payload['author'] ?? $request->input('member', ''))));
+        $sender = trim((string) ($payload['sender'] ?? $request->input('sender', '')));
+        $member = trim((string) ($payload['member'] ?? ($payload['participant'] ?? ($payload['author'] ?? $request->input('member', '')))));
         $rawName = trim((string) ($payload['name'] ?? ($payload['pushname'] ?? ($request->input('name') ?: ''))));
         $message = trim((string) ($payload['message'] ?? $request->input('message', '')));
-        $device = (string) ($payload['device'] ?? $request->input('device', ''));
-        $inboxid = (string) ($payload['inboxid'] ?? $request->input('inboxid', ''));
+        $device = trim((string) ($payload['device'] ?? $request->input('device', '')));
+        $inboxid = trim((string) ($payload['inboxid'] ?? $request->input('inboxid', '')));
 
         // Bersihkan angka untuk deteksi nomor bot sendiri
         $cleanDevice = preg_replace('/[^0-9]/', '', $device) ?? '';
@@ -540,35 +601,33 @@ class BotNotificationController extends Controller
         }
 
         // 5. KONTROL PENUH VIA WHATSAPP (Panen/Selesai, +CD, Set CD, Get Ready, Kunci/Buka, Tidur/Bangun, Cek Jadwal/Rekap/Akun, Lapor Akun)
-        $phoneToSend = ($sender !== '' && str_contains($sender, '@g.us'))
-            ? $sender
-            : ($sender !== '' ? $sender : $targetPhone);
-
         $cmdResult = $waCmd->handle($message, $name, $senderPhone);
         if ($cmdResult !== null) {
-            $sendRes = ['success' => false];
-            if (! empty($phoneToSend) && ! empty($cmdResult['reply'])) {
-                $sendRes = FonnteService::sendMessage($phoneToSend, $cmdResult['reply'], null, $inboxid ?: null);
-            }
+            $hasReply = ! empty($cmdResult['reply']);
+            $sendRes = $hasReply
+                ? self::sendWebhookReply($sender, $senderPhone, $targetPhone, (string) $cmdResult['reply'], $inboxid)
+                : ['success' => true];
 
             $cmdAction = (string) ($cmdResult['action'] ?? 'cmd');
-            $replySent = ! empty($cmdResult['reply']) ? ($sendRes['success'] ?? false) : true;
-            if (! empty($cmdResult['reply']) && ! $replySent) {
-                Log::warning('Fonnte webhook reply failed: '.($sendRes['message'] ?? 'unknown'));
-            }
-            $skipProbeActions = ['help', 'bind_ok', 'whoami', 'status_all', 'status_single', 'recap', 'global_sleep', 'ready_ok'];
+            $replySent = $hasReply ? ! empty($sendRes['success']) : true;
+            $skipProbeActions = ['help', 'bind_ok', 'whoami', 'status_all', 'status_single', 'recap', 'global_sleep'];
             $probeResult = (! $replySent || in_array($cmdAction, $skipProbeActions, true))
                 ? ['notified_count' => 0]
                 : self::probeAutoNotifyFromWebhook($sender, $request->isMethod('post'));
 
-            return response()->json([
+            $resp = [
                 'status' => true,
                 'command' => $cmdAction,
                 'message' => 'Perintah WhatsApp diproses',
                 'wa_sent' => $sendRes['success'] ?? false,
                 'reply' => $cmdResult['reply'] ?? '',
                 'auto_notify_probe' => $probeResult['notified_count'] ?? 0,
-            ]);
+            ];
+            if ($hasReply && ! $replySent) {
+                $resp['wa_error'] = $sendRes['message'] ?? 'Gagal mengirim balasan WA via Fonnte';
+            }
+
+            return response()->json($resp);
         }
 
         // 2. Deteksi apakah pesan menyebut KD spesifik yang valid di database (contoh: "kd 4180 otw", "4180 siap", "#4180", "4180")
@@ -741,14 +800,18 @@ class BotNotificationController extends Controller
                 $replyMsg .= "\n_ℹ️ Identitas WA belum terhubung: ketik *!saya <NamaOperator>* agar bot tidak tertukar orang._";
             }
 
-            $phoneToSend = ($sender !== '' && str_contains($sender, '@g.us')) ? $sender : ($targetPhone ?: $sender);
-            FonnteService::sendMessage($phoneToSend, $replyMsg, null, $inboxid ?: null);
-
-            return response()->json([
+            $sendRes = self::sendWebhookReply($sender, $senderPhone, $targetPhone, $replyMsg, $inboxid);
+            $resp = [
                 'status' => true,
                 'message' => 'Webhook berhasil diproses: balasan joki diterima',
                 'acknowledged_kds' => $acknowledgedKds,
-            ]);
+                'wa_sent' => $sendRes['success'] ?? false,
+            ];
+            if (empty($sendRes['success'])) {
+                $resp['wa_error'] = $sendRes['message'] ?? 'Gagal mengirim balasan OTW via Fonnte';
+            }
+
+            return response()->json($resp);
         }
 
         $probeResult = self::probeAutoNotifyFromWebhook($sender, $request->isMethod('post'));
