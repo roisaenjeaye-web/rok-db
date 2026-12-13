@@ -377,7 +377,11 @@ class WhatsAppCommandService
         $cdStr = ((float) $cooldownHours == (int) $cooldownHours) ? (int) $cooldownHours : $cooldownHours;
 
         // Ambil progres target harian KD untuk operator tersebut (jika sudah diatur)
-        $targetRow = OperatorKdTarget::where('worker_name', $worker)->where('kd_number', $kd)->first();
+        try {
+            $targetRow = OperatorKdTarget::where('worker_name', $worker)->where('kd_number', $kd)->first();
+        } catch (\Throwable $e) {
+            $targetRow = null;
+        }
         $targetLine = '';
         if ($targetRow && $targetRow->daily_target > 0) {
             $recap = app(OperatorRecapService::class)->buildRecapData();
@@ -443,8 +447,7 @@ class WhatsAppCommandService
         $cdMinutes = (int) round($cdHours * 60);
 
         DB::transaction(function () use ($kd, $minutes, $cdMinutes, $kingdom) {
-            DB::statement('UPDATE characters SET last_farmed_at = DATE_ADD(last_farmed_at, INTERVAL ? MINUTE) WHERE kd_number = ? AND last_farmed_at IS NOT NULL', [$minutes, $kd]);
-            DB::statement('UPDATE characters SET last_farmed_at = DATE_ADD(DATE_SUB(NOW(), INTERVAL ? MINUTE), INTERVAL ? MINUTE) WHERE kd_number = ? AND last_farmed_at IS NULL', [$cdMinutes, $minutes, $kd]);
+            Character::extendKingdomCooldown($kd, $cdMinutes, $minutes);
 
             if ($kingdom) {
                 $kingdom->replied_at = null;

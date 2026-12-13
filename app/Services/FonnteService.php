@@ -203,7 +203,17 @@ class FonnteService
 
             // Jika target berupa Grup WhatsApp (@g.us), lakukan tag ke seluruh member grup
             if (str_contains($target, '@g.us')) {
-                $members = self::getGroupMembers($target, $token);
+                $groupTarget = trim($target);
+                if (str_contains($groupTarget, ',')) {
+                    foreach (explode(',', $groupTarget) as $part) {
+                        $partTrim = trim($part);
+                        if (str_contains($partTrim, '@g.us')) {
+                            $groupTarget = $partTrim;
+                            break;
+                        }
+                    }
+                }
+                $members = self::getGroupMembers($groupTarget, $token);
                 if (! empty($members)) {
                     $mentionTokens = array_map(fn ($m) => "@{$m}", $members);
                     $mentionString = implode(' ', $mentionTokens);
@@ -223,7 +233,7 @@ class FonnteService
 
             $response = Http::withHeaders([
                 'Authorization' => $token,
-            ])->timeout(12)->post('https://api.fonnte.com/send', $payload);
+            ])->connectTimeout(4)->timeout(10)->post('https://api.fonnte.com/send', $payload);
 
             $json = $response->json();
 
@@ -285,7 +295,7 @@ class FonnteService
 
             $response = Http::asForm()->withHeaders([
                 'Authorization' => $token,
-            ])->timeout(10)->post('https://api.fonnte.com/update-device', $payload);
+            ])->connectTimeout(4)->timeout(8)->post('https://api.fonnte.com/update-device', $payload);
 
             $json = $response->json();
 
@@ -320,7 +330,7 @@ class FonnteService
         try {
             $response = Http::withHeaders([
                 'Authorization' => $token,
-            ])->timeout(10)->post('https://api.fonnte.com/device');
+            ])->connectTimeout(4)->timeout(6)->post('https://api.fonnte.com/device');
 
             $json = $response->json();
 
@@ -469,50 +479,66 @@ class FonnteService
         }
 
         try {
-            return cache()->remember("fonnte_members_{$groupId}", 300, function () use ($groupId, $token) {
-                $response = Http::withHeaders([
-                    'Authorization' => $token,
-                ])->timeout(10)->post('https://api.fonnte.com/get-whatsapp-group');
+            $cacheKey = "fonnte_members_{$groupId}";
+            $cached = Cache::get($cacheKey);
+            if (is_array($cached) && ! empty($cached)) {
+                return $cached;
+            }
 
-                $json = $response->json();
-                $foundGroup = null;
+            $response = Http::withHeaders([
+                'Authorization' => $token,
+            ])->connectTimeout(4)->timeout(5)->post('https://api.fonnte.com/get-whatsapp-group');
 
-                if (! empty($json['data'])) {
-                    foreach ($json['data'] as $g) {
-                        if (($g['id'] ?? '') === $groupId) {
-                            $foundGroup = $g;
-                            break;
-                        }
+            $json = $response->json();
+            $foundGroup = null;
+
+            if (! empty($json['data'])) {
+                foreach ($json['data'] as $g) {
+                    if (($g['id'] ?? '') === $groupId) {
+                        $foundGroup = $g;
+                        break;
                     }
                 }
+            }
 
-                // Jika belum ketemu di list, fetch ulang dari server Fonnte
-                if (! $foundGroup) {
-                    Http::withHeaders(['Authorization' => $token])->timeout(10)->post('https://api.fonnte.com/fetch-group');
-                    $retry = Http::withHeaders(['Authorization' => $token])->timeout(10)->post('https://api.fonnte.com/get-whatsapp-group');
-                    $retryJson = $retry->json();
-                    foreach ($retryJson['data'] ?? [] as $g) {
-                        if (($g['id'] ?? '') === $groupId) {
-                            $foundGroup = $g;
-                            break;
-                        }
+            // Jika belum ketemu di list, fetch ulang dari server Fonnte
+            if (! $foundGroup) {
+                Http::withHeaders(['Authorization' => $token])->connectTimeout(4)->timeout(5)->post('https://api.fonnte.com/fetch-group');
+                $retry = Http::withHeaders(['Authorization' => $token])->connectTimeout(4)->timeout(5)->post('https://api.fonnte.com/get-whatsapp-group');
+                $retryJson = $retry->json();
+                foreach ($retryJson['data'] ?? [] as $g) {
+                    if (($g['id'] ?? '') === $groupId) {
+                        $foundGroup = $g;
+                        break;
                     }
                 }
+            }
 
-                if ($foundGroup && ! empty($foundGroup['member'])) {
-                    $raw = is_array($foundGroup['member']) ? $foundGroup['member'] : json_decode($foundGroup['member'], true);
-                    if (is_array($raw)) {
+            if ($foundGroup && ! empty($foundGroup['member'])) {
+                $raw = is_array($foundGroup['member']) ? $foundGroup['member'] : json_decode($foundGroup['member'], true);
+                if (is_array($raw)) {
+                    $activeToken = trim((string) BotSetting::get('fonnte_token', config('services.fonnte.token')));
+                    $botNum = ($token === $activeToken)
+                        ? (string) (self::getCachedDeviceSnapshot()['device'] ?? '')
+                        : '';
+                    if ($botNum === '' || $botNum === '-') {
                         $deviceInfo = self::checkDeviceStatus($token);
-                        $botNum = $deviceInfo['device'] ?? '';
-
-                        return array_values(array_filter($raw, function ($m) use ($botNum) {
-                            return ! empty($m) && $m !== $botNum;
-                        }));
+                        $botNum = (string) ($deviceInfo['device'] ?? '');
                     }
-                }
 
-                return [];
-            });
+                    $members = array_values(array_filter($raw, function ($m) use ($botNum) {
+                        return ! empty($m) && $m !== $botNum;
+                    }));
+
+                    if (! empty($members)) {
+                        Cache::put($cacheKey, $members, 300);
+                    }
+
+                    return $members;
+                }
+            }
+
+            return [];
         } catch (\Exception $e) {
             Log::warning('Fonnte getGroupMembers error: '.$e->getMessage());
 

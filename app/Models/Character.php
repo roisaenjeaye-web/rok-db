@@ -140,4 +140,25 @@ class Character extends Model
         $this->farm_count = array_sum($stats);
         $this->save();
     }
+
+    /**
+     * Tambah jeda cooldown untuk seluruh karakter di 1 KD secara timezone-safe (TiDB/MySQL & SQLite).
+     */
+    public static function extendKingdomCooldown(int $kd, int $cdMinutes, int $addMinutes): void
+    {
+        $readyCharNewFarmedAt = now()->subMinutes($cdMinutes)->addMinutes($addMinutes);
+
+        $coolingChars = static::where('kd_number', $kd)
+            ->whereNotNull('last_farmed_at')
+            ->get(['id', 'last_farmed_at']);
+
+        foreach ($coolingChars->groupBy(fn ($c) => $c->last_farmed_at->toDateTimeString()) as $group) {
+            $newTs = $group->first()->last_farmed_at->copy()->addMinutes($addMinutes);
+            static::whereIn('id', $group->pluck('id')->all())->update(['last_farmed_at' => $newTs]);
+        }
+
+        static::where('kd_number', $kd)
+            ->whereNull('last_farmed_at')
+            ->update(['last_farmed_at' => $readyCharNewFarmedAt]);
+    }
 }

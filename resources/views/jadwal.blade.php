@@ -151,15 +151,19 @@
                         <span>{{ $snapInvalid ? 'Token Invalid' : ($snapConnected === false ? 'WA Terputus' : 'Kuota WA: ' . ($snapQuota ?? '-')) }}</span>
                     </button>
                 @endif
-                @if($isAdmin && $isAutoNotify && ($botCronMeta['is_stale'] ?? false))
+                @php
+                    $cronFailedInit = ($botCronMeta['last_result_note'] ?? '') === 'failed';
+                    $cronStaleWarn = ($botCronMeta['is_stale'] ?? false) || $cronFailedInit;
+                @endphp
+                @if($isAdmin && $isAutoNotify && $cronStaleWarn)
                     <button type="button"
-                            class="btn btn-sm btn-warning text-dark rounded-pill px-2 py-1 fw-bold shadow-xs d-none d-sm-inline-flex align-items-center gap-1"
+                            class="btn btn-sm {{ $cronFailedInit ? 'btn-danger' : 'btn-warning text-dark' }} rounded-pill px-2 py-1 fw-bold shadow-xs d-none d-sm-inline-flex align-items-center gap-1"
                             style="font-size: 11px;"
                             data-bs-toggle="modal"
                             data-bs-target="#modalSettingWA"
-                            title="Scheduler cron terakhir cek: {{ $botCronMeta['checked_at_wib'] ?: 'Belum pernah' }} via {{ $botCronMeta['source'] ?? '-' }}. Klik untuk cek atau pasang cron-job.org.">
+                            title="Scheduler cron terakhir cek: {{ $botCronMeta['checked_at_wib'] ?: 'Belum pernah' }} via {{ $botCronMeta['source'] ?? '-' }}{{ !empty($botCronMeta['last_error']) ? ' | Error: ' . $botCronMeta['last_error'] : '' }}. Klik untuk cek atau pasang cron-job.org.">
                         <i class="bi bi-exclamation-triangle-fill"></i>
-                        <span>Cron {{ isset($botCronMeta['checked_ago_minutes']) ? $botCronMeta['checked_ago_minutes'] . 'm lalu' : 'Belum Aktif' }}</span>
+                        <span>{{ $cronFailedInit ? 'Cron WA Gagal' : ('Cron ' . (isset($botCronMeta['checked_ago_minutes']) ? $botCronMeta['checked_ago_minutes'] . 'm lalu' : 'Belum Aktif')) }}</span>
                     </button>
                 @endif
                 <button type="button" class="btn btn-sm btn-success rounded-pill px-2 py-1 fw-bold shadow-xs d-flex align-items-center gap-1" id="btnBotShareAll" style="font-size: 11px;" title="Kirim Rekap Otomatis via Bot Fonnte (Tanpa Buka WA)">
@@ -993,35 +997,48 @@
                     @php
                         $cronMetaInit = $botCronMeta ?? [];
                         $cronStaleInit = $cronMetaInit['is_stale'] ?? true;
+                        $cronFailedCard = ($cronMetaInit['last_result_note'] ?? '') === 'failed';
                         $cronCheckedWibInit = $cronMetaInit['checked_at_wib'] ?? '';
                         $cronAgoInit = $cronMetaInit['checked_ago_minutes'] ?? null;
                         $cronSentWibInit = $cronMetaInit['last_sent_at_wib'] ?? '';
                         $cronSentAgoInit = $cronMetaInit['last_sent_ago_minutes'] ?? null;
+                        $cronErrInit = $cronMetaInit['last_error'] ?? null;
                     @endphp
                     <div class="card border p-2 mb-3 bg-light">
                         <div class="d-flex justify-content-between align-items-center mb-1">
                             <label class="form-label small fw-bold text-muted m-0">4. AUTO-SCHEDULER CRON 24/7 (ANTI TELAT SPAM)</label>
-                            <span id="badgeCronStatus" class="badge {{ !$cronCheckedWibInit ? 'bg-danger' : ($cronStaleInit ? 'bg-warning text-dark' : 'bg-success') }}" style="font-size: 10px;">
-                                {{ !$cronCheckedWibInit ? 'Belum Pernah Jalan' : ($cronStaleInit ? "Terlambat ({$cronAgoInit}m lalu)" : 'Aktif (' . ($cronAgoInit <= 0 ? 'Baru saja' : "{$cronAgoInit}m lalu") . ')') }}
+                            <span id="badgeCronStatus" class="badge {{ (!$cronCheckedWibInit || $cronFailedCard) ? 'bg-danger' : ($cronStaleInit ? 'bg-warning text-dark' : 'bg-success') }}" style="font-size: 10px;">
+                                @if(!$cronCheckedWibInit)
+                                    Belum Pernah Jalan
+                                @elseif($cronFailedCard)
+                                    Gagal Kirim WA ({{ $cronAgoInit <= 0 ? 'Baru saja' : "{$cronAgoInit}m lalu" }})
+                                @elseif($cronStaleInit)
+                                    Terlambat ({{ $cronAgoInit }}m lalu)
+                                @else
+                                    Aktif ({{ $cronAgoInit <= 0 ? 'Baru saja' : "{$cronAgoInit}m lalu" }})
+                                @endif
                             </span>
                         </div>
                         <div id="cronStatusDetail" class="text-muted mb-2" style="font-size: 11px;">
                             @if($cronCheckedWibInit)
                                 Cek terakhir: <b>{{ $cronCheckedWibInit }}</b> via <b>{{ $cronMetaInit['source'] ?? '-' }}</b> · Spam WA terakhir: <b>{{ $cronSentWibInit ? "{$cronSentWibInit} ({$cronSentAgoInit}m lalu)" : 'Belum ada' }}</b>
+                                @if($cronErrInit)
+                                    <div class="text-danger fw-semibold mt-1">❌ Error terakhir: {{ $cronErrInit }}</div>
+                                @endif
                             @else
                                 ⚠️ <b>Scheduler eksternal belum pernah memanggil URL cron.</b> Pasang di <b>cron-job.org</b> agar bot tetap spam 24/7 walau tab browser ditutup.
                             @endif
                         </div>
                         <div class="input-group input-group-sm mb-2">
                             <span class="input-group-text bg-white"><i class="bi bi-clock-history text-primary"></i></span>
-                            <input type="text" id="inputCronUrl" class="form-control font-monospace" readonly value="{{ $cronUrl ?? url('/api/bot/cron') }}" style="font-size: 11px;">
+                            <input type="text" id="inputCronUrl" class="form-control font-monospace" readonly value="{{ $isAdmin ? ($cronUrl ?? url('/api/bot/cron')) : url('/api/bot/cron') }}" style="font-size: 11px;">
                             <button type="button" class="btn btn-outline-secondary fw-bold" id="btnCopyCronUrl" style="font-size: 11px;">
                                 <i class="bi bi-clipboard me-1"></i> Salin
                             </button>
                         </div>
                         <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
                             <div class="text-muted" style="font-size: 10px; flex: 1;">
-                                <b>Penting:</b> GitHub Actions gratis sering menunda jadwal <code>*/5</code> hingga 6–8 jam. Untuk spam konsisten 24/7, pasang URL di atas di <a href="https://cron-job.org" target="_blank" rel="noopener noreferrer" class="fw-bold">cron-job.org</a> tiap <b>5 menit</b> (tambahkan <code>?secret=BOT_CRON_SECRET</code>).
+                                <b>Penting:</b> GitHub Actions gratis sering menunda jadwal <code>*/5</code> hingga 8–16 jam. Untuk spam konsisten 24/7, pasang URL di atas di <a href="https://cron-job.org" target="_blank" rel="noopener noreferrer" class="fw-bold">cron-job.org</a> tiap <b>5 menit</b>.
                             </div>
                             <button type="button" class="btn btn-xs btn-outline-primary fw-bold py-1 px-2" id="btnRunCronNow">
                                 <i class="bi bi-play-fill me-1"></i> Cek Spam Sekarang

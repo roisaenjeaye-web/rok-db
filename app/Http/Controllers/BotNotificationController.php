@@ -47,11 +47,15 @@ class BotNotificationController extends Controller
         $quietStart = (int) BotSetting::get('quiet_hours_start', 0); // 0 = 00:00 (12 malam)
         $quietEnd = (int) BotSetting::get('quiet_hours_end', 8);   // 8 = 08:00 pagi
 
+        if ($quietStart === $quietEnd) {
+            return false;
+        }
+
         if ($quietStart < $quietEnd) {
             return $hour >= $quietStart && $hour < $quietEnd;
-        } else {
-            return $hour >= $quietStart || $hour < $quietEnd;
         }
+
+        return $hour >= $quietStart || $hour < $quietEnd;
     }
 
     /**
@@ -78,7 +82,7 @@ class BotNotificationController extends Controller
             'quiet_hours_end' => (int) BotSetting::get('quiet_hours_end', 8),
             'is_quiet_hours' => self::isQuietHours(),
             'webhook_url' => $this->getWebhookUrl(),
-            'cron_url' => self::resolveCronUrl(),
+            'cron_url' => $isAdmin ? self::resolveCronUrlForAdmin() : self::resolveCronUrl(),
             'cron_secret_configured' => (string) config('services.bot.cron_secret', '') !== '',
             'bot_cron_meta' => self::getCronStatusMeta(),
         ];
@@ -396,6 +400,13 @@ class BotNotificationController extends Controller
             }
         }
 
+        if ($request->isMethod('get') && trim((string) ($payload['message'] ?? $request->input('message', ''))) === '') {
+            return response()->json([
+                'status' => true,
+                'message' => 'Webhook Fonnte aktif (gunakan POST untuk payload pesan masuk)',
+            ]);
+        }
+
         Log::info('Fonnte Webhook Received: '.json_encode($payload));
 
         // Abaikan webhook status pengiriman pesan (delivery receipt: sent, delivered, pending, failed)
@@ -440,6 +451,7 @@ class BotNotificationController extends Controller
             'REKAP PENGERJAAN OPERATOR',
             'DAFTAR AKUN KD',
             'STATUS AKUN DIPERBARUI',
+            'STATUS KD #',
             'GET READY KD',
             'SESI KD #',
             'KUNCI KD #',
@@ -460,6 +472,13 @@ class BotNotificationController extends Controller
             'IDENTITAS WA BELUM TERHUBUNG',
             'PROFIL WA KAMU',
             'TAUTAN WA BERHASIL',
+            'masih masa jeda',
+            'belum terdaftar di database',
+            'Tidak ada karakter di KD',
+            'Belum ada karakter terdaftar',
+            'Operator tersedia:',
+            'selesai oleh *',
+            '━━━━━━━━━━━━━━━━━',
         ];
         foreach ($botSignatures as $sig) {
             if (str_contains($message, $sig)) {
@@ -470,10 +489,15 @@ class BotNotificationController extends Controller
             return response()->json(['status' => true, 'message' => 'Abaikan pesan otomatis bot sendiri']);
         }
 
-        // 2. Abaikan jika pesan dikirim oleh nomor bot aktif sendiri (agar tidak looping self-reply)
-        $knownBotNumbers = array_values(array_filter(array_unique(['6289506819226', $cleanDevice, $botSnapDevice])));
-        if (($cleanMember !== '' && in_array($cleanMember, $knownBotNumbers, true))
-            || ($cleanSender !== '' && in_array($cleanSender, $knownBotNumbers, true))) {
+        // 2. Abaikan pesan dari nomor device bot sendiri KECUALI perintah eksplisit user (anti-looping tetap aman karena semua balasan bot terdeteksi $botSignatures)
+        $knownBotNumbers = array_values(array_filter(array_unique([$cleanDevice, $botSnapDevice])));
+        $isFromBotDevice = ($cleanMember !== '' && in_array($cleanMember, $knownBotNumbers, true))
+            || ($cleanSender !== '' && in_array($cleanSender, $knownBotNumbers, true));
+        $looksLikeExplicitCommand = str_starts_with($message, '!')
+            || str_starts_with($message, '/')
+            || (bool) preg_match('/^(?:done|selesai|panen|kelar|beres|otw|ready|kunci|lock|buka|unlock|tidur|bangun|tambah\s*cd|\+cd|set\s*cd|cek|jadwal|rekap|akun)\b/i', $message)
+            || (bool) preg_match('/^(?:kd\s*#?|#)?\d{3,5}\s+(?:done|selesai|kelar|beres|otw|ready)\b/i', $message);
+        if ($isFromBotDevice && ! $looksLikeExplicitCommand) {
             return response()->json(['status' => true, 'message' => 'Abaikan pesan sendiri dari bot']);
         }
 
@@ -528,8 +552,12 @@ class BotNotificationController extends Controller
             }
 
             $cmdAction = (string) ($cmdResult['action'] ?? 'cmd');
+            $replySent = ! empty($cmdResult['reply']) ? ($sendRes['success'] ?? false) : true;
+            if (! empty($cmdResult['reply']) && ! $replySent) {
+                Log::warning('Fonnte webhook reply failed: '.($sendRes['message'] ?? 'unknown'));
+            }
             $skipProbeActions = ['help', 'bind_ok', 'whoami', 'status_all', 'status_single', 'recap', 'global_sleep', 'ready_ok'];
-            $probeResult = in_array($cmdAction, $skipProbeActions, true)
+            $probeResult = (! $replySent || in_array($cmdAction, $skipProbeActions, true))
                 ? ['notified_count' => 0]
                 : self::probeAutoNotifyFromWebhook($sender, $request->isMethod('post'));
 
@@ -742,11 +770,12 @@ class BotNotificationController extends Controller
 
         $result = self::evaluateAndNotifyKingdoms($worker);
         $cronMeta = self::recordCronHeartbeat($source, $result);
+        $statusCode = ($result['success'] ?? true) ? 200 : 502;
 
         return response()->json(array_merge($result, [
             'trigger_source' => $source,
             'cron_meta' => $cronMeta,
-        ]));
+        ]), $statusCode);
     }
 
     /**
@@ -861,15 +890,25 @@ class BotNotificationController extends Controller
     public static function evaluateAndNotifyKingdoms(?string $worker = null): array
     {
         $recapStatus = self::maybeSendMidnightRecap(false);
+        $recapError = (($recapStatus['reason'] ?? '') === 'fonnte_failed')
+            ? ($recapStatus['message'] ?? 'Gagal kirim rekap malam ke Fonnte')
+            : null;
 
         $isAuto = BotSetting::getBoolean('is_auto_notify', true);
         if (! $isAuto) {
-            return ['success' => true, 'auto_enabled' => false, 'notified_count' => 0, 'notified_kds' => [], 'daily_recap' => $recapStatus];
+            return array_filter([
+                'success' => true,
+                'auto_enabled' => false,
+                'notified_count' => 0,
+                'notified_kds' => [],
+                'daily_recap' => $recapStatus,
+                'recap_error' => $recapError,
+            ], static fn ($v) => $v !== null);
         }
 
         // 1. CEK JAM HENING (QUIET HOURS: 00:00 - 08:00 WIB)
         if (self::isQuietHours()) {
-            return [
+            return array_filter([
                 'success' => true,
                 'auto_enabled' => true,
                 'quiet_hours' => true,
@@ -877,7 +916,8 @@ class BotNotificationController extends Controller
                 'notified_count' => 0,
                 'notified_kds' => [],
                 'daily_recap' => $recapStatus,
-            ];
+                'recap_error' => $recapError,
+            ], static fn ($v) => $v !== null);
         }
 
         $phone = BotSetting::get('target_phone');
@@ -968,7 +1008,10 @@ class BotNotificationController extends Controller
             }
 
             // Deteksi siklus farm baru: jika latestFarmedAt >= ready_since, char baru selesai panen & cooldown lagi
-            $isNewCycle = $latestFarmedAt && (
+            // Jangan reset replied_at apabila operator masih dalam masa toleransi pengerjaan (panen bertahap per char)
+            $isWithinWorkGrace = $kingdom->replied_at !== null
+                && $kingdom->replied_at->greaterThan(now()->subMinutes($maxWorkMinutes));
+            $isNewCycle = $latestFarmedAt && ! $isWithinWorkGrace && (
                 $kingdom->ready_since === null
                 || $kingdom->ready_since->lte($latestFarmedAt)
             );
@@ -1489,6 +1532,17 @@ class BotNotificationController extends Controller
         return self::resolveAppEndpointUrl('/api/bot/cron');
     }
 
+    public static function resolveCronUrlForAdmin(): string
+    {
+        $url = self::resolveCronUrl();
+        $secret = trim((string) config('services.bot.cron_secret', ''));
+        if ($secret !== '') {
+            return $url.'?secret='.rawurlencode($secret).'&source=cron-job';
+        }
+
+        return $url.'?source=cron-job';
+    }
+
     protected static function detectTriggerSource(Request $request, ?string $worker = null): string
     {
         $explicit = trim((string) $request->input('source', ''));
@@ -1540,17 +1594,25 @@ class BotNotificationController extends Controller
             || str_contains(strtolower($source), 'manual')
             || str_contains(strtolower($source), 'webhook');
 
+        $isFailed = ($result['success'] ?? true) === false;
         $shouldWrite = $forceWrite
+            || $isFailed
             || $notified > 0
             || $isCronSource
             || $existingAt === null
             || $existingAt->diffInSeconds($now) >= 120;
 
-        $note = ! empty($result['quiet_hours'])
-            ? 'quiet_hours'
-            : ((isset($result['auto_enabled']) && $result['auto_enabled'] === false)
-                ? 'paused'
-                : (string) ($result['reason'] ?? ($notified > 0 ? 'sent' : 'checked')));
+        $note = $isFailed
+            ? 'failed'
+            : (! empty($result['quiet_hours'])
+                ? 'quiet_hours'
+                : ((isset($result['auto_enabled']) && $result['auto_enabled'] === false)
+                    ? 'paused'
+                    : (string) ($result['reason'] ?? ($notified > 0 ? 'sent' : 'checked'))));
+        $errorDetail = $isFailed
+            ? mb_substr((string) ($result['device_health']['message'] ?? $result['message'] ?? 'Gagal mengirim pesan via Fonnte'), 0, 200)
+            : (! empty($result['recap_error']) ? mb_substr((string) $result['recap_error'], 0, 200) : null);
+
         $payload = [
             'at' => $now->toIso8601String(),
             'source' => $source,
@@ -1558,6 +1620,7 @@ class BotNotificationController extends Controller
             'unreplied' => (int) ($result['unreplied_count'] ?? 0),
             'overdue' => (int) ($result['overdue_count'] ?? 0),
             'note' => $note,
+            'error' => $errorDetail,
         ];
 
         if ($shouldWrite) {
@@ -1594,6 +1657,7 @@ class BotNotificationController extends Controller
             'is_stale' => $checkedAgoMins === null || $checkedAgoMins >= 15,
             'source' => is_array($meta) ? ($meta['source'] ?? '-') : '-',
             'last_result_note' => is_array($meta) ? ($meta['note'] ?? '-') : '-',
+            'last_error' => is_array($meta) ? ($meta['error'] ?? null) : null,
             'last_notified_count' => is_array($meta) ? (int) ($meta['notified'] ?? 0) : 0,
             'last_sent_at_wib' => $lastSentAt?->copy()->setTimezone('Asia/Jakarta')->format('d/m H:i').($lastSentAt ? ' WIB' : ''),
             'last_sent_ago_minutes' => $lastSentAgoMins,

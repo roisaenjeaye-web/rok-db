@@ -793,7 +793,7 @@
 
     function getDashboardPublicUrl() {
         if (window.location.origin.includes('localhost') || window.location.origin.includes('127.0.0.1')) {
-            return 'https://rokjoki.vercel.app/jadwal';
+            return 'https://rok-db.vercel.app/jadwal';
         }
         return window.location.origin + '/jadwal';
     }
@@ -1046,14 +1046,23 @@
                 }
                 const ago = meta.checked_ago_minutes;
                 const stale = !!meta.is_stale;
-                cronStatusBadge.className = stale ? 'badge bg-warning text-dark' : 'badge bg-success';
-                cronStatusBadge.textContent = stale
-                    ? `Terlambat (${ago}m lalu)`
-                    : `Aktif (${ago <= 0 ? 'Baru saja' : `${ago}m lalu`})`;
+                const isFailed = meta.last_result_note === 'failed';
+                if (isFailed) {
+                    cronStatusBadge.className = 'badge bg-danger';
+                    cronStatusBadge.textContent = `Gagal Kirim WA (${ago <= 0 ? 'Baru saja' : `${ago}m lalu`})`;
+                } else {
+                    cronStatusBadge.className = stale ? 'badge bg-warning text-dark' : 'badge bg-success';
+                    cronStatusBadge.textContent = stale
+                        ? `Terlambat (${ago}m lalu)`
+                        : `Aktif (${ago <= 0 ? 'Baru saja' : `${ago}m lalu`})`;
+                }
                 const sentTxt = meta.last_sent_at_wib
                     ? `${meta.last_sent_at_wib} (${meta.last_sent_ago_minutes}m lalu)`
                     : 'Belum ada';
-                cronStatusDetail.innerHTML = `Cek terakhir: <b>${meta.checked_at_wib}</b> via <b>${meta.source || '-'}</b> · Spam WA terakhir: <b>${sentTxt}</b>`;
+                const errLine = meta.last_error
+                    ? `<div class="text-danger fw-semibold mt-1">❌ Error terakhir: ${escapeHtml(meta.last_error)}</div>`
+                    : '';
+                cronStatusDetail.innerHTML = `Cek terakhir: <b>${escapeHtml(meta.checked_at_wib)}</b> via <b>${escapeHtml(meta.source || '-')}</b> · Spam WA terakhir: <b>${escapeHtml(sentTxt)}</b>${errLine}`;
             }
 
             function syncQuickBtns(selector, val) {
@@ -1125,14 +1134,19 @@
                         });
                         const data = await res.json();
                         if (data.cron_meta) renderCronStatus(data.cron_meta);
-                        if (res.ok && data.notified_count > 0) {
+                        if (res.ok && data.success !== false && data.notified_count > 0) {
                             showSatsetToast(`🔔 <b>Spam terkirim!</b> ${data.notified_count} KD dinotifikasi ke WhatsApp.`, 'success');
                         } else if (res.ok && data.auto_enabled === false) {
-                            showSatsetToast('😴 Bot sedang dalam Mode Tidur atau Jam Hening Malam (Quiet Hours).', 'warning');
-                        } else if (res.ok) {
-                            showSatsetToast(`✅ Dicek: belum ada KD yang jatuh tempo spam (Unreplied: ${data.unreplied_count || 0}, Overdue: ${data.overdue_count || 0}).`, 'info');
+                            showSatsetToast('😴 Bot sedang dalam Mode Tidur (Auto-Notify dimatikan).', 'danger');
+                        } else if (res.ok && data.quiet_hours) {
+                            showSatsetToast('🌙 Bot sedang dalam Jam Hening Malam (00:00 - 08:00 WIB).', 'info');
+                        } else if (res.ok && data.throttled) {
+                            showSatsetToast('⏳ Notifikasi bot baru saja dikirim dalam 90 detik terakhir.', 'info');
+                        } else if (res.ok && data.success !== false) {
+                            showSatsetToast(`✅ Dicek: belum ada KD yang jatuh tempo spam (Unreplied: ${data.unreplied_count || 0}, Overdue: ${data.overdue_count || 0}).`, 'success');
                         } else {
-                            showSatsetToast(data.message || 'Gagal menjalankan pengecekan spam', 'danger');
+                            const errMsg = (data.device_health && data.device_health.message) ? data.device_health.message : (data.message || 'Gagal menjalankan pengecekan spam');
+                            showSatsetToast(`❌ <b>Bot Gagal:</b> ${escapeHtml(errMsg)}`, 'danger');
                         }
                     } catch (e) {
                         showSatsetToast('Gagal menghubungi server bot', 'danger');
@@ -1497,12 +1511,12 @@
                             }
                         });
                     }
-                } else if (!data.success && data.errors && data.errors.length > 0 && !window._satsetBotErrShown) {
+                } else if (data.success === false && !window._satsetBotErrShown) {
                     window._satsetBotErrShown = true;
                     const errDetail = (data.device_health && data.device_health.message)
                         ? data.device_health.message
-                        : (data.errors[0].error || 'Gagal mengirim pesan WA via Fonnte.');
-                    showSatsetToast(`⚠️ <b>[Bot WA Mati]</b> ${errDetail}`, 'danger');
+                        : (data.message || (data.errors && data.errors[0] && data.errors[0].error) || 'Gagal mengirim pesan WA via Fonnte.');
+                    showSatsetToast(`⚠️ <b>[Bot WA Mati]</b> ${escapeHtml(errDetail)}`, 'danger');
                 }
             } catch (e) {
                 // Background check, abaikan jika offline

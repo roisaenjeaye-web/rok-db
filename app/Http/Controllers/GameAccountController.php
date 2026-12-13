@@ -662,7 +662,9 @@ class GameAccountController extends Controller
         $isQuietHours = BotNotificationController::isQuietHours();
         $botDeviceSnapshot = FonnteService::getCachedDeviceSnapshot();
         $botCronMeta = BotNotificationController::getCronStatusMeta();
-        $cronUrl = BotNotificationController::resolveCronUrl();
+        $cronUrl = $isAdmin
+            ? BotNotificationController::resolveCronUrlForAdmin()
+            : BotNotificationController::resolveCronUrl();
         $recapStats = app(OperatorRecapService::class)->buildRecapData(null, [
             'kingdoms' => $kingdoms,
             'kd_stats' => $allKdStats,
@@ -1304,11 +1306,7 @@ class GameAccountController extends Controller
         $cdMinutes = (int) round($cdHours * 60);
 
         DB::transaction(function () use ($kd, $minutes, $cdMinutes, $kingdom) {
-            // Karakter yang sedang cooldown (last_farmed_at NOT NULL): majukan last_farmed_at
-            DB::statement('UPDATE characters SET last_farmed_at = DATE_ADD(last_farmed_at, INTERVAL ? MINUTE) WHERE kd_number = ? AND last_farmed_at IS NOT NULL', [$minutes, $kd]);
-
-            // Karakter yang siap panen (last_farmed_at IS NULL): beri cooldown sebesar $minutes
-            DB::statement('UPDATE characters SET last_farmed_at = DATE_ADD(DATE_SUB(NOW(), INTERVAL ? MINUTE), INTERVAL ? MINUTE) WHERE kd_number = ? AND last_farmed_at IS NULL', [$cdMinutes, $minutes, $kd]);
+            Character::extendKingdomCooldown((int) $kd, $cdMinutes, $minutes);
 
             // Reset status pengingat bot untuk siklus ini
             if ($kingdom) {

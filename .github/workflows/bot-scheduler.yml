@@ -3,9 +3,14 @@ name: 🤖 Bot Auto-Notify Scheduler
 on:
   schedule:
     # Off-peak menit ganjil/bergeser untuk mengurangi antrean global GitHub Actions di menit :00/:05/:10
+    # Catatan: GitHub Actions gratis tetap sering menunda schedule */5 hingga 8-16 jam; gunakan cron-job.org untuk presisi 5 menit.
     - cron: '2,7,12,17,22,27,32,37,42,47,52,57 * * * *'
   # Bisa juga di-trigger manual dari tab Actions di GitHub
   workflow_dispatch:
+
+concurrency:
+  group: bot-scheduler
+  cancel-in-progress: false
 
 jobs:
   trigger-bot:
@@ -21,15 +26,21 @@ jobs:
         run: |
           echo "⏰ Triggering bot at $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
 
-          BASE_URL="${APP_URL_RAW:-https://rok-db.vercel.app}"
+          BASE_URL="$(printf '%s' "${APP_URL_RAW}" | xargs)"
+          BASE_URL="${BASE_URL:-https://rok-db.vercel.app}"
           BASE_URL="${BASE_URL%/}"
+          CRON_SECRET="$(printf '%s' "${CRON_SECRET_RAW}" | xargs)"
           TARGET_URL="${BASE_URL}/api/bot/cron?source=github-actions"
+
           echo "Target endpoint: ${TARGET_URL}"
+          if [ -z "${CRON_SECRET}" ]; then
+            echo "::warning::Secret BOT_CRON_SECRET di GitHub Actions masih kosong."
+          fi
 
           RESPONSE=$(curl -sS -o /tmp/response.txt -w "%{http_code}" \
-            --max-time 30 \
+            --max-time 35 \
             -X POST \
-            -H "Authorization: Bearer ${CRON_SECRET_RAW}" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
             -H "Content-Type: application/json" \
             -H "Accept: application/json" \
             "${TARGET_URL}" || true)
@@ -38,9 +49,51 @@ jobs:
           echo "HTTP Status: ${RESPONSE:-000}"
           echo "Response: ${BODY}"
 
-          if [ -n "$RESPONSE" ] && [ "$RESPONSE" -ge 200 ] && [ "$RESPONSE" -lt 300 ]; then
-            echo "✅ Bot cron berhasil dijalankan!"
-          else
-            echo "❌ Bot cron gagal (HTTP ${RESPONSE:-000}) — cek BOT_CRON_SECRET & APP_URL di GitHub Secrets / Vercel!"
+          if [ -z "$RESPONSE" ] || [ "$RESPONSE" -lt 200 ] || [ "$RESPONSE" -ge 300 ]; then
+            echo "❌ Bot cron gagal (HTTP ${RESPONSE:-000}) — cek BOT_CRON_SECRET, APP_URL, atau status Fonnte/Vercel!"
             exit 1
           fi
+
+          python3 - <<'PY'
+          import json, os, sys
+
+          try:
+              with open("/tmp/response.txt", "r", encoding="utf-8") as f:
+                  raw = f.read().strip()
+              data = json.loads(raw)
+          except Exception as e:
+              print(f"::error::Response bukan JSON valid: {e}")
+              sys.exit(1)
+
+          success = data.get("success", True)
+          notified = data.get("notified_count", 0)
+          auto_enabled = data.get("auto_enabled", True)
+          quiet_hours = data.get("quiet_hours", False)
+          throttled = data.get("throttled", False)
+          recap = data.get("daily_recap") or {}
+          recap_reason = recap.get("reason")
+          recap_err = data.get("recap_error") or recap.get("message")
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as sf:
+                  sf.write(f"### 🤖 Bot Cron Result\n")
+                  sf.write(f"- **Success:** `{success}`\n")
+                  sf.write(f"- **Auto Enabled:** `{auto_enabled}` | **Quiet Hours:** `{quiet_hours}` | **Throttled:** `{throttled}`\n")
+                  sf.write(f"- **Notified KDs:** `{notified}`\n")
+                  if recap_reason:
+                      sf.write(f"- **Daily Recap:** `{recap_reason}`\n")
+
+          if recap_reason == "fonnte_failed":
+              print(f"::warning::Midnight recap gagal dikirim ke Fonnte: {recap_err}")
+
+          if success is False:
+              err_msg = data.get("message") or "Unknown bot error"
+              health_msg = (data.get("device_health") or {}).get("message")
+              print(f"::error::Bot endpoint mengembalikan success=false: {err_msg}")
+              if health_msg:
+                  print(f"::error::Device health: {health_msg}")
+              sys.exit(1)
+
+          print(f"✅ Bot cron sukses! notified_count={notified}, auto_enabled={auto_enabled}, quiet_hours={quiet_hours}")
+          PY
