@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Http\Controllers\BotNotificationController;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
 
 class BotAutoNotify extends Command
 {
@@ -28,10 +29,22 @@ class BotAutoNotify extends Command
             $result = BotNotificationController::evaluateAndNotifyKingdoms('Auto-Scheduler');
             BotNotificationController::recordCronHeartbeat('CLI Scheduler', $result, true);
 
-            if (! $result['auto_enabled']) {
+            if (($result['auto_enabled'] ?? true) === false) {
                 $this->line('  → Auto-notify dimatikan, skip.');
 
                 return self::SUCCESS;
+            }
+
+            if (($result['success'] ?? true) === false) {
+                $err = (string) ($result['message'] ?? 'Gagal mengirim notifikasi via Fonnte');
+                $health = $result['device_health']['message'] ?? null;
+
+                $this->error('  ❌ Gagal kirim: '.$err.($health ? " | device: {$health}" : ''));
+                Log::warning('bot:notify gagal kirim: '.$err, [
+                    'device_health' => $result['device_health'] ?? null,
+                ]);
+
+                return self::FAILURE;
             }
 
             $count = $result['notified_count'] ?? 0;
@@ -46,6 +59,10 @@ class BotAutoNotify extends Command
             }
         } catch (\Throwable $e) {
             $this->error('  ❌ Error: '.$e->getMessage());
+            Log::error('bot:notify exception: '.$e->getMessage(), [
+                'exception' => get_class($e),
+                'at' => $e->getFile().':'.$e->getLine(),
+            ]);
 
             return self::FAILURE;
         }

@@ -986,7 +986,7 @@ class BotNotificationController extends Controller
         $phone = BotSetting::get('target_phone');
         $tokenPool = FonnteService::getTokenPool();
         if (empty($phone) || empty($tokenPool)) {
-            return ['success' => false, 'message' => 'Token atau Nomor WA belum diset', 'notified_count' => 0, 'notified_kds' => []];
+            return ['success' => false, 'auto_enabled' => true, 'message' => 'Token atau Nomor WA belum diset', 'notified_count' => 0, 'notified_kds' => []];
         }
 
         // Concurrency Guard: jangan kirim pesan jika pesan gabungan baru saja dikirim < 90 detik lalu
@@ -997,6 +997,7 @@ class BotNotificationController extends Controller
                 if ($lastSentTime->greaterThan(now()->subSeconds(90))) {
                     return [
                         'success' => true,
+                        'auto_enabled' => true,
                         'throttled' => true,
                         'message' => 'Notifikasi bot baru saja dikirim dalam 90 detik terakhir.',
                         'notified_count' => 0,
