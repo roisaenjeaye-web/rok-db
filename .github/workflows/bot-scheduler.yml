@@ -1,31 +1,35 @@
-name: 🤖 Bot Auto-Notify Scheduler
+name: Bot Auto-Notify Scheduler
+
+# Kenapa di-loop?
+# GitHub Actions `schedule` untuk repo gratis cuma jalan ~2-3x sehari
+# (terbukti: run #155 00:57Z, #156 06:50Z, #157 13:50Z), padahal bot butuh dicek tiap 5 menit.
+# Jadi: setiap trigger cuma "pembuka" — job ini nge-ping /api/bot/cron sendiri tiap 5 menit
+# selama ~5 jam 40 menit (di bawah limit job GitHub 6 jam).
+#
+# Concurrency: cuma 1 loop aktif. Kalau trigger baru datang -> loop lama di-cancel
+# dan langsung ping lagi, jadi selalu ada 1 loop yang hidup.
 
 on:
   schedule:
-    # Off-peak menit ganjil/bergeser untuk mengurangi antrean global GitHub Actions di menit :00/:05/:10
-    # Catatan: GitHub Actions gratis tetap sering menunda schedule */5 hingga 8-16 jam; gunakan cron-job.org untuk presisi 5 menit.
     - cron: '2,7,12,17,22,27,32,37,42,47,52,57 * * * *'
-  # Bisa juga di-trigger manual dari tab Actions di GitHub
   workflow_dispatch:
 
 concurrency:
   group: bot-scheduler
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   trigger-bot:
-    name: Trigger Bot Cron
+    name: Bot Cron Loop (tiap 5 menit)
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 355
 
     steps:
-      - name: 🔔 Ping Bot Cron Endpoint
+      - name: Loop Ping Bot Cron Endpoint
         env:
           APP_URL_RAW: ${{ secrets.APP_URL }}
           CRON_SECRET_RAW: ${{ secrets.BOT_CRON_SECRET }}
         run: |
-          echo "⏰ Triggering bot at $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
-
           BASE_URL="$(printf '%s' "${APP_URL_RAW}" | xargs)"
           BASE_URL="${BASE_URL:-https://rok-db.vercel.app}"
           BASE_URL="${BASE_URL%/}"
@@ -37,63 +41,28 @@ jobs:
             echo "::warning::Secret BOT_CRON_SECRET di GitHub Actions masih kosong."
           fi
 
-          RESPONSE=$(curl -sS -o /tmp/response.txt -w "%{http_code}" \
-            --max-time 35 \
-            -X POST \
-            -H "Authorization: Bearer ${CRON_SECRET}" \
-            -H "Content-Type: application/json" \
-            -H "Accept: application/json" \
-            "${TARGET_URL}" || true)
+          END_TS=$(( $(date +%s) + 5*3600 + 40*60 ))
+          N=0
 
-          BODY=$(cat /tmp/response.txt 2>/dev/null || true)
-          echo "HTTP Status: ${RESPONSE:-000}"
-          echo "Response: ${BODY}"
+          while [ "$(date +%s)" -lt "$END_TS" ]; do
+            N=$((N+1))
 
-          if [ -z "$RESPONSE" ] || [ "$RESPONSE" -lt 200 ] || [ "$RESPONSE" -ge 300 ]; then
-            echo "❌ Bot cron gagal (HTTP ${RESPONSE:-000}) — cek BOT_CRON_SECRET, APP_URL, atau status Fonnte/Vercel!"
-            exit 1
-          fi
+            RESPONSE=$(curl -sS -o /tmp/response.txt -w "%{http_code}" \
+              --max-time 35 \
+              -X POST \
+              -H "Authorization: Bearer ${CRON_SECRET}" \
+              -H "Content-Type: application/json" \
+              -H "Accept: application/json" \
+              "${TARGET_URL}" || true)
 
-          python3 - <<'PY'
-          import json, os, sys
+            BODY=$(cat /tmp/response.txt 2>/dev/null || true)
+            echo "[$(date -u '+%Y-%m-%d %H:%M:%S UTC')] ping #${N} -> HTTP ${RESPONSE:-000} :: ${BODY:0:300}"
 
-          try:
-              with open("/tmp/response.txt", "r", encoding="utf-8") as f:
-                  raw = f.read().strip()
-              data = json.loads(raw)
-          except Exception as e:
-              print(f"::error::Response bukan JSON valid: {e}")
-              sys.exit(1)
+            if [ -z "$RESPONSE" ] || [ "$RESPONSE" -lt 200 ] || [ "$RESPONSE" -ge 300 ]; then
+              echo "::warning::Bot cron gagal (HTTP ${RESPONSE:-000}) di ping #${N} — lanjut ke ping berikutnya."
+            fi
 
-          success = data.get("success", True)
-          notified = data.get("notified_count", 0)
-          auto_enabled = data.get("auto_enabled", True)
-          quiet_hours = data.get("quiet_hours", False)
-          throttled = data.get("throttled", False)
-          recap = data.get("daily_recap") or {}
-          recap_reason = recap.get("reason")
-          recap_err = data.get("recap_error") or recap.get("message")
+            sleep 300
+          done
 
-          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-          if summary_path:
-              with open(summary_path, "a", encoding="utf-8") as sf:
-                  sf.write(f"### 🤖 Bot Cron Result\n")
-                  sf.write(f"- **Success:** `{success}`\n")
-                  sf.write(f"- **Auto Enabled:** `{auto_enabled}` | **Quiet Hours:** `{quiet_hours}` | **Throttled:** `{throttled}`\n")
-                  sf.write(f"- **Notified KDs:** `{notified}`\n")
-                  if recap_reason:
-                      sf.write(f"- **Daily Recap:** `{recap_reason}`\n")
-
-          if recap_reason == "fonnte_failed":
-              print(f"::warning::Midnight recap gagal dikirim ke Fonnte: {recap_err}")
-
-          if success is False:
-              err_msg = data.get("message") or "Unknown bot error"
-              health_msg = (data.get("device_health") or {}).get("message")
-              print(f"::error::Bot endpoint mengembalikan success=false: {err_msg}")
-              if health_msg:
-                  print(f"::error::Device health: {health_msg}")
-              sys.exit(1)
-
-          print(f"✅ Bot cron sukses! notified_count={notified}, auto_enabled={auto_enabled}, quiet_hours={quiet_hours}")
-          PY
+          echo "Loop selesai. Total ping: ${N}"
