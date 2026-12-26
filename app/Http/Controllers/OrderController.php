@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\Kingdom;
 use App\Models\Order;
+use App\Services\RoisSyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -48,6 +49,8 @@ class OrderController extends Controller
             'tax_percentage' => $request->tax_percentage,
             'total_price' => $request->total_price,
             'status' => 'pending',
+            'queue_status' => Order::QUEUE_QUEUED,
+            'queue_priority' => max(1, (int) $request->input('queue_priority', 100)),
         ]);
 
         ActivityLog::record([
@@ -57,6 +60,8 @@ class OrderController extends Controller
             'target' => "Order #{$order->id} ({$order->buyer_name})",
             'summary' => "Catat order {$order->buyer_name} di KD #{$order->kd_number}: {$order->amount_requested}M {$order->rss_type} (Kirim {$order->amount_to_send}M, Rp ".number_format((float) $order->total_price, 0, ',', '.').')',
         ]);
+
+        app(RoisSyncService::class)->syncOrder($order, 'new');
 
         return redirect('/riwayat')->with('success', 'Pesanan atas nama '.$request->buyer_name.' berhasil dicatat!');
     }
@@ -217,6 +222,8 @@ class OrderController extends Controller
                 'total_price' => (float) $order->total_price,
             ],
         ]);
+
+        app(RoisSyncService::class)->syncOrder($order, 'reverted');
 
         return back()->with('success', $msg);
     }

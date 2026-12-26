@@ -43,4 +43,10 @@ return [
         'cron_secret' => env('BOT_CRON_SECRET', ''),
     ],
 
+
+    'rois_os' => [
+        'webhook_url' => env('ROIS_OS_WEBHOOK_URL', ''),
+        'webhook_secret' => env('ROIS_OS_WEBHOOK_SECRET', ''),
+    ],
+
 ];

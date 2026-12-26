@@ -264,3 +264,34 @@ Route::get('/icon-512.png', function () {
         'Cache-Control' => 'public, max-age=86400',
     ]);
 });
+
+Route::get('/api/internal/rok-summary', function (Illuminate\Http\Request $request, App\Services\OrderQueueService $queue) {
+    $configured = trim((string) config('services.bot.cron_secret'));
+    $provided = (string) $request->header('X-Bot-Secret', '');
+    if ($configured === '' || $provided === '' || ! hash_equals($configured, $provided)) {
+        return response()->json(['ok' => false, 'message' => 'Unauthorized'], 403);
+    }
+
+    $queueStats = $queue->syncPendingQueue();
+    $pendingOrders = App\Models\Order::query()
+        ->where('status', 'pending')
+        ->orderBy('queue_priority')
+        ->orderBy('id')
+        ->limit(15)
+        ->get(['id', 'buyer_name', 'kd_number', 'rss_type', 'amount_requested', 'amount_to_send', 'total_price', 'queue_status', 'allocated_by', 'stock_check_note'])
+        ->toArray();
+
+    $kingdoms = App\Models\Kingdom::query()
+        ->orderBy('kd_number')
+        ->get(['kd_number', 'food', 'wood', 'stone', 'gold', 'locked_by'])
+        ->toArray();
+
+    return response()->json([
+        'ok' => true,
+        'queue' => $queueStats,
+        'pending_orders' => $pendingOrders,
+        'chars_aktif' => App\Models\Character::where('status', 'aktif')->count(),
+        'accounts_aman' => App\Models\GameAccount::where('status', 'aman')->count(),
+        'kingdoms' => $kingdoms,
+    ]);
+});

@@ -1,0 +1,12 @@
+services:
+  app:
+    image: vps-php83-fpm:latest
+    container_name: web1-rok-db
+    restart: always
+    working_dir: /var/www/web1
+    ports:
+      - "127.0.0.1:9001:9000"
+    volumes:
+      - /var/www/web1:/var/www/web1
+    mem_limit: 256m
+    memswap_limit: 512m
