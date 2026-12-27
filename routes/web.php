@@ -395,3 +395,5 @@ Route::middleware('auth')->group(function () {
         ]);
     })->name('v3.export.json');
 });
+
+Route::middleware('auth')->get('/dashboard', fn () => view('dashboard'))->name('dashboard');

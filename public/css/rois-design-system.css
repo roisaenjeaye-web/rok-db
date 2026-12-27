@@ -407,3 +407,5 @@ html.dark body.rois-theme-app .nav-pills .nav-link.active {
 html:not(.dark) body.rois-theme-app .btn-outline-primary { color: #1d4ed8 !important; border-color: #1d4ed8 !important; }
 html:not(.dark) body.rois-theme-app .btn-outline-success { color: #0e6e47 !important; border-color: #0e6e47 !important; }
 html:not(.dark) body.rois-theme-app .btn-outline-danger  { color: #b91c1c !important; border-color: #b91c1c !important; }
+
+html:not(.dark) body.rois-theme-app .btn-outline-primary.active { background-color: #1d4ed8 !important; color: #ffffff !important; border-color: #1d4ed8 !important; }

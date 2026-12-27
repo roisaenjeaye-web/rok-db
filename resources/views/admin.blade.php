@@ -634,7 +634,7 @@
                                                min="0" max="500"
                                                class="form-control form-control-sm text-center fw-bold mt-1 py-0 op-kd-input"
                                                style="height: 26px; font-size: 12px;"
-                                               title="Target minimal harian {{ $opName }} di KD #{{ $kdN }} (0 = tidak dipegang)" aria-label="Op Kd Targets[{{ $Opname }}][{{ $Kdn }}]">
+                                               title="Target minimal harian {{ $opName }} di KD #{{ $kdN }} (0 = tidak dipegang)" aria-label="Target harian {{ $opName }} di KD {{ $kdN }}">
                                     </div>
                                 @endforeach
                             </div>
@@ -739,11 +739,11 @@
                                 </div>
                                 <div class="mb-2">
                                     <label class="form-label fw-bold text-muted mb-1" style="font-size: 10.5px;">ALIAS / NAMA PROFIL WA (pisah koma)</label>
-                                    <input type="text" name="aliases[{{ $opCfg['name'] }}]" value="{{ $opCfg['aliases_str'] }}" class="form-control form-control-sm" placeholder="Contoh: Rois, Boss" aria-label="Aliases[{{ $Opcfg['Name'] }}]">
+                                    <input type="text" name="aliases[{{ $opCfg['name'] }}]" value="{{ $opCfg['aliases_str'] }}" class="form-control form-control-sm" placeholder="Contoh: Rois, Boss" aria-label="Alias WA {{ $opCfg['name'] }}">
                                 </div>
                                 <div class="mb-2">
                                     <label class="form-label fw-bold text-muted mb-1" style="font-size: 10.5px;">TAMBAH NOMOR WA MANUAL</label>
-                                    <input type="text" name="add_phones[{{ $opCfg['name'] }}]" class="form-control form-control-sm" placeholder="08xxx / 628xxx (opsional)" aria-label="Add Phones[{{ $Opcfg['Name'] }}]">
+                                    <input type="text" name="add_phones[{{ $opCfg['name'] }}]" class="form-control form-control-sm" placeholder="08xxx / 628xxx (opsional)" aria-label="Nomor HP WA {{ $opCfg['name'] }}">
                                 </div>
                                 <div class="d-flex flex-wrap gap-1 align-items-center">
                                     <span class="text-muted me-1" style="font-size: 11px;">Tertaut:</span>
