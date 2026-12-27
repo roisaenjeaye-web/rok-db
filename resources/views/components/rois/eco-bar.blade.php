@@ -1,19 +1,28 @@
 @props(['active' => ''])
 @php
-    $links = [
-        ['key' => 'eco',        'label' => 'Eco Hub',       'url' => '/eco',                              'ext' => false],
-        ['key' => 'general',    'label' => 'Rois General',  'url' => '/general',                          'ext' => false],
-        ['key' => 'stok',       'label' => 'Stok RoK',      'url' => '/stok',                             'ext' => false],
-        ['key' => 'admin',      'label' => 'Admin',         'url' => '/admin',                            'ext' => false],
-        ['key' => 'operations', 'label' => 'Operations V3', 'url' => '/operations',                       'ext' => false],
-        ['key' => 'rois-os',    'label' => 'rois-os',       'url' => 'http://31.58.231.46:8082/dashboard','ext' => false],
-        ['key' => 'email-aja',  'label' => 'email-aja ↗',   'url' => 'https://email-aja.vercel.app',      'ext' => true],
-        ['key' => 'calc',       'label' => 'CalcPro',       'url' => '/calc/',                            'ext' => false],
-        ['key' => 'developer',  'label' => 'Developer',     'url' => '/developer',                        'ext' => false],
-        ['key' => 'help',       'label' => 'Help',          'url' => '/help',                             'ext' => false],
+    $isOwnerAdmin = auth()->check() && method_exists(auth()->user(), 'isAdmin') && auth()->user()->isAdmin();
+    $links = $isOwnerAdmin ? [
+        ['key' => 'command',    'label' => 'Command Center', 'url' => 'http://31.58.231.46:8082/command',  'ext' => false],
+        ['key' => 'eco',        'label' => 'Eco Hub',        'url' => '/eco',                              'ext' => false],
+        ['key' => 'general',    'label' => 'Rois General',   'url' => '/general',                          'ext' => false],
+        ['key' => 'stok',       'label' => 'Stok RoK',       'url' => '/stok',                             'ext' => false],
+        ['key' => 'admin',      'label' => 'Admin',          'url' => '/admin',                            'ext' => false],
+        ['key' => 'operations', 'label' => 'Operations V3',  'url' => '/operations',                       'ext' => false],
+        ['key' => 'rois-os',    'label' => 'rois-os',        'url' => 'http://31.58.231.46:8082/dashboard','ext' => false],
+        ['key' => 'email-aja',  'label' => 'email-aja ↗',    'url' => 'https://email-aja.vercel.app',      'ext' => true],
+        ['key' => 'calc',       'label' => 'CalcPro',        'url' => '/calc/',                            'ext' => false],
+        ['key' => 'developer',  'label' => 'Developer',      'url' => '/developer',                        'ext' => false],
+        ['key' => 'help',       'label' => 'Help',           'url' => '/help',                             'ext' => false],
+    ] : [
+        ['key' => 'stok',       'label' => 'Stok RoK',       'url' => '/stok',                             'ext' => false],
+        ['key' => 'kalkulator', 'label' => 'Kalkulator',     'url' => '/kalkulator',                       'ext' => false],
+        ['key' => 'riwayat',    'label' => 'Riwayat',        'url' => '/riwayat',                          'ext' => false],
+        ['key' => 'akun',       'label' => 'Akun Farm',      'url' => '/akun',                             'ext' => false],
+        ['key' => 'jadwal',     'label' => 'Jadwal',         'url' => '/jadwal',                           'ext' => false],
+        ['key' => 'help',       'label' => 'Help',           'url' => '/help',                             'ext' => false],
     ];
 @endphp
-<nav class="rois-global-bar" aria-label="Navigasi Ekosistem ROIS">
+<nav class="rois-global-bar" aria-label="{{ $isOwnerAdmin ? 'Navigasi Ekosistem ROIS' : 'Navigasi Operasional RoK' }}">
     <div class="rois-global-bar-inner">
         <div class="rois-global-nav">
             @foreach($links as $lnk)
