@@ -14,7 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return redirect('/stok');
+    return redirect('/eco');
 });
 
 Route::get('/ping-version', function () {
@@ -397,3 +397,83 @@ Route::middleware('auth')->group(function () {
 });
 
 Route::middleware('auth')->get('/dashboard', fn () => view('dashboard'))->name('dashboard');
+
+
+Route::middleware('auth')->get('/eco', function () {
+    $readJson = function (string $file, array $default = []) {
+        $path = storage_path('app/v3/' . $file);
+        if (! file_exists($path)) return $default;
+        $decoded = json_decode((string) file_get_contents($path), true);
+        return is_array($decoded) ? $decoded : $default;
+    };
+
+    $perfLines = @file(storage_path('app/v3/perf_metrics.jsonl'), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    $perf = $perfLines ? (json_decode((string) end($perfLines), true) ?: []) : [];
+    $approvals = $readJson('approvals.json');
+    $backup = $readJson('backup_status.json');
+    $dq = $readJson('data_quality_report.json');
+    $dqIssues = 0;
+    foreach (($dq['findings'] ?? []) as $f) {
+        if ((int) ($f['count'] ?? 0) > 0) $dqIssues++;
+    }
+
+    $nodeStats = ['nodes' => 0, 'snapshots' => 0, 'open_incidents' => 0, 'mem_percent' => null, 'disk_percent' => null];
+    try {
+        $nodeStats['nodes'] = \Illuminate\Support\Facades\DB::table('sys_nodes')->count();
+        $nodeStats['snapshots'] = \Illuminate\Support\Facades\DB::table('sys_metric_snapshots')->count();
+        $nodeStats['open_incidents'] = \Illuminate\Support\Facades\DB::table('sys_incidents')->whereNull('resolved_at')->count();
+        $lastMem = \Illuminate\Support\Facades\DB::table('sys_metric_snapshots')->where('metric', 'mem_percent')->orderByDesc('id')->value('value');
+        $lastDisk = \Illuminate\Support\Facades\DB::table('sys_metric_snapshots')->where('metric', 'disk_percent')->orderByDesc('id')->value('value');
+        $nodeStats['mem_percent'] = $lastMem !== null ? round((float) $lastMem, 1) : null;
+        $nodeStats['disk_percent'] = $lastDisk !== null ? round((float) $lastDisk, 1) : null;
+    } catch (\Throwable) {}
+
+    $rok = ['kingdoms' => 0, 'accounts' => 0, 'characters' => 0, 'pending_orders' => 0];
+    try {
+        $rok['kingdoms'] = \App\Models\Kingdom::count();
+        $rok['accounts'] = \App\Models\GameAccount::count();
+        $rok['characters'] = \App\Models\Character::count();
+        $rok['pending_orders'] = \App\Models\Order::where('status', 'pending')->count();
+    } catch (\Throwable) {}
+
+    $ai = ['ok' => false, 'gemini_active' => 0, 'cooldowns' => 0];
+    try {
+        $ctx = stream_context_create(['http' => ['timeout' => 1.5]]);
+        $raw = @file_get_contents('http://127.0.0.1:20129/recovery/status', false, $ctx);
+        if ($raw) {
+            $d = json_decode($raw, true);
+            if (is_array($d)) {
+                $ai['ok'] = true;
+                $ai['cooldowns'] = count((array) ($d['cooldowns'] ?? []));
+                foreach ((array) ($d['gemini_keys'] ?? []) as $gk) {
+                    if (! empty($gk['isActive'])) $ai['gemini_active']++;
+                }
+            }
+        }
+    } catch (\Throwable) {}
+
+    $roisOsOk = false;
+    try {
+        $ctx = stream_context_create(['http' => ['timeout' => 1.5]]);
+        $raw = @file_get_contents('http://127.0.0.1:8082/api/health', false, $ctx);
+        if ($raw) {
+            $d = json_decode($raw, true);
+            $roisOsOk = ! empty($d['ok']);
+        }
+    } catch (\Throwable) {}
+
+    $pendingApprovals = count(array_filter($approvals, fn ($a) => ($a['status'] ?? '') === 'pending'));
+
+    return view('v3.eco', [
+        'perf' => $perf,
+        'nodeStats' => $nodeStats,
+        'rok' => $rok,
+        'ai' => $ai,
+        'roisOsOk' => $roisOsOk,
+        'ops' => [
+            'pending_approvals' => $pendingApprovals,
+            'backup_ok' => (bool) ($backup['tar_integrity_ok'] ?? false),
+            'dq_status' => $dqIssues === 0 ? 'healthy' : $dqIssues . ' temuan',
+        ],
+    ]);
+})->name('v3.eco');
