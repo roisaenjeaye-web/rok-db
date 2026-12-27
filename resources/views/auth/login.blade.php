@@ -70,6 +70,7 @@
             box-shadow: 0 5px 15px rgba(72, 111, 168, 0.3);
         }
     </style>
+    <link rel="stylesheet" href="/css/rois-design-system.css">
 </head>
 <body>
 
@@ -142,5 +143,6 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <x-rois.command-palette app="rok-db" />
 </body>
 </html>

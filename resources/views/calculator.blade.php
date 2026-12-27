@@ -30,8 +30,12 @@
     </style>
     <link rel="stylesheet" href="/css/soft-theme.css">
     <script src="https://instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiCGnKDdQRvtnynQt35ypydvQSTmbVYTu29Mtxu5VEVPvyFMDZTnQMrndN"></script>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/rois-design-system.css">
+    <script>(function(){try{var t=localStorage.getItem('rois_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}})();</script>
 </head>
-<body>
+<body class="rois-theme-app">
+<a href="#rois-main-content" class="rois-skip-link">Lewati ke konten utama</a>
 
 <div class="sidebar">
     <div>
@@ -57,6 +61,9 @@
                 <div class="text-secondary text-truncate" style="font-size: 11px;">{{ auth()->user()->email }}</div>
             </div>
         </div>
+        <button type="button" class="rois-sidebar-theme-btn" onclick="window.roisToggleTheme ? window.roisToggleTheme() : (function(){var d=document.documentElement.classList.toggle('dark');document.documentElement.dataset.theme=d?'dark':'light';try{localStorage.setItem('rois_theme',d?'dark':'light');}catch(e){}})()" aria-label="Ganti Tema Terang atau Gelap">
+            <i class="bi bi-circle-half"></i> Ganti Tema
+        </button>
         <form action="{{ route('logout') }}" method="POST" class="m-0">
             @csrf
             <button type="submit" class="btn btn-sm btn-outline-danger w-100 py-1" style="font-size: 11px;">
@@ -202,7 +209,7 @@
                             <div class="col-6">
                                 <label class="form-label text-muted small fw-bold">PAJAK TP (%)</label>
                                 <div class="input-group">
-                                    <input type="number" step="0.1" class="form-control" name="tax" id="input_tax" value="{{ old('tax', session('tax', 8)) }}" required oninput="calculateRealtime()">
+                                    <input type="number" step="0.1" class="form-control" name="tax" id="input_tax" aria-label="Persentase Pajak (%)" value="{{ old('tax', session('tax', 8)) }}" required oninput="calculateRealtime()">
                                     <span class="input-group-text">%</span>
                                 </div>
                             </div>
@@ -234,7 +241,7 @@
                             <div class="mt-2" id="box_stock_action">
                                 <label class="form-label text-muted small fw-bold mb-1" style="font-size: 11px;">AKSI KE STOK KD</label>
                                 @php $selectedAction = old('stock_action', session('stock_action', 'add')); @endphp
-                                <select class="form-select form-select-sm" name="stock_action">
+                                <select class="form-select form-select-sm" name="stock_action" aria-label="Aksi Stok Kingdom">
                                     <option value="add" {{ $selectedAction == 'add' ? 'selected' : '' }}>➕ Tambahkan ke Stok KD saat ini (Default)</option>
                                     <option value="set" {{ $selectedAction == 'set' ? 'selected' : '' }}>🔄 Timpa / Update Total Stok KD</option>
                                     <option value="deduct" {{ $selectedAction == 'deduct' ? 'selected' : '' }}>➖ Kurangi dari Stok KD (Jika terjual/dikirim keluar)</option>
@@ -679,5 +686,6 @@
     });
 </script>
 <script src="/js/satset.js?v={{ @filemtime(public_path('js/satset.js')) ?: 1 }}"></script>
+<x-rois.command-palette app="rok-db" />
 </body>
 </html>

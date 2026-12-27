@@ -295,3 +295,103 @@ Route::get('/api/internal/rok-summary', function (Illuminate\Http\Request $reque
         'kingdoms' => $kingdoms,
     ]);
 });
+
+
+Route::get('/api/health', function () {
+    $dbOk = false;
+    $dbErr = null;
+    try {
+        \Illuminate\Support\Facades\DB::select('SELECT 1');
+        $dbOk = true;
+    } catch (\Throwable $e) {
+        $dbErr = $e->getMessage();
+    }
+
+    return response()->json([
+        'ok' => $dbOk,
+        'service' => 'rok-db',
+        'app' => [
+            'env' => config('app.env'),
+            'timezone' => config('app.timezone'),
+            'laravel' => app()->version(),
+            'php' => PHP_VERSION,
+        ],
+        'database' => [
+            'connection' => config('database.default'),
+            'connected' => $dbOk,
+            'error' => $dbErr,
+        ],
+        'counts' => $dbOk ? [
+            'kingdoms' => Kingdom::count(),
+            'characters' => Character::count(),
+        ] : null,
+    ], $dbOk ? 200 : 503);
+});
+
+
+// --- ROIS ECOSYSTEM V3 MODULES (Help Center, Developer Portal, Operations Center) ---
+Route::get('/help', fn () => view('v3.help'))->name('v3.help');
+Route::get('/developer', fn () => view('v3.developer'))->name('v3.developer');
+Route::get('/api/openapi.json', function () {
+    return response()->json([
+        'openapi' => '3.0.3',
+        'info' => [
+            'title' => 'ROIS Ecosystem API',
+            'version' => '3.0.0',
+            'description' => 'Dokumentasi endpoint aktual rok-db, rois-os, dan 9Router gateway.',
+        ],
+        'paths' => [
+            '/api/health' => ['get' => ['summary' => 'Health check database & service']],
+            '/api/openapi.json' => ['get' => ['summary' => 'OpenAPI 3.0.3 specification']],
+            '/operations/export/json' => ['get' => ['summary' => 'Data Portability JSON snapshot (auth required)']],
+            '/admin/export' => ['get' => ['summary' => 'Admin CSV/Excel export (auth required)']],
+        ],
+    ]);
+})->name('v3.openapi');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/operations', function () {
+        $readJson = function (string $file, array $default = []) {
+            $path = storage_path('app/v3/' . $file);
+            if (! file_exists($path)) return $default;
+            $decoded = json_decode((string) file_get_contents($path), true);
+            return is_array($decoded) ? $decoded : $default;
+        };
+        $perfLines = @file(storage_path('app/v3/perf_metrics.jsonl'), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+        $latestPerf = $perfLines ? (json_decode((string) end($perfLines), true) ?: []) : [];
+        return view('v3.operations', [
+            'backup' => $readJson('backup_status.json'),
+            'dq' => $readJson('data_quality_report.json'),
+            'approvals' => $readJson('approvals.json'),
+            'perf' => $latestPerf,
+        ]);
+    })->name('v3.operations');
+
+    Route::post('/operations/approvals/{id}/{decision}', function (string $id, string $decision) {
+        if (! in_array($decision, ['approve', 'reject'], true)) abort(400);
+        $path = storage_path('app/v3/approvals.json');
+        $items = file_exists($path) ? (json_decode((string) file_get_contents($path), true) ?: []) : [];
+        foreach ($items as &$item) {
+            if (($item['id'] ?? '') === $id && ($item['status'] ?? '') === 'pending') {
+                $item['status'] = $decision === 'approve' ? 'approved' : 'rejected';
+                $item['decided_at'] = date('c');
+                $item['decided_by'] = auth()->user()->email ?? 'admin';
+            }
+        }
+        file_put_contents($path, json_encode($items, JSON_PRETTY_PRINT));
+        return redirect('/operations')->with('v3_msg', 'Keputusan approval berhasil dicatat.');
+    })->name('v3.approval.decide');
+
+    Route::get('/operations/export/json', function () {
+        $payload = [
+            'exported_at' => date('c'),
+            'timezone' => config('app.timezone'),
+            'kingdoms' => \Illuminate\Support\Facades\DB::table('kingdoms')->get(),
+            'characters' => \Illuminate\Support\Facades\DB::table('characters')->get(),
+            'orders' => \Illuminate\Support\Facades\DB::table('orders')->get(),
+        ];
+        return response()->json($payload, 200, [
+            'Content-Disposition' => 'attachment; filename="rok-db-export-' . date('Ymd-His') . '.json"',
+        ]);
+    })->name('v3.export.json');
+});

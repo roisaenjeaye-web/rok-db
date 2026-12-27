@@ -32,8 +32,11 @@
     </style>
     <link rel="stylesheet" href="/css/soft-theme.css">
     <script src="https://instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiCGnKDdQRvtnynQt35ypydvQSTmbVYTu29Mtxu5VEVPvyFMDZTnQMrndN"></script>
+    <link rel="stylesheet" href="/css/rois-design-system.css">
+    <script>(function(){try{var t=localStorage.getItem('rois_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}})();</script>
 </head>
-<body>
+<body class="rois-theme-app">
+<a href="#rois-main-content" class="rois-skip-link">Lewati ke konten utama</a>
 
 <div class="sidebar">
     <div>
@@ -59,6 +62,9 @@
                 <div class="text-secondary text-truncate" style="font-size: 11px;">{{ auth()->user()->email }}</div>
             </div>
         </div>
+        <button type="button" class="rois-sidebar-theme-btn" onclick="window.roisToggleTheme ? window.roisToggleTheme() : (function(){var d=document.documentElement.classList.toggle('dark');document.documentElement.dataset.theme=d?'dark':'light';try{localStorage.setItem('rois_theme',d?'dark':'light');}catch(e){}})()" aria-label="Ganti Tema Terang atau Gelap">
+            <i class="bi bi-circle-half"></i> Ganti Tema
+        </button>
         <form action="{{ route('logout') }}" method="POST" class="m-0">
             @csrf
             <button type="submit" class="btn btn-sm btn-outline-danger w-100 py-1" style="font-size: 11px;">
@@ -1268,5 +1274,6 @@
     }
 })();
 </script>
+<x-rois.command-palette app="rok-db" />
 </body>
 </html>

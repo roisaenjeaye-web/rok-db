@@ -14,6 +14,7 @@ class RoisSyncService
         $url = trim((string) config('services.rois_os.webhook_url'));
         $secret = trim((string) config('services.rois_os.webhook_secret'));
         if ($url === '' || $secret === '') {
+            Log::warning('RoisSyncService skipped: ROIS_OS_WEBHOOK_URL or ROIS_OS_WEBHOOK_SECRET not configured');
             return;
         }
 
@@ -36,10 +37,14 @@ class RoisSyncService
         ];
 
         try {
-            Http::withHeaders(['X-Cron-Secret' => $secret])
-                ->connectTimeout(1)
-                ->timeout(2)
+            $resp = Http::withHeaders(['X-KJ-Secret' => $secret, 'X-Cron-Secret' => $secret])
+                ->connectTimeout(3)
+                ->timeout(8)
                 ->post($url, $payload);
+
+            if (!$resp->successful()) {
+                Log::warning('RoisSyncService HTTP error: '.$resp->status().' '.$resp->body());
+            }
         } catch (Throwable $e) {
             Log::warning('RoisSyncService failed: '.$e->getMessage());
         }

@@ -96,8 +96,12 @@
     </style>
     <link rel="stylesheet" href="/css/soft-theme.css">
     <script src="https://instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiCGnKDdQRvtnynQt35ypydvQSTmbVYTu29Mtxu5VEVPvyFMDZTnQMrndN"></script>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/rois-design-system.css">
+    <script>(function(){try{var t=localStorage.getItem('rois_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}})();</script>
 </head>
-<body>
+<body class="rois-theme-app">
+<a href="#rois-main-content" class="rois-skip-link">Lewati ke konten utama</a>
 
 <!-- Sidebar Menu (Desktop) -->
 <div class="sidebar">
@@ -121,6 +125,9 @@
                 <div class="text-secondary text-truncate" style="font-size: 11px;">{{ auth()->user()->email }}</div>
             </div>
         </div>
+        <button type="button" class="rois-sidebar-theme-btn" onclick="window.roisToggleTheme ? window.roisToggleTheme() : (function(){var d=document.documentElement.classList.toggle('dark');document.documentElement.dataset.theme=d?'dark':'light';try{localStorage.setItem('rois_theme',d?'dark':'light');}catch(e){}})()" aria-label="Ganti Tema Terang atau Gelap">
+            <i class="bi bi-circle-half"></i> Ganti Tema
+        </button>
         <form method="POST" action="{{ route('logout') }}" class="m-0">
             @csrf
             <button type="submit" class="btn btn-sm btn-outline-danger w-100 py-1" style="font-size: 11px;">
@@ -270,15 +277,15 @@
             <form method="GET" action="{{ route('admin.index') }}#auditSection" id="auditFilterForm" class="row g-2 align-items-end mb-3 pb-3 border-bottom">
                 <div class="col-6 col-md-2">
                     <label class="form-label fw-bold text-muted mb-1">DARI TANGGAL</label>
-                    <input type="date" name="from" id="auditFilterFrom" value="{{ $auditFilters['from'] ?? '' }}" class="form-control form-control-sm">
+                    <input type="date" name="from" id="auditFilterFrom" aria-label="Tanggal Mulai" value="{{ $auditFilters['from'] ?? '' }}" class="form-control form-control-sm">
                 </div>
                 <div class="col-6 col-md-2">
                     <label class="form-label fw-bold text-muted mb-1">SAMPAI</label>
-                    <input type="date" name="to" id="auditFilterTo" value="{{ $auditFilters['to'] ?? '' }}" class="form-control form-control-sm">
+                    <input type="date" name="to" id="auditFilterTo" aria-label="Tanggal Akhir" value="{{ $auditFilters['to'] ?? '' }}" class="form-control form-control-sm">
                 </div>
                 <div class="col-6 col-md-3">
                     <label class="form-label fw-bold text-muted mb-1">PELAKU (OPERATOR / ADMIN)</label>
-                    <select name="actor" id="auditFilterActor" class="form-select form-select-sm">
+                    <select name="actor" id="auditFilterActor" class="form-select form-select-sm" aria-label="Actor">
                         <option value="ALL">Semua Orang (Operator + Admin)</option>
                         @foreach($auditActors as $actorOpt)
                             <option value="{{ $actorOpt }}" {{ ($auditFilters['actor'] ?? 'ALL') === $actorOpt ? 'selected' : '' }}>{{ $actorOpt }}</option>
@@ -287,7 +294,7 @@
                 </div>
                 <div class="col-6 col-md-2">
                     <label class="form-label fw-bold text-muted mb-1">KATEGORI</label>
-                    <select name="category" id="auditFilterCategory" class="form-select form-select-sm">
+                    <select name="category" id="auditFilterCategory" class="form-select form-select-sm" aria-label="Category">
                         <option value="ALL">Semua Kategori</option>
                         @foreach($auditCategories as $catOpt)
                             <option value="{{ $catOpt }}" {{ ($auditFilters['category'] ?? 'ALL') === $catOpt ? 'selected' : '' }}>{{ $catOpt }}</option>
@@ -330,7 +337,7 @@
                 <!-- TAB 1: LOG AKTIVITAS -->
                 <div class="tab-pane fade show active" id="tab-audit-logs" role="tabpanel">
                     <!-- Desktop Table -->
-                    <div class="table-responsive d-none d-md-block border rounded" style="max-height: 390px; overflow-y: auto;">
+                    <div class="table-responsive d-none d-md-block border rounded" style="max-height: 390px; overflow-y: auto;" tabindex="0" aria-label="Tabel Log Aktivitas">
                         <table class="table table-hover align-middle mb-0">
                             <thead class="table-light sticky-top">
                                 <tr>
@@ -521,20 +528,20 @@
                         <label class="form-label fw-bold text-muted mb-1">GAJI / 1x MACUL (RP)</label>
                         <div class="input-group input-group-sm">
                             <span class="input-group-text fw-bold bg-light">Rp</span>
-                            <input type="number" id="inputPayPerMacul" name="pay_per_macul" class="form-control form-control-sm fw-bold text-success" min="0" max="10000000" step="1" required value="{{ $payPerMaculVal }}">
+                            <input type="number" id="inputPayPerMacul" name="pay_per_macul" class="form-control form-control-sm fw-bold text-success" min="0" max="10000000" step="1" required value="{{ $payPerMaculVal }}" aria-label="Inputpaypermacul">
                         </div>
                         <div class="text-muted mt-1" style="font-size: 11px;">Dihitung otomatis sebagai est. gaji "kalau laku" di rekap</div>
                     </div>
                     <div class="col-6 col-md-2">
                         <label class="form-label fw-bold text-muted mb-1">DEFAULT MIN / HARI</label>
-                        <input type="number" id="inputDefaultDaily" name="daily_target_macul" class="form-control form-control-sm fw-bold" min="0" max="500" required value="{{ $defaultDailyVal }}">
+                        <input type="number" id="inputDefaultDaily" name="daily_target_macul" class="form-control form-control-sm fw-bold" min="0" max="500" required value="{{ $defaultDailyVal }}" aria-label="Inputdefaultdaily">
                         <div class="text-muted mt-1" style="font-size: 11px;">
                             Auto: <b id="defaultWeeklyLabel">{{ $defaultDailyVal * 7 }}</b>/mgg · <b id="defaultMonthlyLabel">{{ $defaultDailyVal * 30 }}</b>/bln
                         </div>
                     </div>
                     <div class="col-6 col-md-2">
                         <label class="form-label fw-bold text-muted mb-1">JAM KIRIM (WIB)</label>
-                        <select name="daily_recap_hour" class="form-select form-select-sm fw-semibold">
+                        <select name="daily_recap_hour" class="form-select form-select-sm fw-semibold" aria-label="Daily Recap Hour">
                             @for($h = 0; $h <= 23; $h++)
                                 <option value="{{ $h }}" {{ ((int) ($rSettings['daily_recap_hour'] ?? 0)) === $h ? 'selected' : '' }}>
                                     {{ sprintf('%02d:00', $h) }} WIB{{ $h === 0 ? ' (Jam 12 Malam)' : '' }}
@@ -627,7 +634,7 @@
                                                min="0" max="500"
                                                class="form-control form-control-sm text-center fw-bold mt-1 py-0 op-kd-input"
                                                style="height: 26px; font-size: 12px;"
-                                               title="Target minimal harian {{ $opName }} di KD #{{ $kdN }} (0 = tidak dipegang)">
+                                               title="Target minimal harian {{ $opName }} di KD #{{ $kdN }} (0 = tidak dipegang)" aria-label="Op Kd Targets[{{ $Opname }}][{{ $Kdn }}]">
                                     </div>
                                 @endforeach
                             </div>
@@ -668,7 +675,7 @@
                     @csrf
                     <div class="col-6 col-md-3">
                         <label class="form-label fw-bold text-muted mb-1">OPERATOR</label>
-                        <select name="worker_name" class="form-select form-select-sm fw-semibold">
+                        <select name="worker_name" class="form-select form-select-sm fw-semibold" aria-label="Worker Name">
                             <option value="ALL">Semua Operator ({{ count($operatorsList) }})</option>
                             @foreach($operatorsList as $op)
                                 <option value="{{ $op['name'] }}">{{ $op['name'] }} (Hr: {{ $op['daily_macul'] ?? 0 }}x | Mgg: {{ $op['weekly_macul'] ?? 0 }}x)</option>
@@ -677,7 +684,7 @@
                     </div>
                     <div class="col-6 col-md-3">
                         <label class="form-label fw-bold text-muted mb-1">PERIODE HITUNG</label>
-                        <select name="period" class="form-select form-select-sm fw-semibold">
+                        <select name="period" class="form-select form-select-sm fw-semibold" aria-label="Period">
                             <option value="week">Minggu Ini (Est. Tim: Rp {{ number_format($recapStats['totals']['weekly_salary'] ?? 0, 0, ',', '.') }})</option>
                             <option value="day">Hari Ini (Est. Tim: Rp {{ number_format($recapStats['totals']['daily_salary'] ?? 0, 0, ',', '.') }})</option>
                             <option value="yesterday">Kemarin (Est. Tim: Rp {{ number_format($recapStats['totals']['yesterday_salary'] ?? 0, 0, ',', '.') }})</option>
@@ -686,7 +693,7 @@
                     </div>
                     <div class="col-8 col-md-4">
                         <label class="form-label fw-bold text-muted mb-1">CATATAN PAYDAY (OPSIONAL)</label>
-                        <input type="text" name="custom_note" class="form-control form-control-sm" placeholder="Contoh: Gajian Minggu #1">
+                        <input type="text" name="custom_note" class="form-control form-control-sm" placeholder="Contoh: Gajian Minggu #1" aria-label="Custom Note">
                     </div>
                     <div class="col-4 col-md-2">
                         <button type="submit" class="btn btn-sm btn-success fw-bold w-100">
@@ -732,11 +739,11 @@
                                 </div>
                                 <div class="mb-2">
                                     <label class="form-label fw-bold text-muted mb-1" style="font-size: 10.5px;">ALIAS / NAMA PROFIL WA (pisah koma)</label>
-                                    <input type="text" name="aliases[{{ $opCfg['name'] }}]" value="{{ $opCfg['aliases_str'] }}" class="form-control form-control-sm" placeholder="Contoh: Rois, Boss">
+                                    <input type="text" name="aliases[{{ $opCfg['name'] }}]" value="{{ $opCfg['aliases_str'] }}" class="form-control form-control-sm" placeholder="Contoh: Rois, Boss" aria-label="Aliases[{{ $Opcfg['Name'] }}]">
                                 </div>
                                 <div class="mb-2">
                                     <label class="form-label fw-bold text-muted mb-1" style="font-size: 10.5px;">TAMBAH NOMOR WA MANUAL</label>
-                                    <input type="text" name="add_phones[{{ $opCfg['name'] }}]" class="form-control form-control-sm" placeholder="08xxx / 628xxx (opsional)">
+                                    <input type="text" name="add_phones[{{ $opCfg['name'] }}]" class="form-control form-control-sm" placeholder="08xxx / 628xxx (opsional)" aria-label="Add Phones[{{ $Opcfg['Name'] }}]">
                                 </div>
                                 <div class="d-flex flex-wrap gap-1 align-items-center">
                                     <span class="text-muted me-1" style="font-size: 11px;">Tertaut:</span>
@@ -828,7 +835,7 @@
                                                     @csrf
                                                     <input type="hidden" name="mode" value="quick_bind">
                                                     <input type="hidden" name="phone" value="{{ $seen['phone'] }}">
-                                                    <select name="worker_name" class="form-select form-select-sm py-0" style="width: auto; font-size: 11.5px;">
+                                                    <select name="worker_name" class="form-select form-select-sm py-0" style="width: auto; font-size: 11.5px;" aria-label="Worker Name">
                                                         @foreach($waOperatorConfigs as $opOpt)
                                                             <option value="{{ $opOpt['name'] }}" {{ $seen['matched'] && $seen['resolved_worker'] === $opOpt['name'] ? 'selected' : '' }}>{{ $opOpt['name'] }}</option>
                                                         @endforeach
@@ -923,7 +930,7 @@
                                         <form action="/admin/user/{{ $user->id }}/delete" method="POST" class="d-inline m-0"
                                               data-confirm="⚠️ Yakin hapus user {{ $user->name }}? Aksi ini tidak bisa dibatalkan!">
                                             @csrf
-                                            <button type="submit" class="btn btn-xs btn-outline-danger">
+                                            <button type="submit" class="btn btn-xs btn-outline-danger" aria-label="Hapus Item">
                                                 <i class="bi bi-trash"></i>
                                             </button>
                                         </form>
@@ -1018,7 +1025,7 @@
             </div>
             <div class="input-group input-group-sm">
                 <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
-                <input type="text" id="filterCharInput" class="form-control border-start-0 border-end-0" placeholder="Ketik IGN atau Nomor KD..." onkeyup="filterCharacters(this.value)">
+                <input type="text" id="filterCharInput" class="form-control border-start-0 border-end-0" placeholder="Ketik IGN atau Nomor KD..." onkeyup="filterCharacters(this.value)" aria-label="Filtercharinput">
                 <button class="btn btn-outline-secondary border-start-0" type="button" onclick="document.getElementById('filterCharInput').value=''; filterCharacters('');" title="Hapus pencarian">
                     <i class="bi bi-x"></i>
                 </button>
@@ -1177,7 +1184,7 @@
                     <p class="small text-muted mb-2">Ganti password untuk user: <strong id="resetTargetUser" class="text-dark"></strong></p>
                     <div class="mb-2">
                         <label class="form-label small fw-bold text-muted">PASSWORD BARU</label>
-                        <input type="text" name="password" class="form-control form-control-sm" required minlength="6" placeholder="Minimal 6 karakter" value="password123">
+                        <input type="text" name="password" class="form-control form-control-sm" required minlength="6" placeholder="Minimal 6 karakter" value="password123" aria-label="Password">
                     </div>
                 </div>
                 <div class="modal-footer p-2 bg-light">
@@ -1230,7 +1237,7 @@ function showAdjustModal(charId, charName, farmerStats, allWorkers) {
                 </div>
                 <div class="input-group input-group-sm" style="width:115px;">
                     <input type="number" id="set-input-${charId}-${key}"
-                           class="form-control text-center px-1" value="${current}" min="0" placeholder="0">
+                           class="form-control text-center px-1" value="${current}" min="0" placeholder="0" aria-label="Set-Input-${Charid}-${Key}">
                     <button type="button" class="btn btn-primary px-2" onclick="setFarm(${charId}, '${worker}')">Set</button>
                 </div>
             </div>
@@ -1448,5 +1455,6 @@ document.addEventListener('click', (e) => {
     }
 });
 </script>
+<x-rois.command-palette app="rok-db" />
 </body>
 </html>

@@ -27,8 +27,11 @@
     </style>
     <link rel="stylesheet" href="/css/soft-theme.css">
     <script src="https://instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiCGnKDdQRvtnynQt35ypydvQSTmbVYTu29Mtxu5VEVPvyFMDZTnQMrndN"></script>
+    <link rel="stylesheet" href="/css/rois-design-system.css">
+    <script>(function(){try{var t=localStorage.getItem('rois_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}})();</script>
 </head>
-<body>
+<body class="rois-theme-app">
+<a href="#rois-main-content" class="rois-skip-link">Lewati ke konten utama</a>
 
 <!-- Sidebar Menu -->
 <div class="sidebar">
@@ -55,6 +58,9 @@
                 <div class="text-secondary text-truncate" style="font-size: 11px;">{{ auth()->user()->email }}</div>
             </div>
         </div>
+        <button type="button" class="rois-sidebar-theme-btn" onclick="window.roisToggleTheme ? window.roisToggleTheme() : (function(){var d=document.documentElement.classList.toggle('dark');document.documentElement.dataset.theme=d?'dark':'light';try{localStorage.setItem('rois_theme',d?'dark':'light');}catch(e){}})()" aria-label="Ganti Tema Terang atau Gelap">
+            <i class="bi bi-circle-half"></i> Ganti Tema
+        </button>
         <form action="{{ route('logout') }}" method="POST" class="m-0">
             @csrf
             <button type="submit" class="btn btn-sm btn-outline-danger w-100 py-1" style="font-size: 11px;">
@@ -506,19 +512,19 @@
                         <div class="row g-2 mb-3">
                             <div class="col-6">
                                 <label class="form-label text-muted small fw-bold">🌽 FOOD (M)</label>
-                                <input type="number" step="0.1" class="form-control" name="food" value="0">
+                                <input type="number" step="0.1" class="form-control" name="food" value="0" aria-label="Food (M)">
                             </div>
                             <div class="col-6">
                                 <label class="form-label text-muted small fw-bold">🪵 WOOD (M)</label>
-                                <input type="number" step="0.1" class="form-control" name="wood" value="0">
+                                <input type="number" step="0.1" class="form-control" name="wood" value="0" aria-label="Wood (M)">
                             </div>
                             <div class="col-6">
                                 <label class="form-label text-muted small fw-bold">🪨 STONE (M)</label>
-                                <input type="number" step="0.1" class="form-control" name="stone" value="0">
+                                <input type="number" step="0.1" class="form-control" name="stone" value="0" aria-label="Stone (M)">
                             </div>
                             <div class="col-6">
                                 <label class="form-label text-muted small fw-bold">🪙 GOLD (M)</label>
-                                <input type="number" step="0.1" class="form-control" name="gold" value="0">
+                                <input type="number" step="0.1" class="form-control" name="gold" value="0" aria-label="Gold (M)">
                             </div>
                         </div>
                         <button type="submit" class="btn btn-primary w-100 fw-bold"><i class="bi bi-save me-2"></i>Simpan Stok</button>
@@ -578,5 +584,6 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="/js/satset.js?v={{ @filemtime(public_path('js/satset.js')) ?: 1 }}"></script>
+<x-rois.command-palette app="rok-db" />
 </body>
 </html>
