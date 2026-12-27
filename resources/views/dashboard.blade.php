@@ -57,7 +57,9 @@
     <div class="row g-3">
         <div class="col-md-4"><a href="/stok" class="card p-3 text-decoration-none h-100"><div class="fw-bold">Dashboard Stok</div><div class="small text-secondary mt-1">Monitor stok Food, Wood, Stone, Gold per KD.</div></a></div>
         <div class="col-md-4"><a href="/admin" class="card p-3 text-decoration-none h-100"><div class="fw-bold">Panel Admin &amp; FIFO</div><div class="small text-secondary mt-1">Kelola antrean order, audit log &amp; bot WhatsApp.</div></a></div>
+        <div class="col-md-4"><a href="/general" class="card p-3 text-decoration-none h-100"><div class="fw-bold"><i class="bi bi-activity me-1"></i>Rois General</div><div class="small text-secondary mt-1">Monitoring node VPS, container, metrik &amp; insiden live.</div></a></div>
         <div class="col-md-4"><a href="/operations" class="card p-3 text-decoration-none h-100"><div class="fw-bold">Operations Center V3</div><div class="small text-secondary mt-1">Approvals, DR backup, Perf &amp; Data Quality.</div></a></div>
+        <div class="col-md-4"><a href="https://email-aja.vercel.app" target="_blank" rel="noopener" class="card p-3 text-decoration-none h-100"><div class="fw-bold"><i class="bi bi-envelope-paper me-1"></i>email-aja</div><div class="small text-secondary mt-1">Aplikasi email automation &amp; finder (Vercel).</div></a></div>
     </div>
 </div>
 <x-rois.command-palette app="rok-db" />

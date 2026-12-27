@@ -49,6 +49,14 @@
         @if(auth()->check() && auth()->user()->isAdmin())
         <a href="/admin" style="color:#ffc107;"><i class="bi bi-shield-lock"></i> Panel Admin</a>
         @endif
+        <div class="px-3 pt-3 pb-1 text-uppercase fw-bold" style="font-size: 10px; letter-spacing: 0.08em; color: rgb(var(--rois-text-muted));">Ekosistem ROIS</div>
+        <a href="/general"><i class="bi bi-activity"></i> Rois General</a>
+        <a href="/operations"><i class="bi bi-sliders2"></i> Operations V3</a>
+        <a href="http://31.58.231.46:8082/dashboard" target="_blank" rel="noopener"><i class="bi bi-kanban"></i> rois-os Hub</a>
+        <a href="https://email-aja.vercel.app" target="_blank" rel="noopener"><i class="bi bi-envelope-paper"></i> email-aja</a>
+        <a href="/developer"><i class="bi bi-code-slash"></i> Developer Portal</a>
+        <a href="/help"><i class="bi bi-question-circle"></i> Help Center</a>
+
     </div>
 
     @auth
