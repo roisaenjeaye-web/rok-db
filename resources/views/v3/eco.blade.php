@@ -175,6 +175,7 @@
                     <p class="small text-secondary mb-3">Tugas kuliah, jadwal kampus, absensi, cashflow pribadi, budget control &amp; jurnal trading XAUUSD.</p>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
+                    <a href="http://31.58.231.46:8082/command" class="btn btn-primary btn-sm me-1">Command Center</a>
                     <a href="http://31.58.231.46:8082/dashboard" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Buka rois-os <i class="bi bi-box-arrow-up-right ms-1"></i></a>
                 </div>
             </div>

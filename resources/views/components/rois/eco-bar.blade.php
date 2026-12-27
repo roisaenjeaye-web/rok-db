@@ -22,6 +22,7 @@
         ['key' => 'help',       'label' => 'Help',           'url' => '/help',                             'ext' => false],
     ];
 @endphp
+<script>(function(){try{var el=document.documentElement,t=localStorage.getItem('rois_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';t=t==='dark'?'dark':'light';el.classList.toggle('dark',t==='dark');el.dataset.theme=t;el.dataset.bsTheme=t;}catch(e){}})();</script>
 <nav class="rois-global-bar" aria-label="{{ $isOwnerAdmin ? 'Navigasi Ekosistem ROIS' : 'Navigasi Operasional RoK' }}">
     <div class="rois-global-bar-inner">
         <div class="rois-global-nav">
@@ -33,7 +34,7 @@
         </div>
         <button type="button"
                 class="rois-global-theme-btn"
-                onclick="window.roisToggleTheme ? window.roisToggleTheme() : (function(){var d=document.documentElement.classList.toggle('dark');document.documentElement.dataset.theme=d?'dark':'light';try{localStorage.setItem('rois_theme',d?'dark':'light');}catch(e){}})()"
+                onclick="(function(){var el=document.documentElement,d=!el.classList.contains('dark'),t=d?'dark':'light';el.classList.toggle('dark',d);el.dataset.theme=t;el.dataset.bsTheme=t;try{localStorage.setItem('rois_theme',t);}catch(e){}})()"
                 aria-label="Ganti Tema Terang atau Gelap">Tema</button>
     </div>
 </nav>
