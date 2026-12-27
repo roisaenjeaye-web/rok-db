@@ -8,5 +8,19 @@ services:
       - "127.0.0.1:9001:9000"
     volumes:
       - /var/www/web1:/var/www/web1
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     mem_limit: 256m
     memswap_limit: 512m
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - default
+      - rois_internal_net
+
+networks:
+  rois_internal_net:
+    external: true

@@ -47,6 +47,15 @@ return [
     'rois_os' => [
         'webhook_url' => env('ROIS_OS_WEBHOOK_URL', ''),
         'webhook_secret' => env('ROIS_OS_WEBHOOK_SECRET', ''),
+        'internal_url' => env('ROIS_INTERNAL_WEB2_URL', ''),
+        'hmac_secret' => env('ROIS_WEBHOOK_SECRET', ''),
+    ],
+
+
+    'sso' => [
+        'shared_secret' => env('SSO_SHARED_SECRET', ''),
+        'mapped_admin_email' => env('SSO_MAPPED_ADMIN_EMAIL', ''),
+        'audience' => env('APP_SSO_AUDIENCE', 'rok-db'),
     ],
 
 ];

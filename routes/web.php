@@ -6,6 +6,7 @@ use App\Http\Controllers\CalculatorController;
 use App\Http\Controllers\GameAccountController;
 use App\Http\Controllers\KingdomController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\SsoController;
 use App\Models\BotSetting;
 use App\Models\Character;
 use App\Models\Kingdom;
@@ -14,7 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return redirect('/stok');
+    return redirect('/eco');
 });
 
 Route::get('/ping-version', function () {
@@ -295,3 +296,194 @@ Route::get('/api/internal/rok-summary', function (Illuminate\Http\Request $reque
         'kingdoms' => $kingdoms,
     ]);
 });
+
+
+Route::get('/api/health', function () {
+    $dbOk = false;
+    $dbErr = null;
+    try {
+        \Illuminate\Support\Facades\DB::select('SELECT 1');
+        $dbOk = true;
+    } catch (\Throwable $e) {
+        $dbErr = $e->getMessage();
+    }
+
+    return response()->json([
+        'ok' => $dbOk,
+        'service' => 'rok-db',
+        'app' => [
+            'env' => config('app.env'),
+            'timezone' => config('app.timezone'),
+            'laravel' => app()->version(),
+            'php' => PHP_VERSION,
+        ],
+        'database' => [
+            'connection' => config('database.default'),
+            'connected' => $dbOk,
+            'error' => $dbErr,
+        ],
+        'counts' => $dbOk ? [
+            'kingdoms' => Kingdom::count(),
+            'characters' => Character::count(),
+        ] : null,
+    ], $dbOk ? 200 : 503);
+});
+
+
+// --- ROIS ECOSYSTEM V3 MODULES (Help Center, Developer Portal, Operations Center) ---
+Route::get('/help', fn () => view('v3.help'))->name('v3.help');
+Route::get('/developer', fn () => view('v3.developer'))->name('v3.developer');
+Route::get('/api/openapi.json', function () {
+    if (! auth()->check()) {
+        return response()->json(['error' => 'Unauthenticated'], 401);
+    }
+    if (! auth()->user()->isAdmin()) {
+        return response()->json(['error' => 'Forbidden (Admin only)'], 403);
+    }
+    return response()->json([
+        'openapi' => '3.0.3',
+        'info' => [
+            'title' => 'ROIS Ecosystem API',
+            'version' => '3.0.0',
+            'description' => 'Dokumentasi endpoint aktual rok-db, rois-os, dan 9Router gateway.',
+        ],
+        'paths' => [
+            '/api/health' => ['get' => ['summary' => 'Health check database & service']],
+            '/api/openapi.json' => ['get' => ['summary' => 'OpenAPI 3.0.3 specification']],
+            '/operations/export/json' => ['get' => ['summary' => 'Data Portability JSON snapshot (auth required)']],
+            '/admin/export' => ['get' => ['summary' => 'Admin CSV/Excel export (auth required)']],
+        ],
+    ]);
+})->name('v3.openapi');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/operations', function () {
+        $readJson = function (string $file, array $default = []) {
+            $path = storage_path('app/v3/' . $file);
+            if (! file_exists($path)) return $default;
+            $decoded = json_decode((string) file_get_contents($path), true);
+            return is_array($decoded) ? $decoded : $default;
+        };
+        $perfLines = @file(storage_path('app/v3/perf_metrics.jsonl'), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+        $latestPerf = $perfLines ? (json_decode((string) end($perfLines), true) ?: []) : [];
+        return view('v3.operations', [
+            'backup' => $readJson('backup_status.json'),
+            'dq' => $readJson('data_quality_report.json'),
+            'approvals' => $readJson('approvals.json'),
+            'perf' => $latestPerf,
+        ]);
+    })->name('v3.operations');
+
+    Route::post('/operations/approvals/{id}/{decision}', function (string $id, string $decision) {
+        if (! in_array($decision, ['approve', 'reject'], true)) abort(400);
+        $path = storage_path('app/v3/approvals.json');
+        $items = file_exists($path) ? (json_decode((string) file_get_contents($path), true) ?: []) : [];
+        foreach ($items as &$item) {
+            if (($item['id'] ?? '') === $id && ($item['status'] ?? '') === 'pending') {
+                $item['status'] = $decision === 'approve' ? 'approved' : 'rejected';
+                $item['decided_at'] = date('c');
+                $item['decided_by'] = auth()->user()->email ?? 'admin';
+            }
+        }
+        file_put_contents($path, json_encode($items, JSON_PRETTY_PRINT));
+        return redirect('/operations')->with('v3_msg', 'Keputusan approval berhasil dicatat.');
+    })->name('v3.approval.decide');
+
+    Route::get('/operations/export/json', function () {
+        $payload = [
+            'exported_at' => date('c'),
+            'timezone' => config('app.timezone'),
+            'kingdoms' => \Illuminate\Support\Facades\DB::table('kingdoms')->get(),
+            'characters' => \Illuminate\Support\Facades\DB::table('characters')->get(),
+            'orders' => \Illuminate\Support\Facades\DB::table('orders')->get(),
+        ];
+        return response()->json($payload, 200, [
+            'Content-Disposition' => 'attachment; filename="rok-db-export-' . date('Ymd-His') . '.json"',
+        ]);
+    })->name('v3.export.json');
+});
+
+Route::middleware('auth')->get('/dashboard', fn () => view('dashboard'))->name('dashboard');
+
+
+Route::middleware('auth')->get('/eco', function () {
+    $readJson = function (string $file, array $default = []) {
+        $path = storage_path('app/v3/' . $file);
+        if (! file_exists($path)) return $default;
+        $decoded = json_decode((string) file_get_contents($path), true);
+        return is_array($decoded) ? $decoded : $default;
+    };
+
+    $perfLines = @file(storage_path('app/v3/perf_metrics.jsonl'), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    $perf = $perfLines ? (json_decode((string) end($perfLines), true) ?: []) : [];
+    $approvals = $readJson('approvals.json');
+    $backup = $readJson('backup_status.json');
+    $dq = $readJson('data_quality_report.json');
+    $dqIssues = 0;
+    foreach (($dq['findings'] ?? []) as $f) {
+        if ((int) ($f['count'] ?? 0) > 0) $dqIssues++;
+    }
+
+    $nodeStats = ['nodes' => 0, 'snapshots' => 0, 'open_incidents' => 0, 'mem_percent' => null, 'disk_percent' => null];
+    try {
+        $nodeStats['nodes'] = \Illuminate\Support\Facades\DB::table('sys_nodes')->count();
+        $nodeStats['snapshots'] = \Illuminate\Support\Facades\DB::table('sys_metric_snapshots')->count();
+        $nodeStats['open_incidents'] = \Illuminate\Support\Facades\DB::table('sys_incidents')->whereNull('resolved_at')->count();
+        $lastMem = \Illuminate\Support\Facades\DB::table('sys_metric_snapshots')->where('metric', 'mem_percent')->orderByDesc('id')->value('value');
+        $lastDisk = \Illuminate\Support\Facades\DB::table('sys_metric_snapshots')->where('metric', 'disk_percent')->orderByDesc('id')->value('value');
+        $nodeStats['mem_percent'] = $lastMem !== null ? round((float) $lastMem, 1) : null;
+        $nodeStats['disk_percent'] = $lastDisk !== null ? round((float) $lastDisk, 1) : null;
+    } catch (\Throwable) {}
+
+    $rok = ['kingdoms' => 0, 'accounts' => 0, 'characters' => 0, 'pending_orders' => 0];
+    try {
+        $rok['kingdoms'] = \App\Models\Kingdom::count();
+        $rok['accounts'] = \App\Models\GameAccount::count();
+        $rok['characters'] = \App\Models\Character::count();
+        $rok['pending_orders'] = \App\Models\Order::where('status', 'pending')->count();
+    } catch (\Throwable) {}
+
+    $ai = ['ok' => false, 'gemini_active' => 0, 'cooldowns' => 0];
+    try {
+        $ctx = stream_context_create(['http' => ['timeout' => 1.5]]);
+        $raw = @file_get_contents('http://127.0.0.1:20129/recovery/status', false, $ctx);
+        if ($raw) {
+            $d = json_decode($raw, true);
+            if (is_array($d)) {
+                $ai['ok'] = true;
+                $ai['cooldowns'] = count((array) ($d['cooldowns'] ?? []));
+                foreach ((array) ($d['gemini_keys'] ?? []) as $gk) {
+                    if (! empty($gk['isActive'])) $ai['gemini_active']++;
+                }
+            }
+        }
+    } catch (\Throwable) {}
+
+    $roisOsOk = false;
+    try {
+        $ctx = stream_context_create(['http' => ['timeout' => 1.5]]);
+        $raw = @file_get_contents('http://127.0.0.1:8082/api/health', false, $ctx);
+        if ($raw) {
+            $d = json_decode($raw, true);
+            $roisOsOk = ! empty($d['ok']);
+        }
+    } catch (\Throwable) {}
+
+    $pendingApprovals = count(array_filter($approvals, fn ($a) => ($a['status'] ?? '') === 'pending'));
+
+    return view('v3.eco', [
+        'perf' => $perf,
+        'nodeStats' => $nodeStats,
+        'rok' => $rok,
+        'ai' => $ai,
+        'roisOsOk' => $roisOsOk,
+        'ops' => [
+            'pending_approvals' => $pendingApprovals,
+            'backup_ok' => (bool) ($backup['tar_integrity_ok'] ?? false),
+            'dq_status' => $dqIssues === 0 ? 'healthy' : $dqIssues . ' temuan',
+        ],
+    ]);
+})->name('v3.eco');
+
+// RFC-001 Cryptographic SSO v1 Consumer (atomic anti-replay, mapped admin only)
+Route::get('/auth/sso', [SsoController::class, 'consume'])->name('sso.consume');

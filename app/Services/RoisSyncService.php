@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
+use App\Jobs\SyncKingdomActivityToRoisOsJob;
 use App\Models\Order;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -11,9 +11,14 @@ class RoisSyncService
 {
     public function syncOrder(Order $order, string $stage): void
     {
+        $internalUrl = trim((string) config('services.rois_os.internal_url'));
         $url = trim((string) config('services.rois_os.webhook_url'));
         $secret = trim((string) config('services.rois_os.webhook_secret'));
-        if ($url === '' || $secret === '') {
+        $hmacSecret = trim((string) config('services.rois_os.hmac_secret'));
+
+        if (($internalUrl === '' && $url === '') || ($secret === '' && $hmacSecret === '')) {
+            Log::warning('RoisSyncService skipped: ROIS_INTERNAL_WEB2_URL / ROIS_OS_WEBHOOK_URL or secret not configured');
+
             return;
         }
 
@@ -36,12 +41,9 @@ class RoisSyncService
         ];
 
         try {
-            Http::withHeaders(['X-Cron-Secret' => $secret])
-                ->connectTimeout(1)
-                ->timeout(2)
-                ->post($url, $payload);
+            SyncKingdomActivityToRoisOsJob::dispatch($payload);
         } catch (Throwable $e) {
-            Log::warning('RoisSyncService failed: '.$e->getMessage());
+            Log::warning('RoisSyncService dispatch failed: '.$e->getMessage());
         }
     }
 }

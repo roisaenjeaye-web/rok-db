@@ -19,8 +19,15 @@
         .card-header { background-color: #fff; border-bottom: 1px solid #edf2f9; font-weight: 600; border-radius: 10px 10px 0 0 !important; padding: 15px 20px; }
     </style>
     <link rel="stylesheet" href="/css/soft-theme.css">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/shared/rois-tokens.css?v=20261228">
+    <link rel="stylesheet" href="/shared/rois-bootstrap-bridge.css?v=20261228">
+    <link rel="stylesheet" href="/css/rois-design-system.css">
+    <script>(function(){try{var t=localStorage.getItem('rois_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}})();</script>
 </head>
-<body>
+<body class="rois-theme-app rois-has-ecobar">
+<a href="#rois-main-content" class="rois-skip-link">Lewati ke konten utama</a>
+<x-rois.eco-bar active="stok" />
 
 <div class="sidebar">
     <div>
@@ -33,6 +40,15 @@
         @if(auth()->check() && auth()->user()->isAdmin())
         <a href="/admin" style="color:#ffc107;"><i class="bi bi-shield-lock"></i> Panel Admin</a>
         @endif
+        <div class="px-3 pt-3 pb-1 text-uppercase fw-bold" style="font-size: 10px; letter-spacing: 0.08em; color: rgb(var(--rois-text-muted));">Ekosistem ROIS</div>
+        <a href="/eco"><i class="bi bi-grid-1x2-fill"></i> Eco Hub</a>
+        <a href="/general"><i class="bi bi-activity"></i> Rois General</a>
+        <a href="/operations"><i class="bi bi-sliders2"></i> Operations V3</a>
+        <a href="http://31.58.231.46:8082/dashboard"><i class="bi bi-kanban"></i> rois-os Hub</a>
+        <a href="https://email-aja.vercel.app" target="_blank" rel="noopener"><i class="bi bi-envelope-paper"></i> email-aja</a>
+        <a href="/developer"><i class="bi bi-code-slash"></i> Developer Portal</a>
+        <a href="/help"><i class="bi bi-question-circle"></i> Help Center</a>
+
     </div>
 
     @auth
@@ -46,6 +62,9 @@
                 <div class="text-secondary text-truncate" style="font-size: 11px;">{{ auth()->user()->email }}</div>
             </div>
         </div>
+        <button type="button" class="rois-sidebar-theme-btn" onclick="window.roisToggleTheme ? window.roisToggleTheme() : (function(){var d=document.documentElement.classList.toggle('dark');document.documentElement.dataset.theme=d?'dark':'light';try{localStorage.setItem('rois_theme',d?'dark':'light');}catch(e){}})()" aria-label="Ganti Tema Terang atau Gelap">
+            <i class="bi bi-circle-half"></i> Ganti Tema
+        </button>
         <form action="{{ route('logout') }}" method="POST" class="m-0">
             @csrf
             <button type="submit" class="btn btn-sm btn-outline-danger w-100 py-1" style="font-size: 11px;">
@@ -121,5 +140,6 @@
     </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<x-rois.command-palette app="rok-db" />
 </body>
 </html>

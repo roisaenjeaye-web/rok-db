@@ -143,6 +143,8 @@ class OrderController extends Controller
             ],
         ]);
 
+        app(RoisSyncService::class)->syncOrder($order, 'completed');
+
         return back()->with('success', $pesan);
     }
 
