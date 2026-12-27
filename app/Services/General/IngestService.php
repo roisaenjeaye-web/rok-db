@@ -496,7 +496,7 @@ class IngestService
         return 'up';
     }
 
-    protected function timestamp(mixed $value): Carbon
+    protected function timestamp(mixed $value): \Carbon\CarbonInterface
     {
         if ($value instanceof \DateTimeInterface) {
             return Carbon::instance($value)->startOfSecond();

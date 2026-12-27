@@ -6,6 +6,8 @@
             ['label' => 'Panel Admin & Antrean Order', 'meta' => 'rok-db · /admin', 'url' => '/admin'],
             ['label' => 'Kalkulator Pajak 19%', 'meta' => 'rok-db · /calculator', 'url' => '/calculator'],
             ['label' => 'Dashboard Ringkas', 'meta' => 'rok-db · /dashboard', 'url' => '/dashboard'],
+            ['label' => 'ROIS Ecosystem Hub (Beranda)', 'meta' => 'Portal 1-URL · /eco', 'url' => '/eco'],
+            ['label' => 'CalcPro (Kalkulator Cepat)', 'meta' => 'Utilities · /calc/', 'url' => '/calc/'],
             ['label' => 'Rois General (Monitoring)', 'meta' => 'Ekosistem · /general', 'url' => '/general'],
             ['label' => 'email-aja (Email App)', 'meta' => 'Ekosistem · Vercel', 'url' => 'https://email-aja.vercel.app'],
             ['label' => 'Operations Center V3', 'meta' => 'V3 · Approvals, DR, Perf, DQ', 'url' => '/operations'],

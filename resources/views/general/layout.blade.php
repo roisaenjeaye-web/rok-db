@@ -39,6 +39,7 @@
 <nav class="rois-eco-bar sticky-top" aria-label="Navigasi Ekosistem ROIS">
     <div class="container-fluid px-3 px-lg-4 py-2 d-flex flex-wrap align-items-center justify-content-between gap-2" style="max-width: 1360px;">
         <div class="d-flex flex-wrap align-items-center gap-1">
+            <a href="/eco" class="rois-eco-link"><i class="bi bi-grid-1x2-fill me-1"></i>Eco Hub</a>
             <a href="/general" class="rois-eco-link active"><i class="bi bi-activity me-1"></i>Rois General</a>
             <a href="/operations" class="rois-eco-link"><i class="bi bi-sliders2 me-1"></i>Operations V3</a>
             <a href="/stok" class="rois-eco-link"><i class="bi bi-box-seam me-1"></i>Stok RoK</a>
