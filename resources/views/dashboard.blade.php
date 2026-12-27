@@ -12,6 +12,7 @@
 </head>
 <body class="rois-theme-app">
 <a href="#rois-main-content" class="rois-skip-link">Lewati ke konten utama</a>
+<x-rois.eco-bar active="eco" />
 <div class="container py-4" id="rois-main-content" style="max-width: 1120px;">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-3 border-bottom">
         <div>

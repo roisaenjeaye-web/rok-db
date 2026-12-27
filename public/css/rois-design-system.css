@@ -409,3 +409,84 @@ html:not(.dark) body.rois-theme-app .btn-outline-success { color: #0e6e47 !impor
 html:not(.dark) body.rois-theme-app .btn-outline-danger  { color: #b91c1c !important; border-color: #b91c1c !important; }
 
 html:not(.dark) body.rois-theme-app .btn-outline-primary.active { background-color: #1d4ed8 !important; color: #ffffff !important; border-color: #1d4ed8 !important; }
+
+/* ROIS Unified 1-Click Global Ecosystem Switcher Bar */
+.rois-global-bar {
+    position: sticky;
+    top: 0;
+    z-index: 1050;
+    width: 100%;
+    background: rgb(var(--rois-surface));
+    border-bottom: 1px solid rgb(var(--rois-border));
+}
+.rois-global-bar-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 14px;
+    max-width: 1440px;
+    margin: 0 auto;
+}
+.rois-global-nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    white-space: nowrap;
+    flex: 1;
+    min-width: 0;
+    -webkit-overflow-scrolling: touch;
+}
+.rois-global-nav::-webkit-scrollbar { display: none; }
+.rois-global-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: rgb(var(--rois-text-secondary)) !important;
+    text-decoration: none !important;
+    flex-shrink: 0;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.rois-global-link:hover,
+.rois-global-link.active {
+    background: rgba(var(--rois-primary), 0.14) !important;
+    color: rgb(var(--rois-primary)) !important;
+}
+.rois-global-theme-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid rgb(var(--rois-border-strong));
+    background: rgb(var(--rois-surface-elevated));
+    color: rgb(var(--rois-text));
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+.rois-global-theme-btn:hover {
+    border-color: rgb(var(--rois-primary));
+    color: rgb(var(--rois-primary));
+}
+
+body.rois-has-ecobar .sidebar {
+    top: 43px !important;
+    min-height: calc(100vh - 43px) !important;
+    height: calc(100vh - 43px) !important;
+    overflow-y: auto;
+}
+@media (max-width: 767.98px) {
+    body.rois-has-ecobar .sidebar {
+        top: 0 !important;
+        height: 100vh !important;
+    }
+}

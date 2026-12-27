@@ -32,8 +32,9 @@
     <link rel="stylesheet" href="/css/rois-design-system.css">
     <script>(function(){try{var t=localStorage.getItem('rois_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}})();</script>
 </head>
-<body class="rois-theme-app">
+<body class="rois-theme-app rois-has-ecobar">
 <a href="#rois-main-content" class="rois-skip-link">Lewati ke konten utama</a>
+<x-rois.eco-bar active="stok" />
 
 <div class="sidebar">
     <div>
@@ -50,7 +51,7 @@
         <a href="/eco"><i class="bi bi-grid-1x2-fill"></i> Eco Hub</a>
         <a href="/general"><i class="bi bi-activity"></i> Rois General</a>
         <a href="/operations"><i class="bi bi-sliders2"></i> Operations V3</a>
-        <a href="http://31.58.231.46:8082/dashboard" target="_blank" rel="noopener"><i class="bi bi-kanban"></i> rois-os Hub</a>
+        <a href="http://31.58.231.46:8082/dashboard"><i class="bi bi-kanban"></i> rois-os Hub</a>
         <a href="https://email-aja.vercel.app" target="_blank" rel="noopener"><i class="bi bi-envelope-paper"></i> email-aja</a>
         <a href="/developer"><i class="bi bi-code-slash"></i> Developer Portal</a>
         <a href="/help"><i class="bi bi-question-circle"></i> Help Center</a>
