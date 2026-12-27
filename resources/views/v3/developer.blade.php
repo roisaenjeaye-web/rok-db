@@ -6,10 +6,10 @@
     <title>Developer Portal — ROIS Ecosystem</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/shared/rois-tokens.css?v=20261228">
-    <link rel="stylesheet" href="/shared/rois-bootstrap-bridge.css?v=20261228">
-    <link rel="stylesheet" href="/css/rois-design-system.css">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/shared/rois-tokens.css?v=20261228v2">
+    <link rel="stylesheet" href="/shared/rois-bootstrap-bridge.css?v=20261228v2">
+    <link rel="stylesheet" href="/css/rois-design-system.css?v=20261228v2">
     <script>(function(){try{var t=localStorage.getItem('rois_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}})();</script>
 </head>
 <body class="rois-theme-app">

@@ -14,7 +14,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <link rel="apple-touch-icon" href="/icon-192.png">
     <style>
-        body { background-color: #f4f6f9; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow-x: hidden; }
+        body { background-color: var(--rois-bg); font-family: var(--rois-font-sans); overflow-x: hidden; }
         .sidebar { min-height: 100vh; width: 250px; background-color: #212529; position: fixed; top: 0; left: 0; padding-top: 20px; box-shadow: 2px 0 5px rgba(0,0,0,0.1); display: flex; flex-direction: column; justify-content: space-between; z-index: 100; }
         .sidebar .brand { color: #fff; font-size: 22px; font-weight: 700; text-align: center; margin-bottom: 30px; letter-spacing: 1px; }
         .sidebar .brand span { color: #0d6efd; }
@@ -25,12 +25,13 @@
         .card { border: none; border-radius: 10px; box-shadow: 0 0.125rem 0.25rem rgba(0,0,0,0.075); margin-bottom: 20px; }
         .card-header { background-color: #fff; border-bottom: 1px solid #edf2f9; font-weight: 600; border-radius: 10px 10px 0 0 !important; padding: 15px 20px; }
     </style>
-    <link rel="stylesheet" href="/css/soft-theme.css">
+    <link rel="stylesheet" href="/css/soft-theme.css?v=20261228v2">
     <script src="https://instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiCGnKDdQRvtnynQt35ypydvQSTmbVYTu29Mtxu5VEVPvyFMDZTnQMrndN"></script>
-    <link rel="stylesheet" href="/shared/rois-tokens.css?v=20261228">
-    <link rel="stylesheet" href="/shared/rois-bootstrap-bridge.css?v=20261228">
-    <link rel="stylesheet" href="/css/rois-design-system.css">
+    <link rel="stylesheet" href="/shared/rois-tokens.css?v=20261228v2">
+    <link rel="stylesheet" href="/shared/rois-bootstrap-bridge.css?v=20261228v2">
+    <link rel="stylesheet" href="/css/rois-design-system.css?v=20261228v2">
     <script>(function(){try{var t=localStorage.getItem('rois_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}})();</script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
 <body class="rois-theme-app rois-has-ecobar">
 <a href="#rois-main-content" class="rois-skip-link">Lewati ke konten utama</a>
@@ -49,8 +50,10 @@
         <a href="/admin" style="color:#ffc107;"><i class="bi bi-shield-lock"></i> Panel Admin</a>
         @endif
         <div class="px-3 pt-3 pb-1 text-uppercase fw-bold" style="font-size: 10px; letter-spacing: 0.08em; color: rgb(var(--rois-text-muted));">Ekosistem ROIS</div>
+        @if(auth()->check() && method_exists(auth()->user(), 'isAdmin') && auth()->user()->isAdmin())
         <a href="/eco"><i class="bi bi-grid-1x2-fill"></i> Eco Hub</a>
         <a href="/general"><i class="bi bi-activity"></i> Rois General</a>
+        @endif
         <a href="/operations"><i class="bi bi-sliders2"></i> Operations V3</a>
         <a href="http://31.58.231.46:8082/dashboard"><i class="bi bi-kanban"></i> rois-os Hub</a>
         <a href="https://email-aja.vercel.app" target="_blank" rel="noopener"><i class="bi bi-envelope-paper"></i> email-aja</a>

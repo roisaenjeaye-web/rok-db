@@ -6,10 +6,10 @@
     <title>ROIS Ecosystem Hub — 1 Portal Terpadu</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/shared/rois-tokens.css?v=20261228">
-    <link rel="stylesheet" href="/shared/rois-bootstrap-bridge.css?v=20261228">
-    <link rel="stylesheet" href="/css/rois-design-system.css">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/shared/rois-tokens.css?v=20261228v2">
+    <link rel="stylesheet" href="/shared/rois-bootstrap-bridge.css?v=20261228v2">
+    <link rel="stylesheet" href="/css/rois-design-system.css?v=20261228v2">
     <script>(function(){try{var t=localStorage.getItem('rois_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}})();</script>
     <style>
         .rois-eco-bar {
@@ -56,7 +56,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
                 <div class="d-flex align-items-center gap-2 mb-1">
-                    <h1 class="h3 fw-bold mb-0" style="font-family:'Outfit',sans-serif;">ROIS Ecosystem Hub</h1>
+                    <h1 class="h3 fw-bold mb-0" style="font-family: var(--rois-font-sans);">ROIS Ecosystem Hub</h1>
                     <x-rois.status-badge status="healthy" label="Online" />
                 </div>
                 <p class="text-secondary small mb-0">Satu portal terpadu untuk monitoring VPS, RoK Joki, Operations V3, Productivity, Email, dan AI Gateway (WIB · Asia/Jakarta).</p>

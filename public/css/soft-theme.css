@@ -5,11 +5,11 @@
    ========================================================================== */
 
 :root {
-    --bs-primary: #486fa8;
-    --bs-primary-rgb: 72, 111, 168;
-    --bs-primary-text-emphasis: #2c466d;
-    --bs-primary-bg-subtle: #e9eff7;
-    --bs-primary-border-subtle: #c5d4ea;
+    --bs-primary: var(--rois-accent);
+    --bs-primary-rgb: 99, 102, 241;
+    --bs-primary-text-emphasis: var(--rois-accent-text);
+    --bs-primary-bg-subtle: var(--rois-accent-bg);
+    --bs-primary-border-subtle: var(--rois-accent-border);
 
     --bs-success: #388165;
     --bs-success-rgb: 56, 129, 101;
@@ -40,19 +40,19 @@
     --bs-dark: #2b3648;
     --bs-dark-rgb: 43, 54, 72;
 
-    --bs-body-bg: #eef2f6;
-    --bs-body-color: #1e293b;
-    --bs-secondary-color: #64748b;
-    --bs-border-color: #e2e8f0;
-    --bs-link-color: #3f66a0;
-    --bs-link-hover-color: #315182;
+    --bs-body-bg: var(--rois-bg);
+    --bs-body-color: var(--rois-text);
+    --bs-secondary-color: var(--rois-text-muted);
+    --bs-border-color: var(--rois-border);
+    --bs-link-color: var(--rois-accent-text);
+    --bs-link-hover-color: var(--rois-accent-2);
 }
 
 /* Permukaan Halaman, Skala Font Seragam & Card Adem */
 body {
-    background-color: #eef2f6 !important;
-    color: #1e293b;
-    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', Arial, sans-serif !important;
+    background-color: var(--rois-bg) !important;
+    color: var(--rois-text);
+    font-family: var(--rois-font-sans) !important;
     font-size: 14px;
     line-height: 1.48;
 }
@@ -72,9 +72,9 @@ body {
 }
 
 .card {
-    background-color: #fcfdfe;
-    border: 1px solid #e2e8f0 !important;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+    background-color: var(--rois-surface-1);
+    border: 1px solid var(--rois-border) !important;
+    box-shadow: var(--rois-shadow-card) !important;
 }
 
 .card:hover {
@@ -84,7 +84,7 @@ body {
 .card-header {
     background-color: #f8fafc !important;
     border-bottom: 1px solid #e2e8f0 !important;
-    color: #1e293b;
+    color: var(--rois-text);
     font-size: 14px !important;
     font-weight: 600;
     padding: 12px 16px !important;
@@ -254,8 +254,8 @@ body {
 /* Tombol Solid (Soft & Tidak Silau) */
 .btn-primary {
     --bs-btn-color: #fff;
-    --bs-btn-bg: #486fa8;
-    --bs-btn-border-color: #486fa8;
+    --bs-btn-bg: var(--rois-accent);
+    --bs-btn-border-color: var(--rois-accent);
     --bs-btn-hover-color: #fff;
     --bs-btn-hover-bg: #3d5f91;
     --bs-btn-hover-border-color: #385886;
@@ -286,7 +286,7 @@ body {
 }
 
 .btn-warning {
-    --bs-btn-color: #1e293b;
+    --bs-btn-color: var(--rois-text);
     --bs-btn-bg: #e2b054;
     --bs-btn-border-color: #d6a244;
     --bs-btn-hover-color: #0f172a;
@@ -321,8 +321,8 @@ body {
 .btn-outline-primary {
     --bs-btn-color: #4168a1;
     --bs-btn-border-color: #7c9cc9;
-    --bs-btn-hover-bg: #486fa8;
-    --bs-btn-hover-border-color: #486fa8;
+    --bs-btn-hover-bg: var(--rois-accent);
+    --bs-btn-hover-border-color: var(--rois-accent);
     --bs-btn-active-bg: #3d5f91;
     --bs-btn-active-border-color: #3d5f91;
 }
@@ -348,10 +348,10 @@ body {
 .btn-outline-warning {
     --bs-btn-color: #9b6614;
     --bs-btn-border-color: #deb566;
-    --bs-btn-hover-color: #1e293b;
+    --bs-btn-hover-color: var(--rois-text);
     --bs-btn-hover-bg: #e2b054;
     --bs-btn-hover-border-color: #d6a244;
-    --bs-btn-active-color: #1e293b;
+    --bs-btn-active-color: var(--rois-text);
     --bs-btn-active-bg: #d6a244;
 }
 
@@ -410,7 +410,7 @@ body {
 }
 
 .mode-card.active {
-    border-color: #486fa8 !important;
+    border-color: var(--rois-accent) !important;
     background-color: #eaf0f9 !important;
 }
 
@@ -421,6 +421,6 @@ body {
 }
 
 .form-check-input:checked {
-    background-color: #486fa8 !important;
-    border-color: #486fa8 !important;
+    background-color: var(--rois-accent) !important;
+    border-color: var(--rois-accent) !important;
 }
