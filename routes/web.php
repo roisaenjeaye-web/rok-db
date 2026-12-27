@@ -334,6 +334,12 @@ Route::get('/api/health', function () {
 Route::get('/help', fn () => view('v3.help'))->name('v3.help');
 Route::get('/developer', fn () => view('v3.developer'))->name('v3.developer');
 Route::get('/api/openapi.json', function () {
+    if (! auth()->check()) {
+        return response()->json(['error' => 'Unauthenticated'], 401);
+    }
+    if (! auth()->user()->isAdmin()) {
+        return response()->json(['error' => 'Forbidden (Admin only)'], 403);
+    }
     return response()->json([
         'openapi' => '3.0.3',
         'info' => [
