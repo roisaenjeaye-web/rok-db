@@ -6,6 +6,7 @@ use App\Http\Controllers\CalculatorController;
 use App\Http\Controllers\GameAccountController;
 use App\Http\Controllers\KingdomController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\SsoController;
 use App\Models\BotSetting;
 use App\Models\Character;
 use App\Models\Kingdom;
@@ -477,3 +478,6 @@ Route::middleware('auth')->get('/eco', function () {
         ],
     ]);
 })->name('v3.eco');
+
+// RFC-001 Cryptographic SSO v1 Consumer (atomic anti-replay, mapped admin only)
+Route::get('/auth/sso', [SsoController::class, 'consume'])->name('sso.consume');

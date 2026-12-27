@@ -51,4 +51,11 @@ return [
         'hmac_secret' => env('ROIS_WEBHOOK_SECRET', ''),
     ],
 
+
+    'sso' => [
+        'shared_secret' => env('SSO_SHARED_SECRET', ''),
+        'mapped_admin_email' => env('SSO_MAPPED_ADMIN_EMAIL', ''),
+        'audience' => env('APP_SSO_AUDIENCE', 'rok-db'),
+    ],
+
 ];
