@@ -31,6 +31,7 @@
         }
     </style>
     <link rel="stylesheet" href="/shared/rois-shell.css?v=20261229v4">
+    <link rel="stylesheet" href="/shared/rois-mobile.css?v=20261229m2">
     <script>try{if(localStorage.getItem("rois_sidebar_collapsed")==="1")document.documentElement.classList.add("sidebar-collapsed");}catch(e){}</script>
 </head>
 <body class="rois-theme-app rois-shell-body" data-app="rok-db">
@@ -46,6 +47,6 @@
 @livewireScripts
 </div>
 <x-rois.command-palette app="rok-db" />
-<script src="/shared/rois-shell.js?v=20261229v3"></script>
+<script src="/shared/rois-shell.js?v=20261229m1"></script>
 </body>
 </html>
