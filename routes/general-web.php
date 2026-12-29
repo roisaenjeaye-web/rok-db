@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\General\GeneralRedirectController;
 use App\Http\Controllers\General\SummaryController;
 use App\Livewire\General\GeneralDashboard;
 use Illuminate\Support\Facades\Route;
@@ -9,6 +10,6 @@ use Illuminate\Support\Facades\Route;
 | Middleware 'web' sudah dipasang oleh GeneralServiceProvider.
 */
 Route::middleware(['auth', 'general.owner'])->group(function () {
-    Route::get('/', GeneralDashboard::class)->name('general.dashboard');
+    Route::get('/', [GeneralRedirectController::class, 'toCommandVps'])->name('general.dashboard');
     Route::get('/summary', [SummaryController::class, 'index'])->name('general.summary');
 });
