@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-app="rok-db">
+<html lang="id" class="dark" data-theme="dark" data-bs-theme="dark" data-app="rok-db">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -23,12 +23,11 @@
     <link rel="stylesheet" href="/shared/rois-tokens.css?v=20261229v3">
     <link rel="stylesheet" href="/shared/rois-bootstrap-bridge.css?v=20261228v2">
     <link rel="stylesheet" href="/css/rois-design-system.css?v=20261229v3">
-    <script>(function(){try{var t=localStorage.getItem('rois_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}})();</script>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/shared/rois-shell.css?v=20261229v6">
     <link rel="stylesheet" href="/shared/rois-mobile.css?v=20261229m3">
-    <link rel="stylesheet" href="/shared/rois-motion.css?v=20261229a2">
-    <script>try{if(localStorage.getItem("rois_sidebar_collapsed")==="1")document.documentElement.classList.add("sidebar-collapsed");}catch(e){}</script>
+<script>try{if(localStorage.getItem("rois_sidebar_collapsed")==="1")document.documentElement.classList.add("sidebar-collapsed");}catch(e){}</script>
+    @include('partials.rok-studio-head')
 </head>
 <body class="rois-theme-app rois-has-ecobar rois-shell-body" data-app="rok-db">
 <a href="#rois-main-content" class="rois-skip-link">Lewati ke konten utama</a>
@@ -38,18 +37,18 @@
 <!-- Main Content -->
 @php $isAdmin = $isAdmin ?? false; @endphp
 <div class="content">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h3 class="fw-bold text-dark m-0">Dashboard Stok & Resume Gaji</h3>
-            <p class="text-muted small mb-0">Semua KD otomatis sinkron dengan Database Akun &amp; pencatatan gaji joki manual</p>
-        </div>
-        <div class="d-flex align-items-center gap-2">
-            <button type="button" class="btn btn-outline-secondary btn-sm btn-satset-refresh" title="Refresh Data Terbaru">
-                <i class="bi bi-arrow-clockwise me-1"></i><span class="d-none d-sm-inline">Refresh</span>
-            </button>
-            <span class="badge bg-primary px-3 py-2"><i class="bi bi-globe me-1"></i> Total: {{ $kingdoms->count() }} KD Aktif</span>
-        </div>
-    </div>
+    @include('partials.rok-hero', [
+        'heroImage' => '/media/rok-vault.jpg',
+        'eyebrow' => 'RoK Treasury · Sinkron Real-Time',
+        'title' => 'Dashboard Stok & Resume Gaji',
+        'subtitle' => 'Pantau cadangan Food, Wood, Stone, Gold setiap Kingdom serta rekap gaji dan performa operator.',
+        'shape3d' => 'crystal',
+        'mood3d' => 'calm',
+        'canvasId' => 'rokStok3D',
+        'actionsHtml' => '<span class="badge bg-primary px-3 py-2 rois-num"><i class="bi bi-globe me-1"></i>' . $kingdoms->count() . ' KD Aktif</span>'
+            . '<button type="button" class="btn btn-outline-secondary btn-sm btn-satset-refresh" title="Refresh Data Terbaru"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>'
+            . '<a href="/kalkulator" class="btn btn-primary btn-sm"><i class="bi bi-calculator me-1"></i>Hitung Pajak</a>',
+    ])
 
     @if(session('success'))
         <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm" role="alert">

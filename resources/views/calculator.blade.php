@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-app="rok-db">
+<html lang="id" class="dark" data-theme="dark" data-bs-theme="dark" data-app="rok-db">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -27,31 +27,27 @@
     <link rel="stylesheet" href="/shared/rois-tokens.css?v=20261229v3">
     <link rel="stylesheet" href="/shared/rois-bootstrap-bridge.css?v=20261228v2">
     <link rel="stylesheet" href="/css/rois-design-system.css?v=20261229v3">
-    <script>(function(){try{var t=localStorage.getItem('rois_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}})();</script>
-    <link rel="stylesheet" href="/shared/rois-shell.css?v=20261229v6">
+<link rel="stylesheet" href="/shared/rois-shell.css?v=20261229v6">
     <link rel="stylesheet" href="/shared/rois-mobile.css?v=20261229m3">
-    <link rel="stylesheet" href="/shared/rois-motion.css?v=20261229a2">
-    <script>try{if(localStorage.getItem("rois_sidebar_collapsed")==="1")document.documentElement.classList.add("sidebar-collapsed");}catch(e){}</script>
+<script>try{if(localStorage.getItem("rois_sidebar_collapsed")==="1")document.documentElement.classList.add("sidebar-collapsed");}catch(e){}</script>
+    @include('partials.rok-studio-head')
 </head>
 <body class="rois-theme-app rois-has-ecobar rois-shell-body" data-app="rok-db">
 <a href="#rois-main-content" class="rois-skip-link">Lewati ke konten utama</a>
 @include('partials.rok-sidebar', ['activeNav' => 'kalkulator', 'pageTitle' => 'Kalkulator Joki'])
 
 <div class="content">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h3 class="fw-bold text-dark m-0">Kalkulator Pajak Trading Post</h3>
-            <p class="text-muted small mb-0">Hitung potongan pajak RSS (Food, Wood, Stone, Gold) dan sinkronisasi ke Dashboard Stok</p>
-        </div>
-        <div class="d-flex align-items-center gap-2">
-            <button type="button" class="btn btn-outline-secondary btn-sm btn-satset-refresh" title="Refresh Halaman">
-                <i class="bi bi-arrow-clockwise me-1"></i><span class="d-none d-sm-inline">Refresh</span>
-            </button>
-            <a href="/stok" class="btn btn-outline-primary btn-sm">
-                <i class="bi bi-box-seam me-1"></i> Buka Dashboard Stok
-            </a>
-        </div>
-    </div>
+    @include('partials.rok-hero', [
+        'heroImage' => '/media/rok-calc.jpg',
+        'eyebrow' => 'Trading Post Precision · Pajak 19% / Custom',
+        'title' => 'Kalkulator Pajak Trading Post',
+        'subtitle' => 'Hitung potongan pajak Food, Wood, Stone, Gold secara presisi, paste format WA, dan sinkron langsung ke Stok KD.',
+        'shape3d' => 'toroid',
+        'mood3d' => 'calm',
+        'canvasId' => 'rokCalc3D',
+        'actionsHtml' => '<button type="button" class="btn btn-outline-secondary btn-sm btn-satset-refresh" title="Refresh Halaman"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>'
+            . '<a href="/stok" class="btn btn-outline-primary btn-sm"><i class="bi bi-box-seam me-1"></i>Dashboard Stok</a>',
+    ])
 
     @if(session('success'))
         <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm" role="alert">

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-app="rok-db">
+<html lang="id" class="dark" data-theme="dark" data-bs-theme="dark" data-app="rok-db">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -18,24 +18,23 @@
     <link rel="stylesheet" href="/shared/rois-tokens.css?v=20261229v3">
     <link rel="stylesheet" href="/shared/rois-bootstrap-bridge.css?v=20261228v2">
     <link rel="stylesheet" href="/css/rois-design-system.css?v=20261229v3">
-    <script>(function(){try{var t=localStorage.getItem('rois_theme');if(!t)t='dark';document.documentElement.classList.toggle('dark',t==='dark');document.documentElement.dataset.theme=t;document.documentElement.dataset.bsTheme=t;}catch(e){}})();</script>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/shared/rois-shell.css?v=20261229v6">
     <link rel="stylesheet" href="/shared/rois-mobile.css?v=20261229m3">
-    <link rel="stylesheet" href="/shared/rois-motion.css?v=20261229a2">
-    <script>try{if(localStorage.getItem("rois_sidebar_collapsed")==="1")document.documentElement.classList.add("sidebar-collapsed");}catch(e){}</script>
+<script>try{if(localStorage.getItem("rois_sidebar_collapsed")==="1")document.documentElement.classList.add("sidebar-collapsed");}catch(e){}</script>
+    @include('partials.rok-studio-head')
 </head>
 <body class="rois-theme-app rois-shell-body" data-app="rok-db">
 @include('partials.rok-sidebar', ['activeNav' => 'help', 'pageTitle' => 'Panduan Operasional'])
 
 <div class="content">
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-        <div>
-            <h3 class="fw-bold text-dark m-0"><i class="bi bi-question-circle text-primary me-2"></i>Panduan Operasional RoK Joki</h3>
-            <p class="text-muted small mb-0">Alur kerja harian operator untuk stok, kalkulator pajak 19%, akun farm, dan jadwal panen</p>
-        </div>
-        <a href="/stok" class="btn btn-primary btn-sm fw-semibold"><i class="bi bi-boxes me-1"></i>Buka Stok Kingdom</a>
-    </div>
+    @include('partials.rok-hero', [
+        'heroImage' => '/media/rok-vault.jpg',
+        'eyebrow' => 'Dokumentasi & SOP Operator',
+        'title' => 'Panduan Operasional RoK Joki',
+        'subtitle' => 'Alur kerja harian untuk pemantauan stok, kalkulator pajak 19%, pengelolaan akun farm, dan jadwal panen.',
+        'actionsHtml' => '<a href="/stok" class="btn btn-primary btn-sm fw-semibold"><i class="bi bi-boxes me-1"></i>Buka Stok Kingdom</a>',
+    ])
 
     <div class="row g-3">
         <div class="col-lg-7">

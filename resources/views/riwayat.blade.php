@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-app="rok-db">
+<html lang="id" class="dark" data-theme="dark" data-bs-theme="dark" data-app="rok-db">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -21,12 +21,11 @@
     <link rel="stylesheet" href="/shared/rois-tokens.css?v=20261229v3">
     <link rel="stylesheet" href="/shared/rois-bootstrap-bridge.css?v=20261228v2">
     <link rel="stylesheet" href="/css/rois-design-system.css?v=20261229v3">
-    <script>(function(){try{var t=localStorage.getItem('rois_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}})();</script>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/shared/rois-shell.css?v=20261229v6">
     <link rel="stylesheet" href="/shared/rois-mobile.css?v=20261229m3">
-    <link rel="stylesheet" href="/shared/rois-motion.css?v=20261229a2">
-    <script>try{if(localStorage.getItem("rois_sidebar_collapsed")==="1")document.documentElement.classList.add("sidebar-collapsed");}catch(e){}</script>
+<script>try{if(localStorage.getItem("rois_sidebar_collapsed")==="1")document.documentElement.classList.add("sidebar-collapsed");}catch(e){}</script>
+    @include('partials.rok-studio-head')
 </head>
 <body class="rois-theme-app rois-has-ecobar rois-shell-body" data-app="rok-db">
 <a href="#rois-main-content" class="rois-skip-link">Lewati ke konten utama</a>
@@ -40,23 +39,18 @@
 @endphp
 
 <div class="content">
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-        <div>
-            <h3 class="fw-bold text-dark m-0"><i class="bi bi-journal-text text-primary me-2"></i>Buku Kas & Pengiriman RSS</h3>
-            <p class="text-muted small mb-0">Kelola order penjualan RSS, perhitungan pajak trading post, dan pemotongan stok otomatis</p>
-        </div>
-        <div class="d-flex gap-2">
-            <button type="button" class="btn btn-outline-secondary btn-sm btn-satset-refresh d-flex align-items-center" title="Refresh Data Terbaru">
-                <i class="bi bi-arrow-clockwise me-1"></i><span class="d-none d-sm-inline">Refresh</span>
-            </button>
-            <button type="button" class="btn btn-primary fw-bold shadow-sm d-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#modalTambahPesanan">
-                <i class="bi bi-plus-circle-fill"></i> <span>Catat Order RSS</span>
-            </button>
-            <a href="/kalkulator" class="btn btn-outline-secondary btn-sm d-flex align-items-center">
-                <i class="bi bi-calculator me-1"></i> Kalkulator Pajak
-            </a>
-        </div>
-    </div>
+    @include('partials.rok-hero', [
+        'heroImage' => '/media/rok-vault.jpg',
+        'eyebrow' => 'Buku Kas & Ledger Pengiriman',
+        'title' => 'Buku Kas & Pengiriman RSS',
+        'subtitle' => 'Catat order penjualan, antrean pengiriman FIFO, dan pemotongan stok Kingdom otomatis.',
+        'shape3d' => 'liquid',
+        'mood3d' => 'calm',
+        'canvasId' => 'rokRiwayat3D',
+        'actionsHtml' => '<button type="button" class="btn btn-primary btn-sm fw-bold d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#modalTambahPesanan"><i class="bi bi-plus-lg"></i><span>Catat Order RSS</span></button>'
+            . '<a href="/kalkulator" class="btn btn-outline-secondary btn-sm"><i class="bi bi-calculator me-1"></i>Kalkulator</a>'
+            . '<button type="button" class="btn btn-outline-secondary btn-sm btn-satset-refresh" title="Refresh Data Terbaru"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>',
+    ])
 
     @if(session('success'))
         <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm" role="alert">
@@ -74,7 +68,7 @@
     <!-- Quick Stats Cards -->
     <div class="row g-3 mb-4">
         <div class="col-md-4 col-sm-6">
-            <div class="card bg-white border-0 shadow-sm p-3 h-100">
+            <div class="card bg-white border-0 shadow-sm p-3 h-100 rs-tilt">
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
                         <div class="text-muted fw-bold" style="font-size: 11px;">TOTAL PENDAPATAN (LUNAS)</div>
@@ -87,7 +81,7 @@
             </div>
         </div>
         <div class="col-md-4 col-sm-6">
-            <div class="card bg-white border-0 shadow-sm p-3 h-100">
+            <div class="card bg-white border-0 shadow-sm p-3 h-100 rs-tilt">
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
                         <div class="text-muted fw-bold" style="font-size: 11px;">PESANAN PENDING (OTW)</div>
@@ -100,7 +94,7 @@
             </div>
         </div>
         <div class="col-md-4 col-sm-12">
-            <div class="card bg-white border-0 shadow-sm p-3 h-100">
+            <div class="card bg-white border-0 shadow-sm p-3 h-100 rs-tilt">
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
                         <div class="text-muted fw-bold" style="font-size: 11px;">PESANAN SELESAI (SUKSES)</div>

@@ -866,7 +866,7 @@
         let cfg = loadConfig();
         let chartInstance = null;
 
-        const PALETTE = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#ef4444', '#6366f1', '#14b8a6', '#f97316'];
+        const PALETTE = ['#3b82f6', '#10b981', '#f59e0b', '#34d399', '#ec4899', '#06b6d4', '#ef4444', '#5899ff', '#14b8a6', '#f97316'];
 
         function formatMetricVal(val) {
             if (cfg.metric === 'salary' && PAYLOAD.payRate > 0) {

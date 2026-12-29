@@ -1,0 +1,1232 @@
+/* ==========================================================================
+   ROK-DB STUDIO DESIGN SYSTEM — Architectural Obsidian (Dark) & Studio Paper (Light)
+   Zero childish purple slop · Complete Bootstrap 5.3 variable & utility harmony
+   ========================================================================== */
+
+:root,
+html:not(.dark):not([data-theme="dark"]),
+html[data-app="rok-db"]:not(.dark),
+body[data-app="rok-db"],
+[data-theme="light"],
+[data-bs-theme="light"] {
+  --rs-bg: #f5f6f8;
+  --rs-surface-1: #ffffff;
+  --rs-surface-2: #eef0f4;
+  --rs-surface-3: #e4e7ee;
+  --rs-border: rgba(15, 23, 42, 0.09);
+  --rs-border-strong: rgba(15, 23, 42, 0.17);
+  --rs-ink: #111318;
+  --rs-ink-2: #334155;
+  --rs-muted: #64748b;
+  --rs-subtle: #94a3b8;
+  --rs-cta-bg: #111318;
+  --rs-cta-ink: #ffffff;
+  --rs-accent: #2563eb;
+  --rs-accent-soft: rgba(37, 99, 235, 0.10);
+  --rs-brass: #a67c2e;
+  --rs-brass-soft: rgba(166, 124, 46, 0.12);
+  --rs-ok: #059669;
+  --rs-ok-soft: rgba(5, 150, 105, 0.11);
+  --rs-warn: #d97706;
+  --rs-warn-soft: rgba(217, 119, 6, 0.12);
+  --rs-danger: #dc2626;
+  --rs-danger-soft: rgba(220, 38, 38, 0.10);
+  --rs-info: #0284c7;
+  --rs-info-soft: rgba(2, 132, 199, 0.10);
+  --rs-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 20px -12px rgba(15, 23, 42, 0.08);
+  --rs-shadow-lg: 0 18px 42px -16px rgba(15, 23, 42, 0.18);
+  --rs-radius-sm: 8px;
+  --rs-radius-md: 12px;
+  --rs-radius-lg: 16px;
+  --rs-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --rs-font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --rs-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Harmonize legacy --rois-* tokens */
+  --rois-bg: var(--rs-bg);
+  --rois-surface-1: var(--rs-surface-1);
+  --rois-surface-2: var(--rs-surface-2);
+  --rois-surface-3: var(--rs-surface-3);
+  --rois-border: var(--rs-border);
+  --rois-border-strong: var(--rs-border-strong);
+  --rois-text: var(--rs-ink);
+  --rois-text-muted: var(--rs-muted);
+  --rois-text-subtle: var(--rs-subtle);
+  --rois-accent: var(--rs-accent);
+  --rois-accent-2: var(--rs-accent);
+  --rois-accent-text: var(--rs-accent);
+  --rois-accent-bg: var(--rs-accent-soft);
+  --rois-accent-glow: 0 4px 14px -4px rgba(17, 19, 24, 0.25);
+  --rois-ok: var(--rs-ok);
+  --rois-warn: var(--rs-warn);
+  --rois-danger: var(--rs-danger);
+  --rois-info: var(--rs-info);
+  --rois-font-sans: var(--rs-font-sans);
+  --rois-font-mono: var(--rs-font-mono);
+  --rois-shadow-card: var(--rs-shadow-card);
+  --rois-shadow-lg: var(--rs-shadow-lg);
+
+  /* Complete Bootstrap 5.3 variable alignment (Light) */
+  --bs-body-bg: var(--rs-bg);
+  --bs-body-bg-rgb: 245, 246, 248;
+  --bs-body-color: var(--rs-ink);
+  --bs-body-color-rgb: 17, 19, 24;
+  --bs-emphasis-color: var(--rs-ink);
+  --bs-emphasis-color-rgb: 17, 19, 24;
+  --bs-secondary-color: var(--rs-muted);
+  --bs-secondary-bg: var(--rs-surface-2);
+  --bs-tertiary-bg: var(--rs-surface-2);
+  --bs-tertiary-color: var(--rs-muted);
+  --bs-border-color: var(--rs-border);
+  --bs-border-color-translucent: var(--rs-border);
+  --bs-card-bg: var(--rs-surface-1);
+  --bs-card-color: var(--rs-ink);
+  --bs-card-border-color: var(--rs-border);
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--rs-ink);
+  --bs-table-border-color: var(--rs-border);
+  --bs-table-hover-bg: rgba(15, 23, 42, 0.035);
+  --bs-table-hover-color: var(--rs-ink);
+  --bs-table-striped-bg: rgba(15, 23, 42, 0.02);
+  --bs-table-striped-color: var(--rs-ink);
+  --bs-primary: #2563eb;
+  --bs-primary-rgb: 37, 99, 235;
+  --bs-primary-text-emphasis: #1d4ed8;
+  --bs-primary-bg-subtle: rgba(37, 99, 235, 0.10);
+  --bs-primary-border-subtle: rgba(37, 99, 235, 0.24);
+  --bs-success: #059669;
+  --bs-success-rgb: 5, 150, 105;
+  --bs-success-text-emphasis: #047857;
+  --bs-success-bg-subtle: rgba(5, 150, 105, 0.11);
+  --bs-success-border-subtle: rgba(5, 150, 105, 0.25);
+  --bs-warning: #d97706;
+  --bs-warning-rgb: 217, 119, 6;
+  --bs-warning-text-emphasis: #b45309;
+  --bs-warning-bg-subtle: rgba(217, 119, 6, 0.12);
+  --bs-warning-border-subtle: rgba(217, 119, 6, 0.28);
+  --bs-danger: #dc2626;
+  --bs-danger-rgb: 220, 38, 38;
+  --bs-danger-text-emphasis: #b91c1c;
+  --bs-danger-bg-subtle: rgba(220, 38, 38, 0.10);
+  --bs-danger-border-subtle: rgba(220, 38, 38, 0.25);
+  --bs-info: #0284c7;
+  --bs-info-rgb: 2, 132, 199;
+  --bs-info-text-emphasis: #0369a1;
+  --bs-info-bg-subtle: rgba(2, 132, 199, 0.10);
+  --bs-info-border-subtle: rgba(2, 132, 199, 0.24);
+  --bs-secondary-bg-subtle: var(--rs-surface-2);
+  --bs-light-bg-subtle: var(--rs-surface-2);
+  --bs-link-color: var(--rs-accent);
+  --bs-link-hover-color: #1d4ed8;
+}
+
+html.dark,
+html.dark[data-app="rok-db"],
+html.dark body[data-app="rok-db"],
+[data-theme="dark"],
+[data-bs-theme="dark"] {
+  --rs-bg: #0a0b0e;
+  --rs-surface-1: #111318;
+  --rs-surface-2: #171a21;
+  --rs-surface-3: #1f242e;
+  --rs-border: rgba(255, 255, 255, 0.08);
+  --rs-border-strong: rgba(255, 255, 255, 0.15);
+  --rs-ink: #f2f4f8;
+  --rs-ink-2: #c5ccd9;
+  --rs-muted: #8b93a7;
+  --rs-subtle: #646d82;
+  --rs-cta-bg: #f2f4f8;
+  --rs-cta-ink: #0a0b0e;
+  --rs-accent: #5899ff;
+  --rs-accent-soft: rgba(88, 153, 255, 0.13);
+  --rs-brass: #d4a853;
+  --rs-brass-soft: rgba(212, 168, 83, 0.14);
+  --rs-ok: #34d399;
+  --rs-ok-soft: rgba(52, 211, 153, 0.13);
+  --rs-warn: #fbbf24;
+  --rs-warn-soft: rgba(251, 191, 36, 0.14);
+  --rs-danger: #f87171;
+  --rs-danger-soft: rgba(248, 113, 113, 0.14);
+  --rs-info: #60a5fa;
+  --rs-info-soft: rgba(96, 165, 250, 0.13);
+  --rs-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 10px 28px -14px rgba(0, 0, 0, 0.65);
+  --rs-shadow-lg: 0 24px 60px -18px rgba(0, 0, 0, 0.82);
+
+  /* Legacy --rois-* mirror */
+  --rois-bg: var(--rs-bg);
+  --rois-surface-1: var(--rs-surface-1);
+  --rois-surface-2: var(--rs-surface-2);
+  --rois-surface-3: var(--rs-surface-3);
+  --rois-border: var(--rs-border);
+  --rois-border-strong: var(--rs-border-strong);
+  --rois-text: var(--rs-ink);
+  --rois-text-muted: var(--rs-muted);
+  --rois-text-subtle: var(--rs-subtle);
+  --rois-accent: var(--rs-accent);
+  --rois-accent-2: var(--rs-brass);
+  --rois-accent-text: var(--rs-accent);
+  --rois-accent-bg: var(--rs-accent-soft);
+  --rois-accent-glow: 0 6px 20px -6px rgba(242, 244, 248, 0.22);
+  --rois-ok: var(--rs-ok);
+  --rois-warn: var(--rs-warn);
+  --rois-danger: var(--rs-danger);
+  --rois-info: var(--rs-info);
+
+  /* Complete Bootstrap 5.3 variable alignment (Dark) */
+  --bs-body-bg: var(--rs-bg);
+  --bs-body-bg-rgb: 10, 11, 14;
+  --bs-body-color: var(--rs-ink);
+  --bs-body-color-rgb: 242, 244, 248;
+  --bs-emphasis-color: var(--rs-ink);
+  --bs-emphasis-color-rgb: 242, 244, 248;
+  --bs-secondary-color: var(--rs-muted);
+  --bs-secondary-bg: var(--rs-surface-2);
+  --bs-tertiary-bg: var(--rs-surface-2);
+  --bs-tertiary-color: var(--rs-muted);
+  --bs-border-color: var(--rs-border);
+  --bs-border-color-translucent: var(--rs-border);
+  --bs-card-bg: var(--rs-surface-1);
+  --bs-card-color: var(--rs-ink);
+  --bs-card-border-color: var(--rs-border);
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--rs-ink);
+  --bs-table-border-color: var(--rs-border);
+  --bs-table-hover-bg: rgba(255, 255, 255, 0.035);
+  --bs-table-hover-color: var(--rs-ink);
+  --bs-table-striped-bg: rgba(255, 255, 255, 0.02);
+  --bs-table-striped-color: var(--rs-ink);
+  --bs-primary: #5899ff;
+  --bs-primary-rgb: 88, 153, 255;
+  --bs-primary-text-emphasis: #93c5fd;
+  --bs-primary-bg-subtle: rgba(88, 153, 255, 0.14);
+  --bs-primary-border-subtle: rgba(88, 153, 255, 0.28);
+  --bs-success: #34d399;
+  --bs-success-rgb: 52, 211, 153;
+  --bs-success-text-emphasis: #6ee7b7;
+  --bs-success-bg-subtle: rgba(52, 211, 153, 0.14);
+  --bs-success-border-subtle: rgba(52, 211, 153, 0.28);
+  --bs-warning: #fbbf24;
+  --bs-warning-rgb: 251, 191, 36;
+  --bs-warning-text-emphasis: #fde68a;
+  --bs-warning-bg-subtle: rgba(251, 191, 36, 0.15);
+  --bs-warning-border-subtle: rgba(251, 191, 36, 0.30);
+  --bs-danger: #f87171;
+  --bs-danger-rgb: 248, 113, 113;
+  --bs-danger-text-emphasis: #fca5a5;
+  --bs-danger-bg-subtle: rgba(248, 113, 113, 0.14);
+  --bs-danger-border-subtle: rgba(248, 113, 113, 0.28);
+  --bs-info: #60a5fa;
+  --bs-info-rgb: 96, 165, 250;
+  --bs-info-text-emphasis: #93c5fd;
+  --bs-info-bg-subtle: rgba(96, 165, 250, 0.14);
+  --bs-info-border-subtle: rgba(96, 165, 250, 0.28);
+  --bs-secondary-bg-subtle: rgba(255, 255, 255, 0.06);
+  --bs-light-bg-subtle: var(--rs-surface-2);
+  --bs-link-color: #7bb0ff;
+  --bs-link-hover-color: #a8cbff;
+}
+
+/* ---------- Base & Typography ---------- */
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+body[data-app="rok-db"],
+body.rok-studio-auth {
+  background-color: var(--rs-bg) !important;
+  color: var(--rs-ink) !important;
+  font-family: var(--rs-font-sans) !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 {
+  font-family: var(--rs-font-sans) !important;
+  color: var(--rs-ink);
+  letter-spacing: -0.024em;
+  font-weight: 700;
+}
+
+.rois-num, .font-monospace, code, kbd, pre, .num-cell,
+.table td.text-end, .table th.text-end {
+  font-family: var(--rs-font-mono) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Complete Dark/Light Utility Guard (Kills Black-on-Black & White-on-White!) ---------- */
+body[data-app="rok-db"] .card,
+body.rok-studio-auth .card {
+  background-color: var(--rs-surface-1) !important;
+  border: 1px solid var(--rs-border) !important;
+  color: var(--rs-ink) !important;
+  border-radius: var(--rs-radius-md) !important;
+  box-shadow: var(--rs-shadow-card) !important;
+  transform: none;
+}
+
+body[data-app="rok-db"] .card-header,
+body[data-app="rok-db"] .card-footer {
+  background-color: transparent !important;
+  border-color: var(--rs-border) !important;
+  color: var(--rs-ink) !important;
+}
+
+html.dark .bg-white,
+html.dark .card.bg-white,
+html.dark .card-header.bg-white {
+  background-color: var(--rs-surface-1) !important;
+  color: var(--rs-ink) !important;
+}
+
+html.dark .bg-light,
+html.dark .input-group-text.bg-light,
+html.dark .badge.bg-light,
+html.dark .table-light,
+html.dark .table-light > tr > th,
+html.dark .table-light > tr > td,
+html.dark .alert-light {
+  background-color: var(--rs-surface-2) !important;
+  color: var(--rs-ink) !important;
+  border-color: var(--rs-border) !important;
+}
+
+html.dark .text-dark,
+html.dark .text-black,
+html.dark .text-body,
+html.dark .link-dark {
+  color: var(--rs-ink) !important;
+}
+
+html.dark .text-muted,
+html.dark .text-secondary,
+html.dark .form-text {
+  color: var(--rs-muted) !important;
+}
+
+html.dark .text-primary { color: var(--rs-accent) !important; }
+html.dark .text-success { color: var(--rs-ok) !important; }
+html.dark .text-warning { color: var(--rs-warn) !important; }
+html.dark .text-danger  { color: var(--rs-danger) !important; }
+html.dark .text-info    { color: var(--rs-info) !important; }
+
+html.dark .border,
+html.dark .border-top,
+html.dark .border-bottom,
+html.dark .border-start,
+html.dark .border-end {
+  border-color: var(--rs-border) !important;
+}
+
+/* Fix Admin .stat-box black-on-black forever */
+.stat-box {
+  background: var(--rs-surface-1) !important;
+  border: 1px solid var(--rs-border) !important;
+  color: var(--rs-ink) !important;
+  border-radius: var(--rs-radius-md) !important;
+  padding: 15px 16px !important;
+  box-shadow: var(--rs-shadow-card) !important;
+  transition: border-color 180ms var(--rs-ease), transform 180ms var(--rs-ease);
+}
+.stat-box:hover {
+  border-color: var(--rs-border-strong) !important;
+}
+
+/* Fix Calculator .mode-card */
+.mode-card {
+  background: var(--rs-surface-2) !important;
+  border: 1px solid var(--rs-border-strong) !important;
+  border-radius: 10px !important;
+  color: var(--rs-ink) !important;
+  transition: border-color 160ms var(--rs-ease), background-color 160ms var(--rs-ease);
+}
+.mode-card:hover {
+  border-color: var(--rs-accent) !important;
+  background: var(--rs-surface-3) !important;
+}
+.mode-card.active {
+  border-color: var(--rs-accent) !important;
+  background: var(--rs-accent-soft) !important;
+}
+
+/* Fix Tables in BOTH Light & Dark (Kills White-on-White in /kalkulator) */
+body[data-app="rok-db"] .table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--rs-ink);
+  --bs-table-border-color: var(--rs-border);
+  --bs-table-hover-bg: var(--rs-surface-2);
+  --bs-table-hover-color: var(--rs-ink);
+  color: var(--rs-ink) !important;
+}
+body[data-app="rok-db"] .table > :not(caption) > * > * {
+  background-color: transparent !important;
+  color: var(--rs-ink) !important;
+  border-bottom-color: var(--rs-border) !important;
+  padding: 0.62rem 0.78rem;
+  vertical-align: middle;
+}
+body[data-app="rok-db"] .table thead th {
+  background-color: var(--rs-surface-2) !important;
+  color: var(--rs-muted) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--rs-border-strong) !important;
+}
+body[data-app="rok-db"] .table-hover > tbody > tr:hover > * {
+  background-color: rgba(128, 145, 175, 0.06) !important;
+}
+
+/* Fix Form Controls in BOTH Light & Dark (Kills Black Inputs on White Cards) */
+body[data-app="rok-db"] .form-control,
+body[data-app="rok-db"] .form-select,
+body.rok-studio-auth .form-control,
+body.rok-studio-auth .form-select {
+  background-color: var(--rs-surface-2) !important;
+  border: 1px solid var(--rs-border-strong) !important;
+  color: var(--rs-ink) !important;
+  border-radius: var(--rs-radius-sm) !important;
+  font-size: 13.5px;
+  transition: border-color 150ms var(--rs-ease), box-shadow 150ms var(--rs-ease), background-color 150ms var(--rs-ease);
+}
+body[data-app="rok-db"] .form-control::placeholder,
+body.rok-studio-auth .form-control::placeholder {
+  color: var(--rs-subtle) !important;
+  opacity: 0.9;
+}
+body[data-app="rok-db"] .form-control:focus,
+body[data-app="rok-db"] .form-select:focus,
+body.rok-studio-auth .form-control:focus,
+body.rok-studio-auth .form-select:focus {
+  background-color: var(--rs-surface-1) !important;
+  border-color: var(--rs-accent) !important;
+  color: var(--rs-ink) !important;
+  box-shadow: 0 0 0 3px var(--rs-accent-soft) !important;
+}
+body[data-app="rok-db"] .form-control:disabled,
+body[data-app="rok-db"] .form-control[readonly] {
+  opacity: 0.72;
+}
+body[data-app="rok-db"] .input-group-text,
+body.rok-studio-auth .input-group-text {
+  background-color: var(--rs-surface-2) !important;
+  border: 1px solid var(--rs-border-strong) !important;
+  color: var(--rs-muted) !important;
+}
+
+/* Modals, Dropdowns, Alerts, List Groups */
+.modal-content,
+.dropdown-menu,
+.offcanvas {
+  background-color: var(--rs-surface-1) !important;
+  border: 1px solid var(--rs-border-strong) !important;
+  color: var(--rs-ink) !important;
+  box-shadow: var(--rs-shadow-lg) !important;
+}
+.modal-header, .modal-footer {
+  border-color: var(--rs-border) !important;
+}
+.dropdown-item {
+  color: var(--rs-ink) !important;
+  border-radius: 6px;
+}
+.dropdown-item:hover, .dropdown-item:focus {
+  background-color: var(--rs-surface-2) !important;
+  color: var(--rs-ink) !important;
+}
+.dropdown-divider {
+  border-top-color: var(--rs-border) !important;
+}
+.list-group-item {
+  background-color: var(--rs-surface-1) !important;
+  color: var(--rs-ink) !important;
+  border-color: var(--rs-border) !important;
+}
+html.dark .btn-close {
+  filter: invert(1) grayscale(100%) brightness(185%);
+}
+html.dark .alert-success {
+  background-color: rgba(52, 211, 153, 0.12) !important;
+  border: 1px solid rgba(52, 211, 153, 0.25) !important;
+  color: #a7f3d0 !important;
+}
+html.dark .alert-danger {
+  background-color: rgba(248, 113, 113, 0.12) !important;
+  border: 1px solid rgba(248, 113, 113, 0.26) !important;
+  color: #fecaca !important;
+}
+html.dark .alert-warning {
+  background-color: rgba(251, 191, 36, 0.12) !important;
+  border: 1px solid rgba(251, 191, 36, 0.26) !important;
+  color: #fde68a !important;
+}
+html.dark .alert-info,
+html.dark .alert-secondary {
+  background-color: var(--rs-surface-2) !important;
+  border: 1px solid var(--rs-border-strong) !important;
+  color: var(--rs-ink-2) !important;
+}
+
+/* ---------- Refined Studio Button Hierarchy (Zero Purple Slop) ---------- */
+body[data-app="rok-db"] .btn,
+body.rok-studio-auth .btn {
+  font-family: var(--rs-font-sans) !important;
+  font-weight: 600;
+  border-radius: 9px;
+  letter-spacing: -0.005em;
+  transition: transform 130ms var(--rs-ease), background-color 150ms var(--rs-ease), border-color 150ms var(--rs-ease), color 150ms var(--rs-ease), opacity 150ms var(--rs-ease);
+}
+body[data-app="rok-db"] .btn:active,
+body.rok-studio-auth .btn:active {
+  transform: scale(0.985);
+}
+
+/* Crisp Alabaster Primary CTA (Dark) / Obsidian Primary CTA (Light) */
+body[data-app="rok-db"] .btn-primary,
+body.rok-studio-auth .btn-primary {
+  background: var(--rs-cta-bg) !important;
+  border: 1px solid var(--rs-cta-bg) !important;
+  color: var(--rs-cta-ink) !important;
+  box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.28) !important;
+}
+body[data-app="rok-db"] .btn-primary:hover,
+body[data-app="rok-db"] .btn-primary:focus,
+body.rok-studio-auth .btn-primary:hover,
+body.rok-studio-auth .btn-primary:focus {
+  opacity: 0.91;
+  background: var(--rs-cta-bg) !important;
+  color: var(--rs-cta-ink) !important;
+}
+
+/* Refined Dark Secondary Button (Never vanishes on obsidian bg!) */
+html.dark .btn-dark {
+  background: var(--rs-surface-3) !important;
+  border: 1px solid var(--rs-border-strong) !important;
+  color: var(--rs-ink) !important;
+}
+html.dark .btn-dark:hover {
+  background: #272d3a !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+  color: #ffffff !important;
+}
+
+/* Calm Semantic Solid & Outline Buttons */
+html.dark .btn-success {
+  background: #10b981 !important;
+  border-color: #10b981 !important;
+  color: #052017 !important;
+}
+html.dark .btn-danger {
+  background: #b92b36 !important;
+  border-color: rgba(248, 113, 113, 0.45) !important;
+  color: #ffffff !important;
+}
+html.dark .btn-danger:hover {
+  background: #cf333f !important;
+}
+html.dark .btn-outline-dark {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border-color: var(--rs-border-strong) !important;
+  color: var(--rs-ink) !important;
+}
+html.dark .btn-outline-dark:hover {
+  background: var(--rs-surface-3) !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  color: #ffffff !important;
+}
+html.dark .btn-warning {
+  background: var(--rs-brass) !important;
+  border-color: var(--rs-brass) !important;
+  color: #0a0b0e !important;
+}
+
+html.dark .btn-outline-secondary {
+  background: rgba(255, 255, 255, 0.03) !important;
+  border-color: var(--rs-border-strong) !important;
+  color: var(--rs-ink-2) !important;
+}
+html.dark .btn-outline-secondary:hover,
+html.dark .btn-outline-secondary.active {
+  background: var(--rs-surface-3) !important;
+  border-color: rgba(255, 255, 255, 0.26) !important;
+  color: var(--rs-ink) !important;
+}
+html.dark .btn-outline-primary {
+  background: rgba(88, 153, 255, 0.07) !important;
+  border-color: rgba(88, 153, 255, 0.30) !important;
+  color: #93c5fd !important;
+}
+html.dark .btn-outline-primary:hover,
+html.dark .btn-outline-primary.active {
+  background: rgba(88, 153, 255, 0.18) !important;
+  border-color: var(--rs-accent) !important;
+  color: #ffffff !important;
+}
+html.dark .btn-outline-danger {
+  background: rgba(248, 113, 113, 0.07) !important;
+  border-color: rgba(248, 113, 113, 0.28) !important;
+  color: #fca5a5 !important;
+}
+html.dark .btn-outline-danger:hover,
+html.dark .btn-outline-danger.active {
+  background: rgba(220, 38, 38, 0.25) !important;
+  color: #ffffff !important;
+}
+html.dark .btn-outline-success {
+  background: rgba(52, 211, 153, 0.07) !important;
+  border-color: rgba(52, 211, 153, 0.28) !important;
+  color: #6ee7b7 !important;
+}
+html.dark .btn-outline-warning {
+  background: rgba(212, 168, 83, 0.08) !important;
+  border-color: rgba(212, 168, 83, 0.32) !important;
+  color: #f3d285 !important;
+}
+
+/* Badges: Kill bright purple bg-primary badges -> Calm Obsidian Steel/Brass */
+body[data-app="rok-db"] .badge.bg-primary {
+  background-color: var(--rs-accent-soft) !important;
+  color: var(--rs-accent) !important;
+  border: 1px solid rgba(88, 153, 255, 0.28) !important;
+}
+body[data-app="rok-db"] .badge.bg-danger {
+  background-color: var(--rs-danger-soft) !important;
+  color: var(--rs-danger) !important;
+  border: 1px solid rgba(248, 113, 113, 0.28) !important;
+}
+body[data-app="rok-db"] .badge.bg-success {
+  background-color: var(--rs-ok-soft) !important;
+  color: var(--rs-ok) !important;
+  border: 1px solid rgba(52, 211, 153, 0.28) !important;
+}
+body[data-app="rok-db"] .badge.bg-warning {
+  background-color: var(--rs-brass-soft) !important;
+  color: var(--rs-brass) !important;
+  border: 1px solid rgba(212, 168, 83, 0.32) !important;
+}
+body[data-app="rok-db"] .badge.bg-dark {
+  background-color: var(--rs-surface-3) !important;
+  color: var(--rs-ink) !important;
+  border: 1px solid var(--rs-border-strong) !important;
+}
+html.dark body[data-app="rok-db"] .badge.bg-secondary-subtle,
+html.dark body[data-app="rok-db"] .badge.bg-light,
+html.dark body[data-app="rok-db"] .badge.bg-white,
+html.dark body[data-app="rok-db"] .badge.text-bg-light,
+html.dark body[data-app="rok-db"] .badge.text-bg-secondary {
+  background-color: var(--rs-surface-3) !important;
+  color: var(--rs-ink-2) !important;
+  border: 1px solid var(--rs-border) !important;
+}
+
+/* Nav pills: Clean obsidian active pill instead of purple gradient */
+body[data-app="rok-db"] .nav-pills .nav-link {
+  color: var(--rs-muted) !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: 9px !important;
+  font-weight: 600;
+}
+body[data-app="rok-db"] .nav-pills .nav-link:hover {
+  background: var(--rs-surface-2) !important;
+  color: var(--rs-ink) !important;
+}
+body[data-app="rok-db"] .nav-pills .nav-link.active,
+html.dark body[data-app="rok-db"] .nav-pills .nav-link.active {
+  background: var(--rs-cta-bg) !important;
+  color: var(--rs-cta-ink) !important;
+  border-color: var(--rs-cta-bg) !important;
+  box-shadow: none !important;
+}
+
+/* ---------- Unified Architectural Studio Sidebar & Shell ---------- */
+body.rois-shell-body[data-app="rok-db"] .rs-sidebar {
+  width: 236px !important;
+  background: var(--rs-surface-1) !important;
+  border-right: 1px solid var(--rs-border) !important;
+  box-shadow: none !important;
+  padding: 12px 10px 10px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  z-index: 1040 !important;
+}
+
+html.sidebar-collapsed body.rois-shell-body[data-app="rok-db"] .rs-sidebar {
+  width: 68px !important;
+}
+
+body.rois-shell-body[data-app="rok-db"] .rs-sb-head {
+  padding: 2px 4px 10px !important;
+  border-bottom: 1px solid var(--rs-border) !important;
+  margin-bottom: 4px !important;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+body.rois-shell-body[data-app="rok-db"] .rs-brand-dot {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 8px !important;
+  background: linear-gradient(145deg, #d4a853 0%, #8c6623 100%) !important;
+  color: #0a0b0e !important;
+  font-weight: 800 !important;
+  font-size: 13px !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px -2px rgba(212, 168, 83, 0.35);
+}
+
+body.rois-shell-body[data-app="rok-db"] .rs-brand {
+  color: var(--rs-ink) !important;
+  font-weight: 800 !important;
+  font-size: 15px !important;
+  letter-spacing: -0.025em;
+  text-decoration: none !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+body.rois-shell-body[data-app="rok-db"] .rs-brand .accent {
+  color: var(--rs-brass) !important;
+}
+
+body.rois-shell-body[data-app="rok-db"] .rs-toggle-btn {
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 8px !important;
+  background: var(--rs-surface-2) !important;
+  border: 1px solid var(--rs-border) !important;
+  color: var(--rs-muted) !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 !important;
+}
+body.rois-shell-body[data-app="rok-db"] .rs-toggle-btn:hover {
+  color: var(--rs-ink) !important;
+  border-color: var(--rs-border-strong) !important;
+}
+
+body.rois-shell-body[data-app="rok-db"] .rs-group-label {
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--rs-subtle) !important;
+  padding: 10px 10px 4px !important;
+}
+
+html.dark body.rois-shell-body[data-app="rok-db"] #rsSidebar .rs-link,
+body.rois-shell-body[data-app="rok-db"] #rsSidebar .rs-link {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 11px !important;
+  border-radius: 9px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--rs-muted) !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  text-decoration: none !important;
+  position: relative;
+  transition: background-color 140ms var(--rs-ease), color 140ms var(--rs-ease), border-color 140ms var(--rs-ease);
+}
+html.dark body.rois-shell-body[data-app="rok-db"] #rsSidebar .rs-link:hover,
+body.rois-shell-body[data-app="rok-db"] #rsSidebar .rs-link:hover {
+  background: var(--rs-surface-2) !important;
+  color: var(--rs-ink) !important;
+}
+html.dark body.rois-shell-body[data-app="rok-db"] #rsSidebar .rs-link.is-active,
+body.rois-shell-body[data-app="rok-db"] #rsSidebar .rs-link.is-active {
+  background: var(--rs-surface-2) !important;
+  border-color: var(--rs-border-strong) !important;
+  color: var(--rs-ink) !important;
+  box-shadow: none !important;
+}
+body.rois-shell-body[data-app="rok-db"] #rsSidebar .rs-link.is-active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--rs-brass);
+}
+html.dark body.rois-shell-body[data-app="rok-db"] #rsSidebar .rs-link.is-eco,
+body.rois-shell-body[data-app="rok-db"] #rsSidebar .rs-link.is-eco {
+  background: rgba(88, 153, 255, 0.08) !important;
+  border-color: rgba(88, 153, 255, 0.22) !important;
+  color: var(--rs-accent) !important;
+}
+html.dark body.rois-shell-body[data-app="rok-db"] #rsSidebar .rs-link.is-eco:hover,
+body.rois-shell-body[data-app="rok-db"] #rsSidebar .rs-link.is-eco:hover {
+  background: rgba(88, 153, 255, 0.14) !important;
+}
+
+/* Compact Sidebar Footer (No more 3 stacked boxes!) */
+body.rois-shell-body[data-app="rok-db"] .rs-sb-foot {
+  margin-top: auto !important;
+  padding-top: 10px !important;
+  border-top: 1px solid var(--rs-border) !important;
+  display: flex !important;
+  flex-direction: column;
+  gap: 8px;
+}
+.rs-user-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--rs-surface-2);
+  border: 1px solid var(--rs-border);
+}
+.rs-user-row .rs-user-avatar {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 8px !important;
+  background: linear-gradient(135deg, #2b3446, #181d28) !important;
+  border: 1px solid rgba(212, 168, 83, 0.35) !important;
+  color: var(--rs-brass) !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.rs-user-row .rs-user-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--rs-ink);
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rs-user-row .rs-user-role {
+  font-size: 10.5px;
+  color: var(--rs-muted);
+}
+.rs-foot-icon-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.rs-foot-icon-btn {
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--rs-border);
+  background: var(--rs-surface-2);
+  color: var(--rs-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0 6px;
+  transition: background-color 140ms var(--rs-ease), color 140ms var(--rs-ease), border-color 140ms var(--rs-ease);
+}
+.rs-foot-icon-btn:hover {
+  background: var(--rs-surface-3);
+  border-color: var(--rs-border-strong);
+  color: var(--rs-ink);
+}
+.rs-foot-icon-btn.is-danger:hover {
+  background: var(--rs-danger-soft);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: var(--rs-danger);
+}
+html.sidebar-collapsed .rs-foot-icon-row {
+  grid-template-columns: 1fr;
+}
+
+/* Main Content Area Alignment */
+@media (min-width: 1024px) {
+  body.rois-shell-body[data-app="rok-db"] .content {
+    margin-left: 236px !important;
+    padding: 22px 28px 36px !important;
+    max-width: calc(100vw - 236px);
+  }
+  html.sidebar-collapsed body.rois-shell-body[data-app="rok-db"] .content {
+    margin-left: 68px !important;
+    max-width: calc(100vw - 68px);
+  }
+}
+
+/* Mobile Header + Thumb-First Bottom Dock */
+body[data-app="rok-db"] .rs-mobile-trigger {
+  background: var(--rs-surface-1) !important;
+  border-bottom: 1px solid var(--rs-border) !important;
+  color: var(--rs-ink) !important;
+  backdrop-filter: blur(12px);
+}
+body[data-app="rok-db"] nav.rs-mobile-dock {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  body[data-app="rok-db"] .content {
+    margin-left: 0 !important;
+    padding: 58px 14px 92px !important;
+    max-width: 100vw !important;
+  }
+  body[data-app="rok-db"] .rs-studio-hero {
+    padding: 18px 16px;
+  }
+  body[data-app="rok-db"] .btn:not(.btn-close):not(.btn-xs) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 38px !important;
+  }
+  body[data-app="rok-db"] nav.rs-mobile-dock {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1030;
+    background: color-mix(in srgb, var(--rs-surface-1) 94%, transparent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid var(--rs-border-strong);
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    gap: 2px;
+  }
+  html.dark body[data-app="rok-db"] nav.rs-mobile-dock a,
+  body[data-app="rok-db"] nav.rs-mobile-dock a {
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 46px;
+    border-radius: 10px;
+    color: var(--rs-muted) !important;
+    text-decoration: none !important;
+    font-size: 10px;
+    font-weight: 600;
+    transition: background-color 140ms var(--rs-ease), color 140ms var(--rs-ease);
+  }
+  body[data-app="rok-db"] nav.rs-mobile-dock a i {
+    font-size: 17px;
+    line-height: 1;
+  }
+  html.dark body[data-app="rok-db"] nav.rs-mobile-dock a.is-active,
+  body[data-app="rok-db"] nav.rs-mobile-dock a.is-active {
+    background: var(--rs-surface-2) !important;
+    color: var(--rs-brass) !important;
+  }
+}
+
+/* ---------- Bespoke Studio Hero Banner & Ambient Media ---------- */
+.rs-studio-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--rs-radius-lg);
+  border: 1px solid var(--rs-border);
+  background: var(--rs-surface-1);
+  padding: 22px 24px;
+  margin-bottom: 18px;
+  box-shadow: var(--rs-shadow-card);
+  isolation: isolate;
+}
+.rs-hero-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+  opacity: 0.72;
+  z-index: -2;
+  pointer-events: none;
+  transition: transform 600ms var(--rs-ease);
+}
+html:not(.dark) .rs-hero-bg {
+  opacity: 0.16;
+  filter: saturate(0.85) contrast(1.05);
+}
+.rs-studio-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(95deg, var(--rs-surface-1) 0%, rgba(17, 19, 24, 0.90) 46%, rgba(17, 19, 24, 0.34) 100%);
+  z-index: -1;
+  pointer-events: none;
+}
+html:not(.dark) .rs-studio-hero::before {
+  background: linear-gradient(95deg, rgba(255, 255, 255, 0.97) 0%, rgba(255, 255, 255, 0.88) 54%, rgba(255, 255, 255, 0.35) 100%);
+}
+.rs-cinema-sheen {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(520px circle at var(--mx, 78%) var(--my, 30%), rgba(212, 168, 83, 0.10), transparent 62%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.rs-hero-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.rs-hero-copy {
+  max-width: 620px;
+}
+.rs-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rs-brass);
+  margin-bottom: 6px;
+}
+.rs-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rs-ok);
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.22);
+  display: inline-block;
+}
+.rs-hero-title {
+  font-size: clamp(1.25rem, 2.2vw, 1.6rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin: 0 0 4px;
+  color: var(--rs-ink);
+}
+.rs-hero-sub {
+  font-size: 13px;
+  color: var(--rs-muted);
+  margin: 0;
+  line-height: 1.45;
+}
+.rs-hero-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Interactive GPU WebGL 3D Stage inside Hero */
+.rs-hero-3d-wrap {
+  position: relative;
+  width: 196px;
+  height: 122px;
+  border-radius: 14px;
+  border: 1px solid var(--rs-border-strong);
+  background: radial-gradient(circle at 50% 45%, rgba(212, 168, 83, 0.10), rgba(10, 11, 14, 0.72));
+  overflow: hidden;
+  flex-shrink: 0;
+}
+html:not(.dark) .rs-hero-3d-wrap {
+  background: radial-gradient(circle at 50% 45%, rgba(37, 99, 235, 0.09), rgba(15, 23, 42, 0.06));
+}
+.rs-hero-3d-wrap canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+}
+.rs-hero-3d-wrap canvas:active { cursor: grabbing; }
+.rs-3d-switcher {
+  position: absolute;
+  left: 8px;
+  bottom: 7px;
+  display: inline-flex;
+  gap: 4px;
+  background: rgba(10, 11, 14, 0.72);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  padding: 2px 4px;
+  z-index: 3;
+}
+.rs-3d-switcher button {
+  border: 0;
+  background: transparent;
+  color: #9ba5bc;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 140ms, color 140ms;
+}
+.rs-3d-switcher button.is-active,
+.rs-3d-switcher button:hover {
+  background: rgba(242, 244, 248, 0.16);
+  color: #f2f4f8;
+}
+
+/* Tactile 3D Tilt Cards */
+.rs-tilt {
+  transition: transform 220ms var(--rs-ease), border-color 200ms var(--rs-ease), box-shadow 200ms var(--rs-ease);
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+/* ---------- Jadwal Farm & Akun Operational Quiet Polish ---------- */
+#kd-card-container .card {
+  transition: border-color 180ms var(--rs-ease), box-shadow 180ms var(--rs-ease);
+}
+#kd-card-container .card:hover {
+  transform: none !important;
+  border-color: var(--rs-border-strong) !important;
+}
+#kd-card-container .form-adjust-log .btn-xs {
+  opacity: 0.76;
+  border-radius: 6px !important;
+  padding: 0.16rem 0.42rem !important;
+  font-size: 11px !important;
+  min-width: 26px;
+}
+#kd-card-container .card:hover .form-adjust-log .btn-xs,
+#kd-card-container .form-adjust-log .btn-xs:focus-visible {
+  opacity: 1;
+}
+
+/* Command Palette Studio Polish (Kill purple accent) */
+.rois-cmd-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1090;
+  background: rgba(4, 5, 8, 0.72);
+  backdrop-filter: blur(8px);
+  display: none;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh 16px 24px;
+}
+.rois-cmd-backdrop.open { display: flex; }
+.rois-cmd-dialog {
+  width: 100%;
+  max-width: 520px;
+  border-radius: 16px;
+  background: var(--rs-surface-1);
+  border: 1px solid var(--rs-border-strong);
+  box-shadow: var(--rs-shadow-lg);
+  overflow: hidden;
+}
+.rois-cmd-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--rs-border);
+  color: var(--rs-muted);
+}
+.rois-cmd-input {
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--rs-ink);
+  font-size: 14.5px;
+  font-family: var(--rs-font-sans);
+}
+.rois-cmd-kbd {
+  font-family: var(--rs-font-mono);
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--rs-surface-2);
+  border: 1px solid var(--rs-border);
+  color: var(--rs-muted);
+}
+.rois-cmd-list {
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 6px;
+}
+.rois-cmd-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 0;
+  background: transparent;
+  color: var(--rs-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.rois-cmd-item[aria-selected="true"],
+.rois-cmd-item:hover {
+  background: var(--rs-surface-2);
+}
+.rois-cmd-meta {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--rs-muted);
+  font-family: var(--rs-font-mono);
+}
+
+/* Accessible Focus Ring */
+:focus-visible {
+  outline: 2px solid var(--rs-accent) !important;
+  outline-offset: 2px;
+}
+
+/* Studio Toast Stack */
+#rokToastStack {
+  position: fixed;
+  right: 18px;
+  bottom: 20px;
+  z-index: 1095;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+@media (max-width: 1023px) {
+  #rokToastStack { bottom: 82px; right: 12px; left: 12px; }
+}
+.rok-toast-item {
+  pointer-events: auto;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--rs-surface-1);
+  border: 1px solid var(--rs-border-strong);
+  color: var(--rs-ink);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: var(--rs-shadow-lg);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Reduced Motion Respect */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .rs-tilt { transform: none !important; }
+}
+
+body[data-app="rok-db"] .rounded-circle { flex-shrink: 0; }
