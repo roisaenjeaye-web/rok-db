@@ -32,7 +32,7 @@
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/shared/rois-shell.css?v=20261229v6">
     <link rel="stylesheet" href="/shared/rois-mobile.css?v=20261229m3">
-    <link rel="stylesheet" href="/shared/rois-motion.css?v=20261229a1">
+    <link rel="stylesheet" href="/shared/rois-motion.css?v=20261229a2">
     <script>try{if(localStorage.getItem("rois_sidebar_collapsed")==="1")document.documentElement.classList.add("sidebar-collapsed");}catch(e){}</script>
 </head>
 <body class="rois-theme-app rois-has-ecobar rois-shell-body" data-app="rok-db">
@@ -1238,6 +1238,6 @@
 })();
 </script>
 <x-rois.command-palette app="rok-db" />
-<script src="/shared/rois-shell.js?v=20261229m3"></script>
+<script src="/shared/rois-shell.js?v=20261229m4"></script>
 </body>
 </html>

@@ -62,6 +62,12 @@ class SsoController extends Controller
             }
         } catch (Throwable) {}
 
-        return redirect('/stok')->header('Cache-Control', 'no-store, private');
+        $allowedNext = ['/stok', '/general', '/eco', '/operations', '/developer', '/admin'];
+        $next = trim((string) $request->query('next', '/stok'));
+        if (! in_array($next, $allowedNext, true)) {
+            $next = '/stok';
+        }
+
+        return redirect($next)->header('Cache-Control', 'no-store, private');
     }
 }
