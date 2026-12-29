@@ -6,8 +6,8 @@
 @media (min-width: 992px) {
     .mobile-header { display: none !important; }
     .mobile-bottom-nav { display: none !important; }
-    .sidebar { display: flex !important; width: 250px !important; position: fixed !important; }
-    .content { margin-left: 250px !important; padding: 30px !important; }
+    /* handled by rois-shell.css */
+    /* handled by rois-shell.css */
 }
 
 /* Mobile & Tablet (< 992px) */
@@ -18,8 +18,8 @@
     }
 
     body {
-        padding-top: 58px !important;
-        padding-bottom: 72px !important;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
     }
 
     /* Header Mobile di Atas */
