@@ -52,8 +52,11 @@
             <a href="/admin" class="rs-link {{ $activeNav === 'admin' ? 'is-active' : '' }}" title="Panel Admin">
                 <i class="bi bi-shield-lock"></i><span class="rs-hide-collapsed">Panel Admin</span>
             </a>
-            <a href="http://31.58.231.46:8082/dashboard" class="rs-link" title="Kembali ke rois-os">
-                <i class="bi bi-arrow-left-circle"></i><span class="rs-hide-collapsed">← rois-os</span>
+            <a href="http://31.58.231.46:8082/dashboard" class="rs-link" style="background:rgba(99,102,241,0.14);border-color:rgba(129,140,248,0.35);color:#a5b4fc;font-weight:600;" title="Kembali ke rois-os">
+                <i class="bi bi-arrow-left-circle-fill"></i><span class="rs-hide-collapsed">Kembali ke rois-os</span>
+            </a>
+            <a href="http://31.58.231.46:8082/command" class="rs-link" title="Command Center">
+                <i class="bi bi-cpu"></i><span class="rs-hide-collapsed">Command Center</span>
             </a>
         @endif
     </nav>
