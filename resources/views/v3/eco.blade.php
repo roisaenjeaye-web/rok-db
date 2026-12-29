@@ -40,7 +40,7 @@
             border-radius: 16px;
         }
     </style>
-    <link rel="stylesheet" href="/shared/rois-shell.css?v=20261229v4">
+    <link rel="stylesheet" href="/shared/rois-shell.css?v=20261229v5">
     <link rel="stylesheet" href="/shared/rois-mobile.css?v=20261229m2">
     <script>try{if(localStorage.getItem("rois_sidebar_collapsed")==="1")document.documentElement.classList.add("sidebar-collapsed");}catch(e){}</script>
 </head>

@@ -23,13 +23,20 @@
     <link rel="stylesheet" href="/css/rois-design-system.css?v=20261229v3">
     <script>(function(){try{var t=localStorage.getItem('rois_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}})();</script>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/shared/rois-shell.css?v=20261229v4">
+    <link rel="stylesheet" href="/shared/rois-shell.css?v=20261229v5">
     <link rel="stylesheet" href="/shared/rois-mobile.css?v=20261229m2">
     <script>try{if(localStorage.getItem("rois_sidebar_collapsed")==="1")document.documentElement.classList.add("sidebar-collapsed");}catch(e){}</script>
 </head>
 <body class="rois-theme-app rois-has-ecobar rois-shell-body" data-app="rok-db">
 <a href="#rois-main-content" class="rois-skip-link">Lewati ke konten utama</a>
 @include('partials.rok-sidebar', ['activeNav' => 'riwayat', 'pageTitle' => 'Riwayat Order'])
+
+@php
+    $totalKas = $orders->where('status', 'completed')->sum('total_price');
+    $pendingOrders = $orders->where('status', 'pending');
+    $completedOrders = $orders->where('status', 'completed');
+    $kingdoms = $kingdoms ?? collect();
+@endphp
 
 <div class="content">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">

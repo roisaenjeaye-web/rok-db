@@ -26,7 +26,7 @@
     <link rel="stylesheet" href="/shared/rois-bootstrap-bridge.css?v=20261228v2">
     <link rel="stylesheet" href="/css/rois-design-system.css?v=20261229v3">
     <script>(function(){try{var t=localStorage.getItem('rois_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}})();</script>
-    <link rel="stylesheet" href="/shared/rois-shell.css?v=20261229v4">
+    <link rel="stylesheet" href="/shared/rois-shell.css?v=20261229v5">
     <link rel="stylesheet" href="/shared/rois-mobile.css?v=20261229m2">
     <script>try{if(localStorage.getItem("rois_sidebar_collapsed")==="1")document.documentElement.classList.add("sidebar-collapsed");}catch(e){}</script>
 </head>
@@ -34,6 +34,7 @@
 <a href="#rois-main-content" class="rois-skip-link">Lewati ke konten utama</a>
 @include('partials.rok-sidebar', ['activeNav' => 'akun', 'pageTitle' => 'Akun & Farm'])
 
+@php $isAdmin = $isAdmin ?? false; @endphp
 <div class="content" id="akunContentRoot" data-existing-emails="{{ json_encode($accounts->mapWithKeys(fn($a) => [strtolower(trim($a->email)) => $a->id])) }}">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
