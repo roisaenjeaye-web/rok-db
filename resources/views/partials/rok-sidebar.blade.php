@@ -87,3 +87,4 @@
         @endauth
     </div>
 </aside>
+<script>(function(){try{var n=document.querySelector('#rsSidebar .rs-sb-nav');if(!n)return;var k='rois_sb_scroll_web1',y=sessionStorage.getItem(k);if(y!==null){n.scrollTop=parseInt(y,10)||0;}else{var a=n.querySelector('.is-active');if(a&&a.scrollIntoView)a.scrollIntoView({block:'center'});}n.addEventListener('scroll',function(){try{sessionStorage.setItem(k,String(n.scrollTop));}catch(e){}},{passive:true});n.addEventListener('click',function(){try{sessionStorage.setItem(k,String(n.scrollTop));}catch(e){}},true);}catch(e){}})();</script>
