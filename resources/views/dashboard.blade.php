@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-app="rok-db">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,14 +7,17 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/shared/rois-tokens.css?v=20261228v2">
+    <link rel="stylesheet" href="/shared/rois-tokens.css?v=20261229v3">
     <link rel="stylesheet" href="/shared/rois-bootstrap-bridge.css?v=20261228v2">
-    <link rel="stylesheet" href="/css/rois-design-system.css?v=20261228v2">
+    <link rel="stylesheet" href="/css/rois-design-system.css?v=20261229v3">
     <script>(function(){try{var t=localStorage.getItem('rois_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}})();</script>
+    <link rel="stylesheet" href="/shared/rois-shell.css?v=20261229v4">
+    <script>try{if(localStorage.getItem("rois_sidebar_collapsed")==="1")document.documentElement.classList.add("sidebar-collapsed");}catch(e){}</script>
 </head>
-<body class="rois-theme-app">
+<body class="rois-theme-app rois-shell-body" data-app="rok-db">
+@include('partials.rok-sidebar', ['activeNav' => 'stok', 'pageTitle' => 'Ringkasan'])
+<div class="rois-shell-main">
 <a href="#rois-main-content" class="rois-skip-link">Lewati ke konten utama</a>
-<x-rois.eco-bar active="eco" />
 <div class="container py-4" id="rois-main-content" style="max-width: 1120px;">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-3 border-bottom">
         <div>
@@ -65,6 +68,8 @@
         <div class="col-md-4"><a href="https://email-aja.vercel.app" target="_blank" rel="noopener" class="card p-3 text-decoration-none h-100"><div class="fw-bold"><i class="bi bi-envelope-paper me-1"></i>email-aja</div><div class="small text-secondary mt-1">Aplikasi email automation &amp; finder (Vercel).</div></a></div>
     </div>
 </div>
+</div>
 <x-rois.command-palette app="rok-db" />
+<script src="/shared/rois-shell.js?v=20261229v3"></script>
 </body>
 </html>
