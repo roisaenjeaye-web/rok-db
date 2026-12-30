@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-app="rok-db">
+<html lang="id" class="dark" data-theme="dark" data-bs-theme="dark" data-app="rok-db">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -93,11 +93,10 @@
     <link rel="stylesheet" href="/shared/rois-tokens.css?v=20261229v3">
     <link rel="stylesheet" href="/shared/rois-bootstrap-bridge.css?v=20261228v2">
     <link rel="stylesheet" href="/css/rois-design-system.css?v=20261229v3">
-    <script>(function(){try{var t=localStorage.getItem('rois_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}})();</script>
-    <link rel="stylesheet" href="/shared/rois-shell.css?v=20261229v6">
+<link rel="stylesheet" href="/shared/rois-shell.css?v=20261229v6">
     <link rel="stylesheet" href="/shared/rois-mobile.css?v=20261229m3">
-    <link rel="stylesheet" href="/shared/rois-motion.css?v=20261229a2">
-    <script>try{if(localStorage.getItem("rois_sidebar_collapsed")==="1")document.documentElement.classList.add("sidebar-collapsed");}catch(e){}</script>
+<script>try{if(localStorage.getItem("rois_sidebar_collapsed")==="1")document.documentElement.classList.add("sidebar-collapsed");}catch(e){}</script>
+    @include('partials.rok-studio-head')
 </head>
 <body class="rois-theme-app rois-has-ecobar rois-shell-body" data-app="rok-db">
 <a href="#rois-main-content" class="rois-skip-link">Lewati ke konten utama</a>
@@ -107,24 +106,18 @@
 <!-- Main Content -->
 <div class="content">
 
-    <!-- Header Halaman -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h3 class="fw-bold text-dark m-0">Panel Kontrol Admin</h3>
-            <p class="text-muted small mb-0">Kelola pengguna, hak akses admin, dan penyesuaian log macul karakter</p>
-        </div>
-        <div class="d-flex align-items-center gap-2">
-            <span class="badge bg-primary px-2 py-1" style="font-size: 11px;">
-                <i class="bi bi-people me-1"></i> {{ $users->count() }} User
-            </span>
-            <button type="button" class="btn btn-outline-secondary btn-sm btn-satset-refresh" title="Refresh Data Terbaru">
-                <i class="bi bi-arrow-clockwise me-1"></i><span class="d-none d-sm-inline">Refresh</span>
-            </button>
-            <a href="/stok" class="btn btn-outline-primary btn-sm">
-                <i class="bi bi-box-seam me-1"></i> Dashboard Stok
-            </a>
-        </div>
-    </div>
+    @include('partials.rok-hero', [
+        'heroImage' => '/media/rok-calc.jpg',
+        'eyebrow' => 'Otoritas Administrator · RBAC Terisolasi',
+        'title' => 'Panel Kontrol Admin',
+        'subtitle' => 'Audit aktivitas anti-kecurangan, ekspor Excel 7-sheet, manajemen user, kuota operator, dan pengaturan Auto-WA.',
+        'shape3d' => 'toroid',
+        'mood3d' => 'calm',
+        'canvasId' => 'rokAdmin3D',
+        'actionsHtml' => '<span class="badge bg-primary px-3 py-2 rois-num"><i class="bi bi-people me-1"></i>' . $users->count() . ' User</span>'
+            . '<button type="button" class="btn btn-outline-secondary btn-sm btn-satset-refresh" title="Refresh Data Terbaru"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>'
+            . '<a href="/stok" class="btn btn-outline-primary btn-sm"><i class="bi bi-box-seam me-1"></i>Dashboard Stok</a>',
+    ])
 
     <!-- Alert Flash -->
     @if(session('success'))
@@ -145,7 +138,7 @@
     <!-- Simple Modern Stats Row (HP & Desktop Friendly) -->
     <div class="row g-2 mb-3">
         <div class="col-6 col-lg-3">
-            <div class="stat-box">
+            <div class="stat-box rs-tilt">
                 <div class="stat-icon bg-primary-subtle text-primary">
                     <i class="bi bi-people-fill"></i>
                 </div>
@@ -156,7 +149,7 @@
             </div>
         </div>
         <div class="col-6 col-lg-3">
-            <div class="stat-box">
+            <div class="stat-box rs-tilt">
                 <div class="stat-icon bg-warning-subtle text-warning">
                     <i class="bi bi-shield-check"></i>
                 </div>
@@ -167,7 +160,7 @@
             </div>
         </div>
         <div class="col-6 col-lg-3">
-            <div class="stat-box">
+            <div class="stat-box rs-tilt">
                 <div class="stat-icon bg-info-subtle text-info">
                     <i class="bi bi-person-badge-fill"></i>
                 </div>
@@ -178,7 +171,7 @@
             </div>
         </div>
         <div class="col-6 col-lg-3">
-            <div class="stat-box">
+            <div class="stat-box rs-tilt">
                 <div class="stat-icon bg-success-subtle text-success">
                     <i class="bi bi-hammer"></i>
                 </div>

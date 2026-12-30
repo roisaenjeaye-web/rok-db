@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-app="rok-db">
+<html lang="id" class="dark" data-theme="dark" data-bs-theme="dark" data-app="rok-db">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -17,21 +17,23 @@
     <link rel="stylesheet" href="/shared/rois-tokens.css?v=20261229v3">
     <link rel="stylesheet" href="/shared/rois-bootstrap-bridge.css?v=20261228v2">
     <link rel="stylesheet" href="/css/rois-design-system.css?v=20261229v3">
-    <script>(function(){try{var t=localStorage.getItem('rois_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}})();</script>
-    <link rel="stylesheet" href="/shared/rois-shell.css?v=20261229v6">
+<link rel="stylesheet" href="/shared/rois-shell.css?v=20261229v6">
     <link rel="stylesheet" href="/shared/rois-mobile.css?v=20261229m3">
-    <link rel="stylesheet" href="/shared/rois-motion.css?v=20261229a2">
-    <script>try{if(localStorage.getItem("rois_sidebar_collapsed")==="1")document.documentElement.classList.add("sidebar-collapsed");}catch(e){}</script>
+<script>try{if(localStorage.getItem("rois_sidebar_collapsed")==="1")document.documentElement.classList.add("sidebar-collapsed");}catch(e){}</script>
+    @include('partials.rok-studio-head')
 </head>
 <body class="rois-theme-app rois-has-ecobar rois-shell-body" data-app="rok-db">
 <a href="#rois-main-content" class="rois-skip-link">Lewati ke konten utama</a>
 @include('partials.rok-sidebar', ['activeNav' => 'stok', 'pageTitle' => 'Edit Kingdom'])
 
 <div class="content">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h3 class="fw-bold text-dark m-0">Edit Stok Kingdom <span class="text-primary">#{{ $kingdom->kd_number }}</span></h3>
-        <a href="/stok" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i> Kembali</a>
-    </div>
+    @include('partials.rok-hero', [
+        'heroImage' => '/media/rok-vault.jpg',
+        'eyebrow' => 'Update Cadangan Resource',
+        'title' => 'Edit Stok Kingdom #' . $kingdom->kd_number,
+        'subtitle' => 'Perbarui jeda cooldown panen dan angka stok Food, Wood, Stone, serta Gold secara langsung.',
+        'actionsHtml' => '<a href="/stok" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Kembali ke Stok</a>',
+    ])
 
     @if($errors->any())
         <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm" role="alert">

@@ -11,6 +11,14 @@
         <i class="bi bi-list"></i>
     </button>
     <span class="rs-mobile-title">{{ $pageTitle }}</span>
+    <div class="ms-auto d-flex align-items-center gap-1">
+        <button type="button" class="rs-toggle-btn" onclick="window.roisOpenCmdPalette && window.roisOpenCmdPalette()" aria-label="Cari Cepat">
+            <i class="bi bi-search"></i>
+        </button>
+        <button type="button" class="rs-toggle-btn" onclick="roisToggleTheme()" aria-label="Ganti Tema">
+            <i class="bi bi-sun-fill" data-theme-icon></i>
+        </button>
+    </div>
 </div>
 
 <div id="rsBackdrop" class="rs-backdrop" onclick="roisCloseMobileSidebar()"></div>
@@ -48,12 +56,12 @@
         </a>
 
         @if($isAdminUser)
-            <div class="rs-group-label rs-hide-collapsed">Khusus Admin</div>
+            <div class="rs-group-label rs-hide-collapsed">Kontrol Admin</div>
             <a href="/admin" class="rs-link {{ $activeNav === 'admin' ? 'is-active' : '' }}" title="Panel Admin">
                 <i class="bi bi-shield-lock"></i><span class="rs-hide-collapsed">Panel Admin</span>
             </a>
-            <a href="http://31.58.231.46:8082/dashboard" class="rs-link" style="background:rgba(99,102,241,0.14);border-color:rgba(129,140,248,0.35);color:#a5b4fc;font-weight:600;" title="Kembali ke rois-os">
-                <i class="bi bi-arrow-left-circle-fill"></i><span class="rs-hide-collapsed">Kembali ke rois-os</span>
+            <a href="http://31.58.231.46:8082/dashboard" class="rs-link is-eco" title="Kembali ke rois-os">
+                <i class="bi bi-arrow-left-circle"></i><span class="rs-hide-collapsed">Kembali ke rois-os</span>
             </a>
             <a href="http://31.58.231.46:8082/command" class="rs-link" title="Command Center">
                 <i class="bi bi-cpu"></i><span class="rs-hide-collapsed">Command Center</span>
@@ -63,28 +71,50 @@
 
     <div class="rs-sb-foot">
         @auth
-            <div class="rs-user">
+            <div class="rs-user-row">
                 <div class="rs-user-avatar">{{ $initials }}</div>
-                <div class="rs-user-info rs-hide-collapsed">
+                <div class="rs-user-info rs-hide-collapsed" style="min-width:0;">
                     <div class="rs-user-name">{{ $user->name }}</div>
-                    <div class="rs-user-role">{{ $isAdminUser ? 'Admin' : 'Operator' }}</div>
+                    <div class="rs-user-role">{{ $isAdminUser ? 'Administrator' : 'Operator' }}</div>
                 </div>
             </div>
         @endauth
-        <button type="button" class="rs-foot-btn" onclick="window.roisOpenCmdPalette && window.roisOpenCmdPalette()" title="Cari Cepat (Ctrl+K)">
-            <i class="bi bi-search"></i><span class="rs-hide-collapsed">Cari Cepat (Ctrl+K)</span>
-        </button>
-        <button type="button" class="rs-foot-btn" onclick="roisToggleTheme()" title="Ganti Tema">
-            <i class="bi bi-circle-half"></i><span class="rs-hide-collapsed">Ganti Tema</span>
-        </button>
-        @auth
-            <form action="{{ route('logout') }}" method="POST" class="m-0">
-                @csrf
-                <button type="submit" class="rs-foot-btn is-danger" title="Keluar">
-                    <i class="bi bi-box-arrow-right"></i><span class="rs-hide-collapsed">Keluar</span>
-                </button>
-            </form>
-        @endauth
+        <div class="rs-foot-icon-row">
+            <button type="button" class="rs-foot-icon-btn" onclick="window.roisOpenCmdPalette && window.roisOpenCmdPalette()" title="Cari Cepat (Ctrl+K)" aria-label="Cari Cepat">
+                <i class="bi bi-search"></i>
+            </button>
+            <button type="button" class="rs-foot-icon-btn" onclick="roisToggleTheme()" title="Ganti Tema (Gelap / Terang)" aria-label="Ganti Tema">
+                <i class="bi bi-sun-fill" data-theme-icon></i>
+            </button>
+            @auth
+                <form action="{{ route('logout') }}" method="POST" class="m-0" data-no-lock>
+                    @csrf
+                    <button type="submit" class="rs-foot-icon-btn is-danger w-100" title="Keluar" aria-label="Keluar">
+                        <i class="bi bi-box-arrow-right"></i>
+                    </button>
+                </form>
+            @endauth
+        </div>
     </div>
 </aside>
+
+{{-- Thumb-First Mobile Bottom Dock (100% Operator-Safe Routes; Admin reaches /admin via sidebar drawer) --}}
+<nav class="rs-mobile-dock" aria-label="Navigasi Cepat Bawah">
+    <a href="/stok" class="{{ $activeNav === 'stok' ? 'is-active' : '' }}">
+        <i class="bi bi-boxes"></i><span>Stok</span>
+    </a>
+    <a href="/kalkulator" class="{{ $activeNav === 'kalkulator' ? 'is-active' : '' }}">
+        <i class="bi bi-calculator"></i><span>Hitung</span>
+    </a>
+    <a href="/jadwal" class="{{ $activeNav === 'jadwal' ? 'is-active' : '' }}">
+        <i class="bi bi-calendar-check"></i><span>Jadwal</span>
+    </a>
+    <a href="/akun" class="{{ $activeNav === 'akun' ? 'is-active' : '' }}">
+        <i class="bi bi-person-badge"></i><span>Akun</span>
+    </a>
+    <a href="/riwayat" class="{{ $activeNav === 'riwayat' ? 'is-active' : '' }}">
+        <i class="bi bi-clock-history"></i><span>Riwayat</span>
+    </a>
+</nav>
+
 <script>(function(){try{var n=document.querySelector('#rsSidebar .rs-sb-nav');if(!n)return;var k='rois_sb_scroll_web1',y=sessionStorage.getItem(k);if(y!==null){n.scrollTop=parseInt(y,10)||0;}else{var a=n.querySelector('.is-active');if(a&&a.scrollIntoView)a.scrollIntoView({block:'center'});}n.addEventListener('scroll',function(){try{sessionStorage.setItem(k,String(n.scrollTop));}catch(e){}},{passive:true});n.addEventListener('click',function(){try{sessionStorage.setItem(k,String(n.scrollTop));}catch(e){}},true);}catch(e){}})();</script>

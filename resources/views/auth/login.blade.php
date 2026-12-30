@@ -3,214 +3,246 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#09090b">
-    <title>Login Operator — RoK Joki</title>
+    <meta name="theme-color" content="#0a0b0e">
+    <title>Masuk Operator — RoK Joki</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
-    <link rel="stylesheet" href="/shared/rois-tokens.css?v=20261228v2">
-    <link rel="stylesheet" href="/shared/rois-bootstrap-bridge.css?v=20261228v2">
-    <link rel="stylesheet" href="/css/rois-design-system.css?v=20261228v2">
-    <script>
-        (function(){try{var t=localStorage.getItem('rois_theme');t=(t==='light'||t==='dark')?t:'dark';document.documentElement.classList.toggle('dark',t==='dark');document.documentElement.dataset.theme=t;document.documentElement.dataset.bsTheme=t;}catch(e){}})();
-    </script>
+    @include('partials.rok-studio-head')
     <style>
-        body {
-            background-color: var(--rois-bg);
-            background-image: var(--rois-ambient-bg);
-            color: var(--rois-text);
-            font-family: var(--rois-font-sans);
+        body.rok-studio-auth {
             min-height: 100vh;
+            margin: 0;
+            display: grid;
+            grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+            background: var(--rs-bg);
+            color: var(--rs-ink);
+        }
+        .rok-auth-stage {
+            position: relative;
+            overflow: hidden;
             display: flex;
             flex-direction: column;
+            justify-content: space-between;
+            padding: 36px 44px;
+            background: #0a0b0e;
+            border-right: 1px solid var(--rs-border);
+            isolation: isolate;
+        }
+        .rok-auth-stage-bg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.44;
+            z-index: -2;
+            pointer-events: none;
+        }
+        .rok-auth-stage::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at 52% 46%, rgba(10,11,14,0.18), rgba(10,11,14,0.88) 82%);
+            z-index: -1;
+            pointer-events: none;
+        }
+        .rok-stage-canvas-box {
+            position: relative;
+            width: 100%;
+            max-width: 440px;
+            height: 320px;
+            margin: 18px auto;
+            border-radius: 20px;
+            border: 1px solid rgba(255,255,255,0.09);
+            background: radial-gradient(circle at 50% 48%, rgba(212,168,83,0.10), rgba(10,11,14,0.58));
+            backdrop-filter: blur(8px);
+            overflow: hidden;
+        }
+        .rok-stage-canvas-box canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+        .rok-stage-canvas-box canvas:active { cursor: grabbing; }
+        .rok-auth-panel {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 28px clamp(20px, 5vw, 56px);
+            background: var(--rs-bg);
+        }
+        .rok-auth-card {
+            width: 100%;
+            max-width: 420px;
+            margin: auto;
+            padding: 32px 30px;
+            border-radius: 18px;
+            background: var(--rs-surface-1);
+            border: 1px solid var(--rs-border-strong);
+            box-shadow: var(--rs-shadow-lg);
+        }
+        .rok-brand-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 800;
+            font-size: 15px;
+            letter-spacing: -0.02em;
+            color: #f2f4f8;
+            text-decoration: none;
+        }
+        .rok-brand-mark {
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
+            background: linear-gradient(145deg, #d4a853, #8c6623);
+            color: #0a0b0e;
+            font-weight: 800;
+            display: inline-flex;
             align-items: center;
             justify-content: center;
-            padding: 20px;
-            margin: 0;
         }
-        .login-topbar {
-            width: 100%;
-            max-width: 440px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 18px;
-        }
-        .login-brand-mini {
-            display: inline-flex;
-            align-items: center;
-            gap: 9px;
-            font-weight: 800;
-            font-size: 16px;
-            letter-spacing: -0.02em;
-            color: var(--rois-text);
-        }
-        .login-card {
-            background: var(--rois-surface-1);
-            border: 1px solid var(--rois-border-strong);
-            border-radius: var(--rois-radius-lg);
-            box-shadow: var(--rois-shadow-card), var(--rois-shadow-lg);
-            overflow: hidden;
-            width: 100%;
-            max-width: 440px;
-        }
-        .login-header {
-            padding: 28px 32px 6px;
-            text-align: left;
-            background: transparent;
-            border-bottom: none;
-        }
-        .login-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            padding: 4px 10px;
-            border-radius: 999px;
+        .rok-auth-label {
             font-size: 11px;
-            font-weight: 600;
-            background: var(--rois-surface-2);
-            border: 1px solid var(--rois-border);
-            color: var(--rois-text-muted);
-            margin-bottom: 12px;
-        }
-        .brand {
-            font-size: 26px;
-            font-weight: 800;
-            letter-spacing: -0.03em;
-            margin-bottom: 4px;
-            color: var(--rois-text);
-        }
-        .brand span { color: var(--rois-accent-2); }
-        .login-card .p-4.p-md-5 { padding: 20px 32px 32px !important; }
-        .form-label { font-size: 11px !important; font-weight: 700 !important; letter-spacing: 0.06em; text-transform: uppercase; color: var(--rois-text-muted) !important; }
-        .form-control {
-            border-radius: var(--rois-radius-sm);
-            padding: 11px 14px;
-            font-size: 14px;
-            background: var(--rois-surface-2);
-            border-color: var(--rois-border-strong);
-            color: var(--rois-text);
-        }
-        .form-control:focus {
-            background: var(--rois-surface-2);
-            color: var(--rois-text);
-            box-shadow: 0 0 0 3px var(--rois-accent-bg);
-            border-color: var(--rois-accent);
-        }
-        .input-group-text {
-            border-radius: var(--rois-radius-sm) 0 0 var(--rois-radius-sm);
-            background: var(--rois-surface-2);
-            border-color: var(--rois-border-strong);
-            color: var(--rois-text-muted);
-        }
-        .input-group .form-control { border-radius: 0 var(--rois-radius-sm) var(--rois-radius-sm) 0; }
-        .btn-primary {
-            background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
-            border: 1px solid rgba(129, 140, 248, 0.45);
-            border-radius: var(--rois-radius-sm);
-            padding: 12px;
             font-weight: 700;
-            box-shadow: var(--rois-accent-glow);
-            transition: transform 150ms var(--rois-ease), filter 150ms var(--rois-ease);
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--rs-muted);
+            margin-bottom: 6px;
         }
-        .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.08); }
-        .login-footer {
-            width: 100%;
-            max-width: 440px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-top: 16px;
-            font-size: 11.5px;
-            color: var(--rois-text-subtle);
-            font-family: var(--rois-font-mono);
+        @media (max-width: 991px) {
+            body.rok-studio-auth {
+                grid-template-columns: 1fr;
+            }
+            .rok-auth-stage {
+                padding: 22px 20px 18px;
+                border-right: 0;
+                border-bottom: 1px solid var(--rs-border);
+            }
+            .rok-stage-canvas-box {
+                height: 175px;
+                margin: 12px auto 6px;
+            }
+            .rok-auth-stage-copy { display: none; }
+            .rok-auth-card { padding: 24px 20px; margin: 18px auto; }
         }
     </style>
 </head>
-<body>
-
-<div class="login-topbar">
-    <div class="login-brand-mini">
-        <span class="rois-global-brand-dot" style="width:28px;height:28px;border-radius:8px;font-size:13px;">◈</span>
-        <span>RoK Joki</span>
-    </div>
-    <button type="button" class="rois-global-theme-btn"
-            onclick="(function(){var el=document.documentElement,d=!el.classList.contains('dark'),t=d?'dark':'light';el.classList.toggle('dark',d);el.dataset.theme=t;el.dataset.bsTheme=t;try{localStorage.setItem('rois_theme',t);}catch(e){}})()">◐ Tema</button>
-</div>
-
-<div class="login-card">
-    <div class="login-header">
-        <div class="login-pill"><span class="rois-live-dot" style="color:var(--rois-ok);"></span> Portal Operasional &amp; Farm</div>
-        <div class="brand">Masuk ke RoK<span>Joki</span></div>
-        <p class="small mb-0" style="color:var(--rois-text-muted);">Catat log panen, stok resource &amp; kelola kingdom dalam satu ruang kerja.</p>
-    </div>
-
-    <div class="p-4 p-md-5">
-        @if (session('status'))
-            <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm small py-2">
-                <i class="bi bi-check-circle-fill me-1"></i> {{ session('status') }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+<body class="rok-studio-auth">
+    <section class="rok-auth-stage" aria-label="Visual Studio RoK Joki">
+        <img src="/media/rok-login.jpg" alt="" class="rok-auth-stage-bg" loading="eager">
+        <div class="d-flex align-items-center justify-content-between">
+            <div class="rok-brand-chip">
+                <span class="rok-brand-mark">R</span>
+                <span>RoK <span style="color:#d4a853;">Joki</span></span>
             </div>
-        @endif
+            <span class="badge rounded-pill" style="background:rgba(52,211,153,0.14);color:#6ee7b7;border:1px solid rgba(52,211,153,0.3);font-size:11px;">
+                <span class="rs-live-dot me-1"></span> Portal Operasional
+            </span>
+        </div>
 
-        @if ($errors->any())
-            <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm small py-2">
-                <i class="bi bi-exclamation-triangle-fill me-1"></i>
-                <ul class="mb-0 ps-3">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        <div class="rok-stage-canvas-box" data-3d-scope>
+            <canvas id="rokLogin3D" data-rois-webgl data-shape="toroid" data-mood="calm" aria-label="Objek 3D interaktif RoK Studio"></canvas>
+            <div class="rs-3d-switcher">
+                <button type="button" data-3d-shape="toroid" data-3d-target="rokLogin3D" class="is-active">Toroid</button>
+                <button type="button" data-3d-shape="crystal" data-3d-target="rokLogin3D">Crystal</button>
+                <button type="button" data-3d-shape="liquid" data-3d-target="rokLogin3D">Liquid</button>
             </div>
-        @endif
+        </div>
 
-        <form method="POST" action="{{ route('login') }}">
-            @csrf
+        <div class="rok-auth-stage-copy" style="max-width:460px;">
+            <h1 style="font-size:26px;font-weight:800;letter-spacing:-0.03em;color:#f2f4f8;margin-bottom:8px;">
+                Kendali Stok, Pajak 19% &amp; Jadwal Panen Multi-Kingdom.
+            </h1>
+            <p style="font-size:13.5px;color:#9ba5bc;margin:0;line-height:1.55;">
+                Geser model 3D di atas atau masuk menggunakan akun operator untuk mengelola stok resource, log farm harian, dan kalkulasi Trading Post.
+            </p>
+        </div>
+    </section>
 
-            <div class="mb-3">
-                <label class="form-label small fw-bold text-muted">EMAIL OPERATOR</label>
-                <div class="input-group">
-                    <span class="input-group-text"><i class="bi bi-envelope text-muted"></i></span>
-                    <input type="email" name="email" class="form-control" placeholder="nama@email.com" value="{{ old('email') }}" required autofocus autocomplete="email">
-                </div>
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label small fw-bold text-muted">PASSWORD</label>
-                <div class="input-group">
-                    <span class="input-group-text"><i class="bi bi-key text-muted"></i></span>
-                    <input type="password" name="password" class="form-control" placeholder="••••••••" required autocomplete="current-password">
-                </div>
-            </div>
-
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <div class="form-check">
-                    <input class="form-check-input" type="checkbox" name="remember" id="remember" checked>
-                    <label class="form-check-label small text-muted" for="remember">
-                        Ingat Saya
-                    </label>
-                </div>
-            </div>
-
-            <button type="submit" class="btn btn-primary w-100 shadow-sm mb-3">
-                <i class="bi bi-box-arrow-in-right me-1"></i> Masuk Sekarang
+    <main class="rok-auth-panel">
+        <div class="d-flex align-items-center justify-content-end mb-3">
+            <button type="button" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-2" onclick="roisToggleTheme()" aria-label="Ganti Tema">
+                <i class="bi bi-sun-fill" data-theme-icon></i>
+                <span>Tema</span>
             </button>
+        </div>
 
-            <div class="text-center pt-2 border-top">
-                <span class="small text-muted">Belum punya akun operator?</span>
-                <a href="{{ route('register') }}" class="small fw-bold text-primary text-decoration-none ms-1">
-                    Daftar di sini
-                </a>
+        <div class="rok-auth-card">
+            <div class="mb-4">
+                <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--rs-brass);margin-bottom:6px;">
+                    Akses Operator
+                </div>
+                <h2 style="font-size:24px;font-weight:800;letter-spacing:-0.03em;margin-bottom:4px;">Masuk ke RoK Joki</h2>
+                <p class="small mb-0" style="color:var(--rs-muted);">Gunakan email dan password operator yang terdaftar.</p>
             </div>
-        </form>
-    </div>
-</div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <x-rois.command-palette app="rok-db" />
-<div class="login-footer"><span>rok-db &bull; Asia/Jakarta</span><span>ROIS Design System v2</span></div>
+            @if (session('status'))
+                <div class="alert alert-success alert-dismissible fade show small py-2 mb-3" role="status">
+                    <i class="bi bi-check-circle-fill me-1"></i> {{ session('status') }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+                </div>
+            @endif
+
+            @if ($errors->any())
+                <div class="alert alert-danger alert-dismissible fade show small py-2 mb-3" role="alert">
+                    <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i> Gagal Masuk</div>
+                    <ul class="mb-0 ps-3">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+                </div>
+            @endif
+
+            <form method="POST" action="{{ route('login') }}">
+                @csrf
+
+                <div class="mb-3">
+                    <label for="loginEmail" class="form-label rok-auth-label">Email Operator</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                        <input id="loginEmail" type="email" name="email" class="form-control py-2" placeholder="nama@email.com" value="{{ old('email') }}" required autofocus autocomplete="email">
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="loginPassword" class="form-label rok-auth-label">Password</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-key"></i></span>
+                        <input id="loginPassword" type="password" name="password" class="form-control py-2" placeholder="Masukkan password" required autocomplete="current-password">
+                        <button type="button" class="btn btn-outline-secondary px-3" data-toggle-pw="loginPassword" aria-label="Tampilkan password">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="remember" id="remember" checked>
+                        <label class="form-check-label small" style="color:var(--rs-muted);" for="remember">Ingat sesi saya</label>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 py-2 fw-bold mb-3">
+                    <i class="bi bi-box-arrow-in-right me-1"></i> Masuk Sekarang
+                </button>
+
+                <div class="text-center pt-3 border-top">
+                    <span class="small" style="color:var(--rs-muted);">Belum punya akun operator?</span>
+                    <a href="{{ route('register') }}" class="small fw-bold text-decoration-none ms-1" style="color:var(--rs-accent);">
+                        Daftar di sini
+                    </a>
+                </div>
+            </form>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mt-4 pt-2" style="font-size:11px;color:var(--rs-subtle);font-family:var(--rs-font-mono);">
+            <span>rok-db &bull; Asia/Jakarta</span>
+            <span>Architectural Obsidian</span>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
