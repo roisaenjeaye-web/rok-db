@@ -13,9 +13,10 @@
     el.dataset.bsTheme = dark ? 'dark' : 'light';
     try { localStorage.setItem('rois_theme', dark ? 'dark' : 'light'); } catch (e) {}
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', dark ? '#0a0b0e' : '#f5f6f8');
+    if (meta) meta.setAttribute('content', dark ? '#070a10' : '#f8fafd');
     syncCharts(dark);
     updateThemeIcons(dark);
+    try { window.dispatchEvent(new CustomEvent('rois:theme-changed', { detail: { dark: dark } })); } catch (e) {}
   }
 
   function updateThemeIcons(dark) {
@@ -176,6 +177,7 @@
   function boot() {
     var dark = document.documentElement.classList.contains('dark');
     updateThemeIcons(dark);
+    try { window.dispatchEvent(new CustomEvent('rois:theme-changed', { detail: { dark: dark } })); } catch (e) {}
     syncCharts(dark);
     setTimeout(function () { syncCharts(document.documentElement.classList.contains('dark')); }, 600);
     initHeroSpotlight();

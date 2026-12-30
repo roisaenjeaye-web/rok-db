@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" class="dark" data-theme="dark" data-bs-theme="dark" data-app="rok-db">
+<html lang="id" data-theme="light" data-bs-theme="light" data-app="rok-db">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
