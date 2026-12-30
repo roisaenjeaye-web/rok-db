@@ -148,12 +148,18 @@
         }
 
         const toast = document.createElement('div');
-        toast.className = `alert alert-${type === 'success' ? 'success' : 'danger'} shadow border-0 py-2 px-3 m-0 d-flex align-items-center gap-2`;
-        toast.style.cssText = 'pointer-events: auto; min-width: 260px; max-width: 420px; font-size: 13px; font-weight: 500; border-radius: 8px; animation: satsetFadeIn 0.2s ease-out;';
+        const safeType = ['success', 'danger', 'warning', 'info'].includes(type) ? type : 'success';
+        const iconMap = {
+            success: 'bi-check-circle-fill text-success',
+            danger: 'bi-exclamation-triangle-fill text-danger',
+            warning: 'bi-exclamation-circle-fill text-warning',
+            info: 'bi-info-circle-fill text-info'
+        };
+        toast.className = `rok-toast is-${safeType}`;
         toast.innerHTML = `
-            <i class="bi ${type === 'success' ? 'bi-check-circle-fill text-success' : 'bi-exclamation-triangle-fill text-danger'} fs-6"></i>
+            <i class="bi ${iconMap[safeType]} fs-6 mt-1"></i>
             <div class="flex-grow-1">${message}</div>
-            <button type="button" class="btn-close btn-close-sm" style="font-size: 10px;"></button>
+            <button type="button" class="btn-close btn-close-sm ms-1" style="font-size: 9px;" aria-label="Tutup"></button>
         `;
 
         toast.querySelector('.btn-close').addEventListener('click', () => toast.remove());
@@ -161,9 +167,10 @@
 
         setTimeout(() => {
             toast.style.opacity = '0';
-            toast.style.transition = 'opacity 0.3s';
+            toast.style.transform = 'translateX(12px)';
+            toast.style.transition = 'opacity 0.28s, transform 0.28s';
             setTimeout(() => toast.remove(), 300);
-        }, 2800);
+        }, 3200);
     }
 
     // Tambahkan CSS animation keyframes
@@ -548,17 +555,12 @@
         function updateFilterButtonStyles() {
             filterBtns.forEach(btn => {
                 const filter = btn.getAttribute('data-filter');
-                btn.classList.remove('active', 'btn-dark', 'btn-danger', 'btn-secondary', 'btn-outline-dark', 'btn-outline-danger', 'btn-outline-secondary');
-
-                if (filter === activeFilter) {
-                    btn.classList.add('active');
-                    if (filter === 'all') btn.classList.add('btn-dark');
-                    else if (filter === 'ready') btn.classList.add('btn-danger');
-                    else if (filter === 'cooldown') btn.classList.add('btn-secondary');
-                } else {
-                    if (filter === 'all') btn.classList.add('btn-outline-secondary');
-                    else if (filter === 'ready') btn.classList.add('btn-outline-danger');
-                    else if (filter === 'cooldown') btn.classList.add('btn-outline-secondary');
+                const isActive = filter === activeFilter;
+                btn.classList.toggle('active', isActive);
+                btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+                if (!btn.classList.contains('rok-filter-btn')) {
+                    btn.classList.remove('btn-dark', 'btn-danger', 'btn-secondary', 'btn-outline-dark', 'btn-outline-danger', 'btn-outline-secondary');
+                    btn.classList.add('rok-filter-btn');
                 }
             });
         }
@@ -1748,8 +1750,8 @@
                 labelEl.textContent = isEnabled ? 'Alarm: ON' : 'Alarm: OFF';
             }
             toggleBtn.className = isEnabled
-                ? 'btn btn-sm btn-outline-warning rounded-pill px-2 py-1 fw-bold shadow-xs d-flex align-items-center gap-1'
-                : 'btn btn-sm btn-outline-secondary rounded-pill px-2 py-1 fw-bold shadow-xs d-flex align-items-center gap-1';
+                ? 'btn btn-sm btn-outline-success w-100 justify-content-between'
+                : 'btn btn-sm btn-outline-secondary w-100 justify-content-between';
         }
 
         updateAlarmUI();

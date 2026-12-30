@@ -3,11 +3,14 @@
  * Strategy: Static-only asset caching (no stale/authenticated HTML caching), Network-only for HTML/APIs
  */
 
-const CACHE_NAME = 'rok-joki-cache-v2';
+const CACHE_NAME = 'rok-joki-cache-v4';
 const STATIC_ASSETS = [
     '/css/mobile.css',
     '/css/soft-theme.css',
     '/js/satset.js',
+    '/js/rok-citadel-3d.js',
+    '/js/rok-ux.js',
+    '/img/citadel-backdrop.jpg',
     '/icon-192.png',
     '/icon-512.png',
     'https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css',

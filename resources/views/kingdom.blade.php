@@ -1,65 +1,51 @@
 <!DOCTYPE html>
-<html lang="id" data-app="rok-db">
+<html lang="id" data-app="rok-db" class="dark" data-theme="dark" data-bs-theme="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard Stok & Gaji Joki - RoK Joki Admin</title>
-    <!-- Bootstrap 5 & Icons -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
-    <link rel="stylesheet" href="/css/mobile.css">
-    <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#141d2b">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <link rel="apple-touch-icon" href="/icon-192.png">
-    <style>
-        body { background-color: var(--rois-bg); font-family: var(--rois-font-sans); overflow-x: hidden; }
-        .sidebar { min-height: 100vh; width: 250px; background-color: #212529; position: fixed; top: 0; left: 0; padding-top: 20px; box-shadow: 2px 0 5px rgba(0,0,0,0.1); display: flex; flex-direction: column; justify-content: space-between; z-index: 100; }
-        .card { border: none; border-radius: 10px; box-shadow: 0 0.125rem 0.25rem rgba(0,0,0,0.075); margin-bottom: 20px; }
-        .card-header { background-color: #fff; border-bottom: 1px solid #edf2f9; font-weight: 600; border-radius: 10px 10px 0 0 !important; padding: 15px 20px; }
-    </style>
-    <link rel="stylesheet" href="/css/soft-theme.css?v=20261228v2">
-    <link rel="stylesheet" href="/shared/rois-tokens.css?v=20261229v3">
-    <link rel="stylesheet" href="/shared/rois-bootstrap-bridge.css?v=20261228v2">
-    <link rel="stylesheet" href="/css/rois-design-system.css?v=20261229v3">
-    <script>(function(){try{var t=localStorage.getItem('rois_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}})();</script>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/shared/rois-shell.css?v=20261229v6">
-    <link rel="stylesheet" href="/shared/rois-mobile.css?v=20261229m3">
-    <link rel="stylesheet" href="/shared/rois-motion.css?v=20261229a2">
-    <script>try{if(localStorage.getItem("rois_sidebar_collapsed")==="1")document.documentElement.classList.add("sidebar-collapsed");}catch(e){}</script>
+    @include('partials.rok-shell-head', ['title' => 'Dashboard Stok & Gaji — RoK Joki'])
 </head>
 <body class="rois-theme-app rois-has-ecobar rois-shell-body" data-app="rok-db">
 <a href="#rois-main-content" class="rois-skip-link">Lewati ke konten utama</a>
-<!-- Sidebar Menu -->
+
 @include('partials.rok-sidebar', ['activeNav' => 'stok', 'pageTitle' => 'Stok Kingdom'])
 
-<!-- Main Content -->
 @php $isAdmin = $isAdmin ?? false; @endphp
-<div class="content">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h3 class="fw-bold text-dark m-0">Dashboard Stok & Resume Gaji</h3>
-            <p class="text-muted small mb-0">Semua KD otomatis sinkron dengan Database Akun &amp; pencatatan gaji joki manual</p>
+
+<main class="content" id="rois-main-content">
+    <!-- Hero Command Banner -->
+    <section class="rok-hero rok-reveal">
+        <img src="/img/citadel-backdrop.jpg" alt="" class="rok-hero-bg-art" loading="eager">
+        <div class="d-flex align-items-center gap-3 flex-grow-1" style="min-width: 240px;">
+            <div class="rok-radar-shell" title="Visualisasi Kingdom Aktif">
+                <canvas data-citadel-3d="radar" data-ready-count="{{ $kingdoms->count() }}" data-total-count="{{ max(4, $kingdoms->count()) }}"></canvas>
+            </div>
+            <div>
+                <h1 class="rok-hero-title">Dashboard Stok &amp; Gaji</h1>
+                <p class="rok-hero-sub">Ringkasan keuangan order, performa macul operator, dan inventaris RSS setiap kingdom.</p>
+                <div class="rok-hero-meta">
+                    <span class="rok-hero-stat-pill"><i class="bi bi-globe2 text-primary"></i> <b>{{ $kingdoms->count() }}</b> KD Aktif</span>
+                    <span class="rok-hero-stat-pill"><i class="bi bi-hammer text-success"></i> <b>{{ $totalOverallFarm }}x</b> Total Macul</span>
+                </div>
+            </div>
         </div>
-        <div class="d-flex align-items-center gap-2">
-            <button type="button" class="btn btn-outline-secondary btn-sm btn-satset-refresh" title="Refresh Data Terbaru">
-                <i class="bi bi-arrow-clockwise me-1"></i><span class="d-none d-sm-inline">Refresh</span>
+
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button type="button" class="btn btn-sm btn-icon btn-rok-ghost btn-satset-refresh" title="Refresh" aria-label="Refresh">
+                <i class="bi bi-arrow-clockwise"></i>
             </button>
-            <span class="badge bg-primary px-3 py-2"><i class="bi bi-globe me-1"></i> Total: {{ $kingdoms->count() }} KD Aktif</span>
+            <button type="button" class="btn btn-sm btn-rok-primary px-3" data-bs-toggle="offcanvas" data-bs-target="#drawerTambahKd">
+                <i class="bi bi-plus-lg"></i> Tambah KD
+            </button>
         </div>
-    </div>
+    </section>
 
     @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm" role="alert">
+        <div class="alert alert-success alert-dismissible fade show py-2 small" role="alert">
             <i class="bi bi-check-circle-fill me-2"></i> {{ session('success') }}
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     @endif
-
     @if($errors->any())
-        <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm" role="alert">
+        <div class="alert alert-danger alert-dismissible fade show py-2 small" role="alert">
             <i class="bi bi-exclamation-triangle-fill me-2"></i>
             <strong>Terjadi kesalahan:</strong>
             <ul class="mb-0 mt-1 small">
@@ -71,314 +57,140 @@
         </div>
     @endif
 
-    <!-- Card 1: Resume Gaji & Log Macul Joki (Simple List) -->
-    <div class="card shadow-sm border-0 mb-4">
-        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center py-3 gap-2 border-bottom">
-            <div class="d-flex align-items-center gap-2">
-                <span class="fw-bold text-dark"><i class="bi bi-wallet2 text-success me-2"></i>Resume Gaji & Log Macul Joki</span>
-                <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
-                    Total Macul: {{ $totalOverallFarm }}x
-                </span>
-            </div>
-
-            <div class="d-flex align-items-center gap-2">
-                @if($isAdmin)
-                <a href="/admin#paydayBox" class="btn btn-sm btn-outline-primary fw-semibold" title="Tutup Buku & Catat Gaji Otomatis dari Rekap">
-                    <i class="bi bi-cash-stack me-1"></i>Payday Otomatis
-                </a>
-                <button type="button" class="btn btn-sm btn-success fw-bold px-3" data-bs-toggle="modal" data-bs-target="#modalTambahGaji">
-                    <i class="bi bi-plus-circle me-1"></i> Input Gaji Manual
-                </button>
-                @else
-                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-1" style="font-size: 11px;" title="Fitur ini hanya untuk Admin">
-                    <i class="bi bi-lock-fill me-1"></i> Input Gaji (Admin Only)
-                </span>
-                @endif
+    <!-- 4 KPI Cards -->
+    <div class="row g-3 mb-4 rok-reveal rok-reveal-d1">
+        <div class="col-6 col-xl-3">
+            <div class="rok-kpi">
+                <div class="rok-kpi-label">
+                    <span>Omzet Order Lunas</span>
+                    <span class="rok-kpi-icon" style="background: var(--accent-soft); color: var(--accent);"><i class="bi bi-wallet2"></i></span>
+                </div>
+                <div class="rok-kpi-val text-primary">Rp {{ number_format($totalOrderRevenue ?? 0, 0, ',', '.') }}</div>
+                <div class="rok-kpi-sub"><a href="/riwayat" class="text-decoration-none text-muted">Pending: <b>{{ $totalPendingOrders ?? 0 }}</b> order →</a></div>
             </div>
         </div>
-
-        <div class="card-body p-3">
-            <!-- Ringkasan Keuangan & Operasional (Omzet Order vs Gaji = Profit Bersih) -->
-            <div class="row g-2 mb-3">
-                <div class="col-6 col-md-3">
-                    <div class="bg-light p-2 rounded border text-center h-100 d-flex flex-column justify-content-center">
-                        <span class="text-muted fw-bold" style="font-size: 11px;">OMZET ORDER LUNAS</span>
-                        <div class="fs-5 fw-bold text-primary mt-1">Rp {{ number_format($totalOrderRevenue ?? 0, 0, ',', '.') }}</div>
-                        <a href="/riwayat" class="text-muted text-decoration-none mt-1" style="font-size: 11px;">
-                            Pending: <b>{{ $totalPendingOrders ?? 0 }}</b> order &rarr;
-                        </a>
-                    </div>
+        <div class="col-6 col-xl-3">
+            <div class="rok-kpi">
+                <div class="rok-kpi-label">
+                    <span>Total Gaji Terinput</span>
+                    <span class="rok-kpi-icon" style="background: var(--status-ready-soft); color: var(--status-ready);"><i class="bi bi-cash-coin"></i></span>
                 </div>
-                <div class="col-6 col-md-3">
-                    <div class="bg-light p-2 rounded border text-center h-100 d-flex flex-column justify-content-center">
-                        <span class="text-muted fw-bold" style="font-size: 11px;">TOTAL GAJI TERINPUT</span>
-                        <div class="fs-5 fw-bold text-success mt-1">Rp {{ number_format($totalOverallSalary, 0, ',', '.') }}</div>
-                        <span class="text-muted mt-1" style="font-size: 11px;">{{ count($resumeJoki) }} Operator · {{ $totalOverallFarm }}x macul</span>
-                    </div>
-                </div>
-                <div class="col-6 col-md-3">
-                    <div class="bg-light p-2 rounded border text-center h-100 d-flex flex-column justify-content-center">
-                        <span class="text-muted fw-bold" style="font-size: 11px;">PROFIT BERSIH</span>
-                        <div class="fs-5 fw-bold {{ ($netProfit ?? 0) >= 0 ? 'text-primary' : 'text-danger' }} mt-1">
-                            Rp {{ number_format($netProfit ?? 0, 0, ',', '.') }}
-                        </div>
-                        <span class="text-muted mt-1" style="font-size: 11px;">Omzet Order &minus; Gaji</span>
-                    </div>
-                </div>
-                <div class="col-6 col-md-3">
-                    <div class="bg-light p-2 rounded border text-center h-100 d-flex flex-column justify-content-center">
-                        <span class="text-muted fw-bold" style="font-size: 11px;">TOTAL PANEN DB</span>
-                        <div class="fs-5 fw-bold text-dark mt-1">{{ $totalOverallFarm }}x <span class="d-none d-sm-inline fw-normal text-muted" style="font-size: 12px;">Macul</span></div>
-                        <span class="text-muted mt-1" style="font-size: 11px;">{{ $kingdoms->count() }} Kingdom aktif</span>
-                    </div>
-                </div>
+                <div class="rok-kpi-val text-success">Rp {{ number_format($totalOverallSalary, 0, ',', '.') }}</div>
+                <div class="rok-kpi-sub">{{ count($resumeJoki) }} Operator aktif</div>
             </div>
-
-            <!-- List Simpel per User/Joki -->
-            <div class="d-flex flex-column gap-2 mb-3">
-                @forelse($resumeJoki as $joki)
-                    <div class="p-3 bg-light rounded border d-flex flex-wrap justify-content-between align-items-center gap-3">
-                        <div class="d-flex align-items-center gap-3">
-                            <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center fw-bold shadow-xs" style="width: 42px; height: 42px; font-size: 16px;">
-                                {{ strtoupper(substr($joki['name'], 0, 1)) }}
-                            </div>
-                            <div>
-                                <div class="d-flex align-items-center gap-2">
-                                    <span class="fw-bold fs-6 text-dark">{{ $joki['name'] }}</span>
-                                    <span class="badge bg-primary-subtle text-primary border px-2">
-                                        <i class="bi bi-hammer me-1"></i>{{ $joki['total_farm'] }}x Macul
-                                    </span>
-                                </div>
-                                <div class="text-muted small mt-1">
-                                    @if(count($joki['kd_breakdown']) > 0)
-                                        <span class="text-secondary fw-semibold">Rincian KD:</span>
-                                        @foreach($joki['kd_breakdown'] as $kdStat)
-                                            <span class="badge bg-white text-dark border me-1">
-                                                KD #{{ $kdStat['kd_number'] }}: <b class="text-primary">{{ $kdStat['count'] }}x</b>
-                                            </span>
-                                        @endforeach
-                                    @else
-                                        <span class="text-muted fst-italic" style="font-size: 11px;">Belum ada riwayat macul di KD manapun</span>
-                                    @endif
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="text-end">
-                            <div class="text-muted small" style="font-size: 11px;">Total Gaji Terinput</div>
-                            <div class="fs-5 fw-bold text-success">
-                                Rp {{ number_format($joki['total_salary'], 0, ',', '.') }}
-                            </div>
-                        </div>
-                    </div>
-                @empty
-                    <div class="text-center py-4 text-muted small">
-                        <i class="bi bi-people display-6 d-block mb-1 text-secondary opacity-50"></i>
-                        Belum ada operator joki yang terdaftar. (Akun Admin tidak dimasukkan sebagai joki)
-                    </div>
-                @endforelse
-            </div>
-
-            <!-- Tabel Riwayat Catatan Gaji (Bisa Edit & Delete) -->
-            <div class="border rounded bg-white p-3">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <span class="fw-bold text-dark small">
-                        <i class="bi bi-journal-text text-primary me-1"></i> Riwayat Input Gaji (Bisa Edit & Hapus)
-                    </span>
-                    <span class="badge bg-secondary-subtle text-secondary border">{{ $salaries->count() }} Data</span>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="rok-kpi">
+                <div class="rok-kpi-label">
+                    <span>Profit Bersih</span>
+                    <span class="rok-kpi-icon" style="background: var(--status-cool-soft); color: var(--status-cool);"><i class="bi bi-graph-up-arrow"></i></span>
                 </div>
-
-                @if($salaries->count() > 0)
-                    <!-- Desktop Table View -->
-                    <div class="table-responsive d-none d-md-block">
-                        <table class="table table-sm table-hover align-middle mb-0" style="font-size: 12px;">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>TANGGAL</th>
-                                    <th>OPERATOR JOKI</th>
-                                    <th>KETERANGAN</th>
-                                    <th class="text-end">JUMLAH GAJI</th>
-                                    <th class="text-center" style="width: 100px;">AKSI</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach($salaries as $sal)
-                                    <tr>
-                                        <td>{{ $sal->date ? $sal->date->format('d M Y') : $sal->created_at->format('d M Y') }}</td>
-                                        <td><b class="text-primary">{{ $sal->worker_name }}</b></td>
-                                        <td>{{ $sal->notes ?: '-' }}</td>
-                                        <td class="text-end fw-bold text-success">Rp {{ number_format($sal->amount, 0, ',', '.') }}</td>
-                                        <td class="text-center">
-                                            <div class="d-flex gap-1 justify-content-center">
-                                                @if($isAdmin)
-                                                <button type="button" class="btn btn-xs btn-outline-warning text-dark px-2" data-bs-toggle="modal" data-bs-target="#modalEditGaji{{ $sal->id }}" title="Edit Gaji">
-                                                    <i class="bi bi-pencil-fill"></i>
-                                                </button>
-                                                <form action="/gaji/{{ $sal->id }}/hapus" method="POST" class="m-0 d-inline" onsubmit="return confirm('Hapus catatan gaji ini?');">
-                                                    @csrf
-                                                    <button type="submit" class="btn btn-xs btn-outline-danger px-2" title="Hapus Gaji">
-                                                        <i class="bi bi-trash-fill"></i>
-                                                    </button>
-                                                </form>
-                                                @else
-                                                <span class="text-muted" style="font-size: 11px;" title="Hanya Admin yang bisa edit/hapus gaji">
-                                                    <i class="bi bi-lock-fill"></i>
-                                                </span>
-                                                @endif
-                                            </div>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <!-- Mobile Card View (HP-Friendly) -->
-                    <div class="d-md-none">
-                        @foreach($salaries as $sal)
-                            <div class="border rounded-3 p-2 mb-2 bg-light">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <span class="fw-bold text-primary" style="font-size: 13px;">{{ $sal->worker_name }}</span>
-                                    <span class="fw-bold text-success" style="font-size: 13px;">Rp {{ number_format($sal->amount, 0, ',', '.') }}</span>
-                                </div>
-                                <div class="d-flex justify-content-between align-items-center text-muted" style="font-size: 11px;">
-                                    <span><i class="bi bi-calendar3 me-1"></i>{{ $sal->date ? $sal->date->format('d M Y') : $sal->created_at->format('d M Y') }}</span>
-                                    <span>{{ $sal->notes ?: '-' }}</span>
-                                </div>
-                                @if($isAdmin)
-                                <div class="d-flex gap-1 justify-content-end pt-2 border-top mt-2">
-                                    <button type="button" class="btn btn-xs btn-outline-warning text-dark px-2" data-bs-toggle="modal" data-bs-target="#modalEditGaji{{ $sal->id }}" title="Edit Gaji">
-                                        <i class="bi bi-pencil-fill me-1"></i> Edit
-                                    </button>
-                                    <form action="/gaji/{{ $sal->id }}/hapus" method="POST" class="m-0 d-inline" onsubmit="return confirm('Hapus catatan gaji ini?');">
-                                        @csrf
-                                        <button type="submit" class="btn btn-xs btn-outline-danger px-2" title="Hapus Gaji">
-                                            <i class="bi bi-trash-fill me-1"></i> Hapus
-                                        </button>
-                                    </form>
-                                </div>
-                                @endif
-                            </div>
-                        @endforeach
-                    </div>
-
-                    <!-- Modal Edit Gaji (Satu untuk Setiap Baris) -->
-                    @foreach($salaries as $sal)
-                        <div class="modal fade" id="modalEditGaji{{ $sal->id }}" tabindex="-1" aria-hidden="true">
-                            <div class="modal-dialog modal-dialog-centered">
-                                <div class="modal-content">
-                                    <form action="/gaji/{{ $sal->id }}/update" method="POST">
-                                        @csrf
-                                        <div class="modal-header">
-                                            <h6 class="modal-title fw-bold"><i class="bi bi-pencil-square text-warning me-1"></i> Edit Catatan Gaji</h6>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                        </div>
-                                        <div class="modal-body p-3">
-                                            <div class="mb-3">
-                                                <label class="form-label text-muted small fw-bold">PILIH OPERATOR JOKI</label>
-                                                <select class="form-select" name="worker_name" required>
-                                                    @forelse($allWorkers as $w)
-                                                        <option value="{{ $w }}" {{ $sal->worker_name == $w ? 'selected' : '' }}>{{ $w }}</option>
-                                                    @empty
-                                                        <option value="{{ $sal->worker_name }}" selected>{{ $sal->worker_name }}</option>
-                                                    @endforelse
-                                                    @if(!in_array($sal->worker_name, $allWorkers) && !empty($sal->worker_name))
-                                                        <option value="{{ $sal->worker_name }}" selected>{{ $sal->worker_name }}</option>
-                                                    @endif
-                                                </select>
-                                            </div>
-                                            <div class="mb-3">
-                                                <label class="form-label text-muted small fw-bold">NOMINAL GAJI (RP)</label>
-                                                <div class="input-group">
-                                                    <span class="input-group-text bg-light">Rp</span>
-                                                    <input type="number" class="form-control" name="amount" value="{{ (int)$sal->amount }}" required min="0">
-                                                </div>
-                                            </div>
-                                            <div class="mb-3">
-                                                <label class="form-label text-muted small fw-bold">KETERANGAN / CATATAN (OPSIONAL)</label>
-                                                <input type="text" class="form-control" name="notes" value="{{ $sal->notes }}" placeholder="Misal: Gaji Pokok, Bonus, dll">
-                                            </div>
-                                            <div class="mb-2">
-                                                <label class="form-label text-muted small fw-bold">TANGGAL</label>
-                                                <input type="date" class="form-control" name="date" value="{{ $sal->date ? $sal->date->format('Y-m-d') : $sal->created_at->format('Y-m-d') }}">
-                                            </div>
-                                        </div>
-                                        <div class="modal-footer p-2">
-                                            <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Batal</button>
-                                            <button type="submit" class="btn btn-sm btn-warning fw-bold text-dark"><i class="bi bi-save me-1"></i> Simpan Perubahan</button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
-                    @endforeach
-                @else
-                    <div class="text-center py-3 text-muted small">
-                        Belum ada catatan input gaji. Klik tombol <b>"Input Gaji Manual"</b> di atas untuk menambahkan.
-                    </div>
-                @endif
+                <div class="rok-kpi-val {{ ($netProfit ?? 0) >= 0 ? 'text-info' : 'text-danger' }}">Rp {{ number_format($netProfit ?? 0, 0, ',', '.') }}</div>
+                <div class="rok-kpi-sub">Omzet Order &minus; Gaji</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="rok-kpi">
+                <div class="rok-kpi-label">
+                    <span>Total Panen DB</span>
+                    <span class="rok-kpi-icon" style="background: var(--status-warn-soft); color: var(--status-warn);"><i class="bi bi-hammer"></i></span>
+                </div>
+                <div class="rok-kpi-val">{{ $totalOverallFarm }}x</div>
+                <div class="rok-kpi-sub">{{ $kingdoms->count() }} Kingdom tersinkron</div>
             </div>
         </div>
     </div>
 
-    <!-- Statistik Harian, Mingguan, Bulanan & Target Operator -->
-    @include('partials.operator-recap-card', ['recapStats' => $recapStats, 'recapCollapsible' => false])
+    <!-- 3-Tab Workspace -->
+    <div class="rok-toolbar rok-reveal rok-reveal-d2">
+        <div class="rok-segmented nav" role="tablist">
+            <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabStokDb" type="button" role="tab">
+                <i class="bi bi-table"></i> Database Stok Farm
+            </button>
+            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabStokGaji" type="button" role="tab">
+                <i class="bi bi-wallet2"></i> Gaji &amp; Operator ({{ count($resumeJoki) }})
+            </button>
+            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabStokStats" type="button" role="tab">
+                <i class="bi bi-bar-chart-line-fill"></i> Statistik &amp; Grafik
+            </button>
+        </div>
 
-    <!-- Row: Database Stok Farm (Auto Sinkron dari Akun & Char) -->
-    <div class="row">
-        <!-- Kolom Kanan (Di HP Tampil Pertama): Tabel & Card Data Stok Kingdom -->
-        <div class="col-xl-8 col-lg-7 order-1 order-lg-2 mb-3 mb-lg-0">
-            <div class="card shadow-sm">
-                <div class="card-header bg-white text-dark d-flex justify-content-between align-items-center py-3">
-                    <span class="fw-bold"><i class="bi bi-table text-primary me-2"></i>Database Stok Farm</span>
-                    <span class="badge bg-success-subtle text-success border border-success-subtle">
-                        <i class="bi bi-check-circle me-1"></i>{{ $kingdoms->count() }} KD Terdaftar
-                    </span>
+        @if($isAdmin)
+            <div class="d-flex gap-2">
+                <a href="/admin#paydayBox" class="btn btn-xs btn-rok-ghost"><i class="bi bi-cash-stack"></i> Payday Otomatis</a>
+                <button type="button" class="btn btn-xs btn-outline-success" data-bs-toggle="modal" data-bs-target="#modalTambahGaji">
+                    <i class="bi bi-plus-circle"></i> Input Gaji
+                </button>
+            </div>
+        @endif
+    </div>
+
+    <div class="tab-content rok-reveal rok-reveal-d3">
+        <!-- TAB 1: DATABASE STOK -->
+        <div class="tab-pane fade show active" id="tabStokDb" role="tabpanel">
+            <div class="card overflow-hidden">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-table text-primary me-2"></i>Database Stok Farm</span>
+                    <span class="rok-chip ready">{{ $kingdoms->count() }} KD Terdaftar</span>
                 </div>
                 <div class="card-body p-0">
                     <!-- Desktop Table -->
                     <div class="table-responsive d-none d-md-block">
-                        <table class="table table-hover align-middle m-0">
-                            <thead class="table-light text-muted small">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
                                 <tr>
-                                    <th class="ps-4">KINGDOM</th>
-                                    <th>JEDA MACUL</th>
-                                    <th>FOOD</th>
-                                    <th>WOOD</th>
-                                    <th>STONE</th>
-                                    <th>GOLD</th>
-                                    <th class="text-center">AKSI</th>
+                                    <th class="ps-4">Kingdom</th>
+                                    <th>Jeda Macul</th>
+                                    <th><span class="rok-res-pill">@include('partials.rok-icons-svg', ['name' => 'food']) Food</span></th>
+                                    <th><span class="rok-res-pill">@include('partials.rok-icons-svg', ['name' => 'wood']) Wood</span></th>
+                                    <th><span class="rok-res-pill">@include('partials.rok-icons-svg', ['name' => 'stone']) Stone</span></th>
+                                    <th><span class="rok-res-pill">@include('partials.rok-icons-svg', ['name' => 'gold']) Gold</span></th>
+                                    <th class="text-end pe-4">Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody class="border-top-0">
+                            <tbody>
                                 @forelse ($kingdoms as $kd)
                                 <tr>
                                     <td class="ps-4">
-                                        <span class="badge bg-primary bg-opacity-10 text-primary px-2 py-1" style="font-size: 12px;">#{{ $kd->kd_number }}</span>
+                                        <span class="rok-chip gold rok-mono">#{{ $kd->kd_number }}</span>
                                     </td>
                                     <td>
-                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold">
-                                            <i class="bi bi-clock-history me-1"></i>{{ $kd->cooldown_hours ?? 4 }} Jam
-                                        </span>
+                                        <span class="rok-chip cool rok-mono"><i class="bi bi-clock-history"></i>{{ $kd->cooldown_hours ?? 4 }}j</span>
                                     </td>
-                                    <td class="fw-medium text-success">{{ $kd->food }}M</td>
-                                    <td class="fw-medium text-success">{{ $kd->wood }}M</td>
-                                    <td class="fw-medium text-secondary">{{ $kd->stone }}M</td>
-                                    <td class="fw-medium text-warning">{{ $kd->gold }}M</td>
-                                    <td class="text-center">
-                                        <div class="d-flex gap-2 justify-content-center">
-                                            <a href="/stok/{{ $kd->id }}/edit" class="btn btn-sm btn-outline-warning text-dark" title="Edit Stok & Jeda"><i class="bi bi-pencil-fill"></i></a>
-                                            <form action="/stok/{{ $kd->id }}/hapus" method="POST" data-confirm="Hapus KD #{{ $kd->kd_number }} beserta stoknya?">
-                                                @csrf
-                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus"><i class="bi bi-trash-fill"></i></button>
-                                            </form>
+                                    <td class="rok-mono text-success fw-semibold">{{ $kd->food }}M</td>
+                                    <td class="rok-mono fw-semibold" style="color:#d99a62;">{{ $kd->wood }}M</td>
+                                    <td class="rok-mono text-secondary fw-semibold">{{ $kd->stone }}M</td>
+                                    <td class="rok-mono text-primary fw-semibold">{{ $kd->gold }}M</td>
+                                    <td class="text-end pe-4">
+                                        <div class="d-inline-flex align-items-center gap-1">
+                                            <a href="/stok/{{ $kd->id }}/edit" class="btn btn-xs btn-rok-ghost">Edit</a>
+                                            <div class="dropdown">
+                                                <button type="button" class="btn btn-xs btn-icon btn-rok-ghost" style="width:28px;height:28px;" data-bs-toggle="dropdown" aria-label="Aksi KD #{{ $kd->kd_number }}">
+                                                    <i class="bi bi-three-dots-vertical"></i>
+                                                </button>
+                                                <ul class="dropdown-menu dropdown-menu-end">
+                                                    <li>
+                                                        <form action="/stok/{{ $kd->id }}/hapus" method="POST" class="m-0" data-confirm="Hapus KD #{{ $kd->kd_number }} beserta stoknya?">
+                                                            @csrf
+                                                            <button type="submit" class="dropdown-item text-danger">
+                                                                <i class="bi bi-trash"></i> Hapus KD
+                                                            </button>
+                                                        </form>
+                                                    </li>
+                                                </ul>
+                                            </div>
                                         </div>
                                     </td>
                                 </tr>
                                 @empty
                                 <tr>
-                                    <td colspan="7" class="text-center py-5 text-muted">
-                                        <i class="bi bi-inbox fs-1 d-block mb-2"></i> Belum ada data Kingdom.
+                                    <td colspan="7" class="p-4">
+                                        <div class="rok-empty-state border-0 bg-transparent py-3">
+                                            @include('partials.rok-icons-svg', ['name' => 'empty-citadel'])
+                                            <div class="fw-bold mb-1">Belum Ada Data Kingdom</div>
+                                            <div class="text-muted small mb-3">Tambahkan kingdom pertama untuk mulai memantau stok RSS.</div>
+                                            <button type="button" class="btn btn-sm btn-rok-primary" data-bs-toggle="offcanvas" data-bs-target="#drawerTambahKd">Tambah KD</button>
+                                        </div>
                                     </td>
                                 </tr>
                                 @endforelse
@@ -386,59 +198,35 @@
                         </table>
                     </div>
 
-                    <!-- Mobile Card List (Super Clean & Satset di Layar HP) -->
-                    <div class="d-md-none p-2">
+                    <!-- Mobile Cards -->
+                    <div class="d-md-none p-3">
                         @forelse ($kingdoms as $kd)
-                            <div class="border rounded-3 p-3 mb-2 bg-white shadow-xs">
+                            <div class="p-3 rounded-3 border mb-2" style="background: rgba(11,15,23,0.5);">
                                 <div class="d-flex justify-content-between align-items-center mb-2">
                                     <div class="d-flex align-items-center gap-2">
-                                        <span class="badge bg-primary text-white px-2 py-1" style="font-size: 12px;">KD #{{ $kd->kd_number }}</span>
-                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold" style="font-size: 11px;">
-                                            <i class="bi bi-clock-history me-1"></i>{{ $kd->cooldown_hours ?? 4 }} Jam
-                                        </span>
+                                        <span class="rok-chip gold rok-mono">KD #{{ $kd->kd_number }}</span>
+                                        <span class="rok-chip cool rok-mono">{{ $kd->cooldown_hours ?? 4 }}j</span>
                                     </div>
                                     <div class="d-flex gap-1">
-                                        <a href="/stok/{{ $kd->id }}/edit" class="btn btn-sm btn-outline-warning text-dark py-1 px-2" title="Edit Stok & Jeda">
-                                            <i class="bi bi-pencil-fill"></i>
-                                        </a>
-                                        <form action="/stok/{{ $kd->id }}/hapus" method="POST" class="m-0" data-confirm="Hapus KD #{{ $kd->kd_number }} beserta stoknya?">
+                                        <a href="/stok/{{ $kd->id }}/edit" class="btn btn-xs btn-rok-ghost">Edit</a>
+                                        <form action="/stok/{{ $kd->id }}/hapus" method="POST" class="m-0" data-confirm="Hapus KD #{{ $kd->kd_number }}?">
                                             @csrf
-                                            <button type="submit" class="btn btn-sm btn-outline-danger py-1 px-2" title="Hapus">
-                                                <i class="bi bi-trash-fill"></i>
-                                            </button>
+                                            <button type="submit" class="btn btn-xs btn-outline-danger"><i class="bi bi-trash"></i></button>
                                         </form>
                                     </div>
                                 </div>
-                                <div class="row g-1 text-center" style="font-size: 12px;">
-                                    <div class="col-3">
-                                        <div class="bg-light p-1 rounded border">
-                                            <div class="text-muted" style="font-size: 11px;">🌽 Food</div>
-                                            <div class="fw-bold text-success">{{ $kd->food }}M</div>
-                                        </div>
-                                    </div>
-                                    <div class="col-3">
-                                        <div class="bg-light p-1 rounded border">
-                                            <div class="text-muted" style="font-size: 11px;">🪵 Wood</div>
-                                            <div class="fw-bold text-success">{{ $kd->wood }}M</div>
-                                        </div>
-                                    </div>
-                                    <div class="col-3">
-                                        <div class="bg-light p-1 rounded border">
-                                            <div class="text-muted" style="font-size: 11px;">🪨 Stone</div>
-                                            <div class="fw-bold text-secondary">{{ $kd->stone }}M</div>
-                                        </div>
-                                    </div>
-                                    <div class="col-3">
-                                        <div class="bg-light p-1 rounded border">
-                                            <div class="text-muted" style="font-size: 11px;">🪙 Gold</div>
-                                            <div class="fw-bold text-warning">{{ $kd->gold }}M</div>
-                                        </div>
-                                    </div>
+                                <div class="row g-2 text-center rok-mono" style="font-size: 12px;">
+                                    <div class="col-3"><div class="p-1 rounded border" style="background: var(--surface);"><div class="text-muted" style="font-size:10px;">Food</div><b class="text-success">{{ $kd->food }}M</b></div></div>
+                                    <div class="col-3"><div class="p-1 rounded border" style="background: var(--surface);"><div class="text-muted" style="font-size:10px;">Wood</div><b style="color:#d99a62;">{{ $kd->wood }}M</b></div></div>
+                                    <div class="col-3"><div class="p-1 rounded border" style="background: var(--surface);"><div class="text-muted" style="font-size:10px;">Stone</div><b class="text-secondary">{{ $kd->stone }}M</b></div></div>
+                                    <div class="col-3"><div class="p-1 rounded border" style="background: var(--surface);"><div class="text-muted" style="font-size:10px;">Gold</div><b class="text-primary">{{ $kd->gold }}M</b></div></div>
                                 </div>
                             </div>
                         @empty
-                            <div class="text-center py-4 text-muted small">
-                                <i class="bi bi-inbox fs-2 d-block mb-1 text-secondary opacity-50"></i> Belum ada data Kingdom.
+                            <div class="rok-empty-state py-4">
+                                @include('partials.rok-icons-svg', ['name' => 'empty-citadel'])
+                                <div class="fw-bold mb-1">Belum Ada Data Kingdom</div>
+                                <button type="button" class="btn btn-sm btn-rok-primary mt-2" data-bs-toggle="offcanvas" data-bs-target="#drawerTambahKd">Tambah KD</button>
                             </div>
                         @endforelse
                     </div>
@@ -446,56 +234,235 @@
             </div>
         </div>
 
-        <!-- Kolom Kiri (Di HP Tampil Kedua): Form Tambah / Update KD Manual (Opsional) -->
-        <div class="col-xl-4 col-lg-5 order-2 order-lg-1">
-            <div class="card shadow-sm">
-                <div class="card-header text-primary d-flex justify-content-between align-items-center">
-                    <span><i class="bi bi-plus-circle me-1"></i> Input / Tambah KD Manual</span>
-                    <span class="badge bg-light text-muted border">Opsional</span>
-                </div>
-                <div class="card-body p-3 p-md-4">
-                    <div class="alert alert-info border-0 p-2 mb-3 small" style="font-size: 11px;">
-                        <i class="bi bi-info-circle-fill me-1"></i> <b>Info:</b> Semua KD dari Database Akun otomatis tampil di daftar tanpa perlu input manual. Gunakan form ini hanya jika ingin menambah KD baru secara manual.
+        <!-- TAB 2: GAJI & OPERATOR -->
+        <div class="tab-pane fade" id="tabStokGaji" role="tabpanel">
+            <div class="d-flex flex-column gap-2 mb-4">
+                @forelse($resumeJoki as $joki)
+                    <div class="card p-3">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="rok-avatar" style="width:42px;height:42px;">{{ strtoupper(substr($joki['name'], 0, 1)) }}</div>
+                                <div>
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <span class="fw-bold fs-6">{{ $joki['name'] }}</span>
+                                        <span class="rok-chip gold"><i class="bi bi-hammer"></i>{{ $joki['total_farm'] }}x Macul</span>
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-1 mt-1">
+                                        @forelse($joki['kd_breakdown'] as $kdStat)
+                                            <span class="rok-chip cool" style="font-size: 10.5px;">KD #{{ $kdStat['kd_number'] }}: <b>{{ $kdStat['count'] }}x</b></span>
+                                        @empty
+                                            <span class="text-muted small">Belum ada riwayat macul</span>
+                                        @endforelse
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="text-end">
+                                <div class="text-muted small">Total Gaji Terinput</div>
+                                <div class="fs-5 fw-bold text-success rok-mono">Rp {{ number_format($joki['total_salary'], 0, ',', '.') }}</div>
+                            </div>
+                        </div>
                     </div>
-                    <form action="/stok/tambah" method="POST">
-                        @csrf
-                        <div class="mb-3">
-                            <label class="form-label text-muted small fw-bold">NOMOR KD</label>
-                            <div class="input-group">
-                                <span class="input-group-text bg-light">#</span>
-                                <input type="number" class="form-control" name="kd_number" required placeholder="Contoh: 3124">
-                            </div>
+                @empty
+                    <div class="rok-empty-state py-4">
+                        @include('partials.rok-icons-svg', ['name' => 'empty-ledger'])
+                        <div class="fw-bold mb-1">Belum Ada Operator Terdaftar</div>
+                        <div class="text-muted small">Akun Admin tidak dimasukkan sebagai operator joki.</div>
+                    </div>
+                @endforelse
+            </div>
+
+            <div class="card overflow-hidden">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-journal-text text-primary me-1"></i> Riwayat Input Gaji</span>
+                    <span class="rok-chip">{{ $salaries->count() }} Data</span>
+                </div>
+                <div class="card-body p-0">
+                    @if($salaries->count() > 0)
+                        <div class="table-responsive d-none d-md-block">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th class="ps-4">Tanggal</th>
+                                        <th>Operator</th>
+                                        <th>Keterangan</th>
+                                        <th class="text-end">Jumlah Gaji</th>
+                                        <th class="text-end pe-4">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($salaries as $sal)
+                                        <tr>
+                                            <td class="ps-4 text-muted">{{ $sal->date ? $sal->date->format('d M Y') : $sal->created_at->format('d M Y') }}</td>
+                                            <td><b class="text-primary">{{ $sal->worker_name }}</b></td>
+                                            <td>{{ $sal->notes ?: '-' }}</td>
+                                            <td class="text-end fw-bold text-success rok-mono">Rp {{ number_format($sal->amount, 0, ',', '.') }}</td>
+                                            <td class="text-end pe-4">
+                                                @if($isAdmin)
+                                                    <div class="dropdown d-inline-block">
+                                                        <button type="button" class="btn btn-xs btn-icon btn-rok-ghost" style="width:28px;height:28px;" data-bs-toggle="dropdown" aria-label="Aksi gaji">
+                                                            <i class="bi bi-three-dots-vertical"></i>
+                                                        </button>
+                                                        <ul class="dropdown-menu dropdown-menu-end">
+                                                            <li>
+                                                                <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#modalEditGaji{{ $sal->id }}">
+                                                                    <i class="bi bi-pencil-fill text-warning"></i> Edit Gaji
+                                                                </button>
+                                                            </li>
+                                                            <li>
+                                                                <form action="/gaji/{{ $sal->id }}/hapus" method="POST" class="m-0" data-confirm="Hapus catatan gaji ini?">
+                                                                    @csrf
+                                                                    <button type="submit" class="dropdown-item text-danger">
+                                                                        <i class="bi bi-trash-fill"></i> Hapus
+                                                                    </button>
+                                                                </form>
+                                                            </li>
+                                                        </ul>
+                                                    </div>
+                                                @else
+                                                    <i class="bi bi-lock-fill text-muted" title="Admin Only"></i>
+                                                @endif
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
                         </div>
-                        <div class="mb-3">
-                            <label class="form-label text-muted small fw-bold">⏱️ WAKTU JEDA MACUL (JAM)</label>
-                            <div class="input-group">
-                                <input type="number" step="0.5" min="0.5" max="48" class="form-control" name="cooldown_hours" value="4.0" placeholder="4.0">
-                                <span class="input-group-text">Jam Sekali</span>
-                            </div>
+
+                        <div class="d-md-none p-3">
+                            @foreach($salaries as $sal)
+                                <div class="mobile-card">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span class="fw-bold text-primary">{{ $sal->worker_name }}</span>
+                                        <span class="fw-bold text-success rok-mono">Rp {{ number_format($sal->amount, 0, ',', '.') }}</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between small text-muted">
+                                        <span>{{ $sal->date ? $sal->date->format('d M Y') : $sal->created_at->format('d M Y') }}</span>
+                                        <span>{{ $sal->notes ?: '-' }}</span>
+                                    </div>
+                                    @if($isAdmin)
+                                    <div class="d-flex gap-2 justify-content-end pt-2 border-top mt-2">
+                                        <button type="button" class="btn btn-xs btn-rok-ghost" data-bs-toggle="modal" data-bs-target="#modalEditGaji{{ $sal->id }}">Edit</button>
+                                        <form action="/gaji/{{ $sal->id }}/hapus" method="POST" class="m-0" data-confirm="Hapus catatan gaji ini?">
+                                            @csrf
+                                            <button type="submit" class="btn btn-xs btn-outline-danger">Hapus</button>
+                                        </form>
+                                    </div>
+                                    @endif
+                                </div>
+                            @endforeach
                         </div>
-                        <div class="row g-2 mb-3">
-                            <div class="col-6">
-                                <label class="form-label text-muted small fw-bold">🌽 FOOD (M)</label>
-                                <input type="number" step="0.1" class="form-control" name="food" value="0" aria-label="Food (M)">
+
+                        @foreach($salaries as $sal)
+                            <div class="modal fade" id="modalEditGaji{{ $sal->id }}" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-dialog-centered">
+                                    <div class="modal-content">
+                                        <form action="/gaji/{{ $sal->id }}/update" method="POST">
+                                            @csrf
+                                            <div class="modal-header">
+                                                <h6 class="modal-title fw-bold"><i class="bi bi-pencil-square text-primary me-1"></i> Edit Catatan Gaji</h6>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <div class="modal-body p-3">
+                                                <div class="mb-3">
+                                                    <label class="form-label">Operator Joki</label>
+                                                    <select class="form-select" name="worker_name" required>
+                                                        @forelse($allWorkers as $w)
+                                                            <option value="{{ $w }}" {{ $sal->worker_name == $w ? 'selected' : '' }}>{{ $w }}</option>
+                                                        @empty
+                                                            <option value="{{ $sal->worker_name }}" selected>{{ $sal->worker_name }}</option>
+                                                        @endforelse
+                                                        @if(!in_array($sal->worker_name, $allWorkers) && !empty($sal->worker_name))
+                                                            <option value="{{ $sal->worker_name }}" selected>{{ $sal->worker_name }}</option>
+                                                        @endif
+                                                    </select>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label">Nominal Gaji (Rp)</label>
+                                                    <div class="input-group">
+                                                        <span class="input-group-text">Rp</span>
+                                                        <input type="number" class="form-control rok-mono" name="amount" value="{{ (int)$sal->amount }}" required min="0">
+                                                    </div>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label">Keterangan</label>
+                                                    <input type="text" class="form-control" name="notes" value="{{ $sal->notes }}">
+                                                </div>
+                                                <div>
+                                                    <label class="form-label">Tanggal</label>
+                                                    <input type="date" class="form-control" name="date" value="{{ $sal->date ? $sal->date->format('Y-m-d') : $sal->created_at->format('Y-m-d') }}">
+                                                </div>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-sm btn-rok-ghost" data-bs-dismiss="modal">Batal</button>
+                                                <button type="submit" class="btn btn-sm btn-rok-primary">Simpan Perubahan</button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
                             </div>
-                            <div class="col-6">
-                                <label class="form-label text-muted small fw-bold">🪵 WOOD (M)</label>
-                                <input type="number" step="0.1" class="form-control" name="wood" value="0" aria-label="Wood (M)">
-                            </div>
-                            <div class="col-6">
-                                <label class="form-label text-muted small fw-bold">🪨 STONE (M)</label>
-                                <input type="number" step="0.1" class="form-control" name="stone" value="0" aria-label="Stone (M)">
-                            </div>
-                            <div class="col-6">
-                                <label class="form-label text-muted small fw-bold">🪙 GOLD (M)</label>
-                                <input type="number" step="0.1" class="form-control" name="gold" value="0" aria-label="Gold (M)">
-                            </div>
-                        </div>
-                        <button type="submit" class="btn btn-primary w-100 fw-bold"><i class="bi bi-save me-2"></i>Simpan Stok</button>
-                    </form>
+                        @endforeach
+                    @else
+                        <div class="p-4 text-center text-muted small">Belum ada catatan input gaji.</div>
+                    @endif
                 </div>
             </div>
         </div>
+
+        <!-- TAB 3: STATISTIK & GRAFIK -->
+        <div class="tab-pane fade" id="tabStokStats" role="tabpanel">
+            @include('partials.operator-recap-card', ['recapStats' => $recapStats, 'recapCollapsible' => false])
+        </div>
+    </div>
+</main>
+
+<!-- Slide-Over Drawer: Tambah KD Manual -->
+<div class="offcanvas offcanvas-end rok-drawer" tabindex="-1" id="drawerTambahKd" aria-labelledby="drawerTambahKdLabel">
+    <div class="offcanvas-header">
+        <div>
+            <h5 class="offcanvas-title fw-bold mb-0" id="drawerTambahKdLabel"><i class="bi bi-plus-circle text-primary me-2"></i>Tambah KD Manual</h5>
+            <div class="text-muted small">KD dari Database Akun sebenarnya sudah tersinkron otomatis</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Tutup"></button>
+    </div>
+    <div class="offcanvas-body p-3">
+        <form action="/stok/tambah" method="POST">
+            @csrf
+            <div class="mb-3">
+                <label class="form-label">Nomor KD</label>
+                <div class="input-group">
+                    <span class="input-group-text">#</span>
+                    <input type="number" class="form-control rok-mono" name="kd_number" required placeholder="3124">
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Waktu Jeda Macul (Jam)</label>
+                <div class="input-group">
+                    <input type="number" step="0.5" min="0.5" max="48" class="form-control rok-mono" name="cooldown_hours" value="4.0">
+                    <span class="input-group-text">Jam</span>
+                </div>
+            </div>
+            <div class="row g-2 mb-4">
+                <div class="col-6">
+                    <label class="form-label d-flex align-items-center gap-1">@include('partials.rok-icons-svg', ['name' => 'food']) Food (M)</label>
+                    <input type="number" step="0.1" class="form-control rok-mono" name="food" value="0">
+                </div>
+                <div class="col-6">
+                    <label class="form-label d-flex align-items-center gap-1">@include('partials.rok-icons-svg', ['name' => 'wood']) Wood (M)</label>
+                    <input type="number" step="0.1" class="form-control rok-mono" name="wood" value="0">
+                </div>
+                <div class="col-6">
+                    <label class="form-label d-flex align-items-center gap-1">@include('partials.rok-icons-svg', ['name' => 'stone']) Stone (M)</label>
+                    <input type="number" step="0.1" class="form-control rok-mono" name="stone" value="0">
+                </div>
+                <div class="col-6">
+                    <label class="form-label d-flex align-items-center gap-1">@include('partials.rok-icons-svg', ['name' => 'gold']) Gold (M)</label>
+                    <input type="number" step="0.1" class="form-control rok-mono" name="gold" value="0">
+                </div>
+            </div>
+            <button type="submit" class="btn btn-rok-primary w-100 py-2">
+                <i class="bi bi-save"></i> Simpan Stok
+            </button>
+        </form>
     </div>
 </div>
 
@@ -507,48 +474,44 @@
                 @csrf
                 <div class="modal-header">
                     <h6 class="modal-title fw-bold"><i class="bi bi-plus-circle text-success me-1"></i> Input Catatan Gaji Joki</h6>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body p-3">
                     <div class="mb-3">
-                        <label class="form-label text-muted small fw-bold">PILIH OPERATOR JOKI</label>
+                        <label class="form-label">Pilih Operator Joki</label>
                         <select class="form-select" name="worker_name" required>
                             @forelse($allWorkers as $w)
                                 <option value="{{ $w }}">{{ $w }}</option>
                             @empty
-                                <option value="" disabled selected>Belum ada akun operator joki terdaftar</option>
+                                <option value="" disabled selected>Belum ada akun operator terdaftar</option>
                             @endforelse
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label text-muted small fw-bold">NOMINAL GAJI (RP)</label>
+                        <label class="form-label">Nominal Gaji (Rp)</label>
                         <div class="input-group">
-                            <span class="input-group-text bg-light">Rp</span>
-                            <input type="number" class="form-control" name="amount" required min="0" placeholder="Contoh: 500000">
+                            <span class="input-group-text">Rp</span>
+                            <input type="number" class="form-control rok-mono" name="amount" required min="0" placeholder="500000">
                         </div>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label text-muted small fw-bold">KETERANGAN / CATATAN (OPSIONAL)</label>
-                        <input type="text" class="form-control" name="notes" placeholder="Misal: Gaji Pokok Minggu Ini / Bonus Order">
+                        <label class="form-label">Keterangan (Opsional)</label>
+                        <input type="text" class="form-control" name="notes" placeholder="Gaji pokok minggu ini">
                     </div>
-                    <div class="mb-2">
-                        <label class="form-label text-muted small fw-bold">TANGGAL</label>
+                    <div>
+                        <label class="form-label">Tanggal</label>
                         <input type="date" class="form-control" name="date" value="{{ now()->toDateString() }}">
                     </div>
                 </div>
-                <div class="modal-footer p-2">
-                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-sm btn-success fw-bold"><i class="bi bi-check-circle me-1"></i> Simpan Gaji</button>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-rok-ghost" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-sm btn-rok-primary">Simpan Gaji</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-<script src="/js/satset.js?v={{ @filemtime(public_path('js/satset.js')) ?: 1 }}"></script>
-<x-rois.command-palette app="rok-db" />
-<script src="/shared/rois-shell.js?v=20261229m4"></script>
+@include('partials.rok-shell-scripts', ['includeChartJs' => true])
 </body>
 </html>

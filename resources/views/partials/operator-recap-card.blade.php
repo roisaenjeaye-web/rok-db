@@ -866,7 +866,9 @@
         let cfg = loadConfig();
         let chartInstance = null;
 
-        const PALETTE = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#ef4444', '#6366f1', '#14b8a6', '#f97316'];
+        const PALETTE = ['#d4a853', '#2dd4a8', '#60a5fa', '#a78bfa', '#f06a6a', '#38bdf8', '#e6b450', '#818cf8', '#34d399', '#fb923c'];
+        const CHART_TEXT = '#94a3b8';
+        const CHART_GRID = 'rgba(148, 163, 184, 0.12)';
 
         function formatMetricVal(val) {
             if (cfg.metric === 'salary' && PAYLOAD.payRate > 0) {
@@ -1013,14 +1015,14 @@
                             data: dVals,
                             backgroundColor: labels.map((_, idx) => PALETTE[idx % PALETTE.length]),
                             borderWidth: 2,
-                            borderColor: '#ffffff'
+                            borderColor: '#121826'
                         }]
                     },
                     options: {
                         responsive: true,
                         maintainAspectRatio: false,
                         plugins: {
-                            legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } },
+                            legend: { position: 'right', labels: { color: CHART_TEXT, boxWidth: 12, font: { size: 11 } } },
                             tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${formatMetricVal(ctx.parsed)}` } }
                         }
                     }
@@ -1068,8 +1070,8 @@
                         datasets.push({
                             label: 'Total KD Terpilih',
                             data: slice.map(d => toMetric(filteredKds.reduce((acc, kr) => acc + (d.by_kd?.[kr.kd_number] || 0), 0))),
-                            borderColor: '#3b82f6',
-                            backgroundColor: chartJsType === 'line' ? 'rgba(59,130,246,0.15)' : 'rgba(59,130,246,0.8)',
+                            borderColor: '#d4a853',
+                            backgroundColor: chartJsType === 'line' ? 'rgba(212,168,83,0.16)' : 'rgba(212,168,83,0.82)',
                             borderWidth: 2,
                             tension: 0.3,
                             fill: true,
@@ -1085,7 +1087,7 @@
                         label: 'Target Harian Tim',
                         data: slice.map(() => toMetric(targetSum)),
                         type: 'line',
-                        borderColor: '#10b981',
+                        borderColor: '#2dd4a8',
                         borderDash: [5, 5],
                         borderWidth: 1.5,
                         pointRadius: 0,
@@ -1101,12 +1103,12 @@
                         maintainAspectRatio: false,
                         interaction: { mode: 'index', intersect: false },
                         plugins: {
-                            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+                            legend: { position: 'top', labels: { color: CHART_TEXT, boxWidth: 12, font: { size: 11 } } },
                             tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${formatMetricVal(ctx.parsed.y)}` } }
                         },
                         scales: {
-                            y: { beginAtZero: true, ticks: { font: { size: 11 }, callback: v => formatMetricVal(v) } },
-                            x: { ticks: { font: { size: 11 } } }
+                            y: { beginAtZero: true, grid: { color: CHART_GRID }, ticks: { color: CHART_TEXT, font: { size: 11 }, callback: v => formatMetricVal(v) } },
+                            x: { grid: { color: 'transparent' }, ticks: { color: CHART_TEXT, font: { size: 11 } } }
                         }
                     }
                 };
@@ -1121,8 +1123,8 @@
                 {
                     label: periodMeta.curLbl,
                     data: curVals,
-                    backgroundColor: chartJsType === 'line' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(59, 130, 246, 0.85)',
-                    borderColor: '#3b82f6',
+                    backgroundColor: chartJsType === 'line' ? 'rgba(212, 168, 83, 0.16)' : 'rgba(212, 168, 83, 0.85)',
+                    borderColor: '#d4a853',
                     borderWidth: 2,
                     borderRadius: 5,
                     tension: 0.25,
@@ -1131,8 +1133,8 @@
                 {
                     label: periodMeta.prevLbl,
                     data: prevVals,
-                    backgroundColor: chartJsType === 'line' ? 'rgba(148, 163, 184, 0.14)' : 'rgba(148, 163, 184, 0.65)',
-                    borderColor: '#94a3b8',
+                    backgroundColor: chartJsType === 'line' ? 'rgba(139, 155, 180, 0.14)' : 'rgba(96, 165, 250, 0.45)',
+                    borderColor: '#60a5fa',
                     borderWidth: 2,
                     borderRadius: 5,
                     tension: 0.25,
@@ -1145,7 +1147,7 @@
                     label: 'Target Harian',
                     data: items.map(it => toMetric(it.daily_target || 0)),
                     type: 'line',
-                    borderColor: '#10b981',
+                    borderColor: '#2dd4a8',
                     borderDash: [4, 4],
                     borderWidth: 2,
                     pointRadius: 3,
@@ -1161,12 +1163,12 @@
                     maintainAspectRatio: false,
                     interaction: { mode: 'index', intersect: false },
                     plugins: {
-                        legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+                        legend: { position: 'top', labels: { color: CHART_TEXT, boxWidth: 12, font: { size: 11 } } },
                         tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${formatMetricVal(ctx.parsed.y)}` } }
                     },
                     scales: {
-                        y: { beginAtZero: true, ticks: { font: { size: 11 }, callback: v => formatMetricVal(v) } },
-                        x: { ticks: { font: { size: 11 } } }
+                        y: { beginAtZero: true, grid: { color: CHART_GRID }, ticks: { color: CHART_TEXT, font: { size: 11 }, callback: v => formatMetricVal(v) } },
+                        x: { grid: { color: 'transparent' }, ticks: { color: CHART_TEXT, font: { size: 11 } } }
                     }
                 }
             };

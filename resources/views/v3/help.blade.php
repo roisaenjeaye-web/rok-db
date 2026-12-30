@@ -1,46 +1,31 @@
 <!DOCTYPE html>
-<html lang="id" data-app="rok-db">
+<html lang="id" data-app="rok-db" class="dark" data-theme="dark" data-bs-theme="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Panduan Operasional - RoK Joki</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
-    <link rel="stylesheet" href="/css/mobile.css">
-    <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#141d2b">
-    <style>
-        body { background-color: var(--rois-bg); font-family: var(--rois-font-sans); overflow-x: hidden; }
-        .card { border: none; border-radius: 10px; box-shadow: 0 0.125rem 0.25rem rgba(0,0,0,0.075); margin-bottom: 20px; }
-        .card-header { background-color: #fff; border-bottom: 1px solid #edf2f9; font-weight: 600; border-radius: 10px 10px 0 0 !important; padding: 15px 20px; }
-    </style>
-    <link rel="stylesheet" href="/css/soft-theme.css?v=20261228v2">
-    <link rel="stylesheet" href="/shared/rois-tokens.css?v=20261229v3">
-    <link rel="stylesheet" href="/shared/rois-bootstrap-bridge.css?v=20261228v2">
-    <link rel="stylesheet" href="/css/rois-design-system.css?v=20261229v3">
-    <script>(function(){try{var t=localStorage.getItem('rois_theme');if(!t)t='dark';document.documentElement.classList.toggle('dark',t==='dark');document.documentElement.dataset.theme=t;document.documentElement.dataset.bsTheme=t;}catch(e){}})();</script>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/shared/rois-shell.css?v=20261229v6">
-    <link rel="stylesheet" href="/shared/rois-mobile.css?v=20261229m3">
-    <link rel="stylesheet" href="/shared/rois-motion.css?v=20261229a2">
-    <script>try{if(localStorage.getItem("rois_sidebar_collapsed")==="1")document.documentElement.classList.add("sidebar-collapsed");}catch(e){}</script>
+    @include('partials.rok-shell-head', ['title' => 'Panduan Operasional — RoK Joki'])
 </head>
-<body class="rois-theme-app rois-shell-body" data-app="rok-db">
+<body class="rois-theme-app rois-has-ecobar rois-shell-body" data-app="rok-db">
+<a href="#rois-main-content" class="rois-skip-link">Lewati ke konten utama</a>
+
 @include('partials.rok-sidebar', ['activeNav' => 'help', 'pageTitle' => 'Panduan Operasional'])
 
-<div class="content">
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+<main class="content" id="rois-main-content">
+    <section class="rok-hero rok-reveal">
+        <img src="/img/citadel-backdrop.jpg" alt="" class="rok-hero-bg-art" loading="eager">
         <div>
-            <h3 class="fw-bold text-dark m-0"><i class="bi bi-question-circle text-primary me-2"></i>Panduan Operasional RoK Joki</h3>
-            <p class="text-muted small mb-0">Alur kerja harian operator untuk stok, kalkulator pajak 19%, akun farm, dan jadwal panen</p>
+            <h1 class="rok-hero-title">Panduan Operasional RoK Joki</h1>
+            <p class="rok-hero-sub">Alur kerja harian operator untuk stok, kalkulator pajak 19%, akun farm, dan jadwal panen.</p>
         </div>
-        <a href="/stok" class="btn btn-primary btn-sm fw-semibold"><i class="bi bi-boxes me-1"></i>Buka Stok Kingdom</a>
-    </div>
+        <div class="d-flex align-items-center gap-2">
+            <a href="/stok" class="btn btn-sm btn-rok-primary px-3">
+                <i class="bi bi-boxes"></i> Buka Stok Kingdom
+            </a>
+        </div>
+    </section>
 
-    <div class="row g-3">
+    <div class="row g-3 rok-reveal rok-reveal-d1">
         <div class="col-lg-7">
-            <div class="card shadow-sm h-100">
-                <div class="card-header fw-bold"><i class="bi bi-list-check text-primary me-2"></i>Alur Kerja Cepat</div>
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-list-check text-primary me-2"></i>Alur Kerja Cepat</div>
                 <div class="card-body small">
                     <ol class="mb-0 ps-3 d-grid gap-2">
                         <li><strong>Stok Kingdom:</strong> Cek ketersediaan Food, Wood, Stone, dan Gold per kingdom sebelum menerima order baru.</li>
@@ -53,23 +38,21 @@
             </div>
         </div>
         <div class="col-lg-5">
-            <div class="card shadow-sm h-100">
-                <div class="card-header fw-bold"><i class="bi bi-keyboard text-primary me-2"></i>Tips &amp; Pintasan</div>
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-keyboard text-primary me-2"></i>Tips &amp; Pintasan</div>
                 <div class="card-body small">
                     <ul class="mb-0 ps-3 d-grid gap-2">
                         <li>Tekan <code>Ctrl+K</code> untuk mencari cepat antar menu operasional RoK Joki.</li>
                         <li>Gunakan tombol toggle di pojok kiri atas untuk membuka/menutup sidebar.</li>
-                        <li>Di HP, geser layar dari tepi kiri ke kanan untuk membuka menu sidebar dengan cepat.</li>
+                        <li>Di HP, gunakan menu kiri atas untuk membuka sidebar dengan cepat.</li>
                         <li>Gunakan tombol <strong>Ganti Tema</strong> di bawah sidebar untuk beralih Dark / Light Mode.</li>
                     </ul>
                 </div>
             </div>
         </div>
     </div>
-</div>
+</main>
 
-<x-rois.command-palette app="rok-db" />
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script src="/shared/rois-shell.js?v=20261229m4"></script>
+@include('partials.rok-shell-scripts')
 </body>
 </html>

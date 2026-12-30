@@ -31,6 +31,7 @@
         initActiveSessionLock();
         initPwaInstallation();
         initRefreshEngine();
+        initDeclarativeUiHelpers();
     });
 
     // Inisialisasi Tampilan Mobile Responsif (HP-Friendly)
@@ -147,12 +148,18 @@
         }
 
         const toast = document.createElement('div');
-        toast.className = `alert alert-${type === 'success' ? 'success' : 'danger'} shadow border-0 py-2 px-3 m-0 d-flex align-items-center gap-2`;
-        toast.style.cssText = 'pointer-events: auto; min-width: 260px; max-width: 420px; font-size: 13px; font-weight: 500; border-radius: 8px; animation: satsetFadeIn 0.2s ease-out;';
+        const safeType = ['success', 'danger', 'warning', 'info'].includes(type) ? type : 'success';
+        const iconMap = {
+            success: 'bi-check-circle-fill text-success',
+            danger: 'bi-exclamation-triangle-fill text-danger',
+            warning: 'bi-exclamation-circle-fill text-warning',
+            info: 'bi-info-circle-fill text-info'
+        };
+        toast.className = `rok-toast is-${safeType}`;
         toast.innerHTML = `
-            <i class="bi ${type === 'success' ? 'bi-check-circle-fill text-success' : 'bi-exclamation-triangle-fill text-danger'} fs-6"></i>
+            <i class="bi ${iconMap[safeType]} fs-6 mt-1"></i>
             <div class="flex-grow-1">${message}</div>
-            <button type="button" class="btn-close btn-close-sm" style="font-size: 10px;"></button>
+            <button type="button" class="btn-close btn-close-sm ms-1" style="font-size: 9px;" aria-label="Tutup"></button>
         `;
 
         toast.querySelector('.btn-close').addEventListener('click', () => toast.remove());
@@ -160,9 +167,10 @@
 
         setTimeout(() => {
             toast.style.opacity = '0';
-            toast.style.transition = 'opacity 0.3s';
+            toast.style.transform = 'translateX(12px)';
+            toast.style.transition = 'opacity 0.28s, transform 0.28s';
             setTimeout(() => toast.remove(), 300);
-        }, 2800);
+        }, 3200);
     }
 
     // Tambahkan CSS animation keyframes
@@ -547,17 +555,12 @@
         function updateFilterButtonStyles() {
             filterBtns.forEach(btn => {
                 const filter = btn.getAttribute('data-filter');
-                btn.classList.remove('active', 'btn-dark', 'btn-danger', 'btn-secondary', 'btn-outline-dark', 'btn-outline-danger', 'btn-outline-secondary');
-
-                if (filter === activeFilter) {
-                    btn.classList.add('active');
-                    if (filter === 'all') btn.classList.add('btn-dark');
-                    else if (filter === 'ready') btn.classList.add('btn-danger');
-                    else if (filter === 'cooldown') btn.classList.add('btn-secondary');
-                } else {
-                    if (filter === 'all') btn.classList.add('btn-outline-secondary');
-                    else if (filter === 'ready') btn.classList.add('btn-outline-danger');
-                    else if (filter === 'cooldown') btn.classList.add('btn-outline-secondary');
+                const isActive = filter === activeFilter;
+                btn.classList.toggle('active', isActive);
+                btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+                if (!btn.classList.contains('rok-filter-btn')) {
+                    btn.classList.remove('btn-dark', 'btn-danger', 'btn-secondary', 'btn-outline-dark', 'btn-outline-danger', 'btn-outline-secondary');
+                    btn.classList.add('rok-filter-btn');
                 }
             });
         }
@@ -792,7 +795,7 @@
 
     function getDashboardPublicUrl() {
         if (window.location.origin.includes('localhost') || window.location.origin.includes('127.0.0.1')) {
-            return 'https://rokjoki.vercel.app/jadwal';
+            return 'https://rok-db.vercel.app/jadwal';
         }
         return window.location.origin + '/jadwal';
     }
@@ -1016,6 +1019,7 @@
         const modalEl = document.getElementById('modalSettingWA');
         if (modalEl) {
             const inputToken = document.getElementById('inputFonnteToken');
+            const inputBackupTokens = document.getElementById('inputFonnteBackupTokens');
             const inputPhone = document.getElementById('inputSettingWAPhone');
             const checkAuto = document.getElementById('checkAutoNotify');
             const inputUnreplied = document.getElementById('inputSpamUnrepliedInterval');
@@ -1028,6 +1032,40 @@
             const btnTestConn = document.getElementById('btnTestDeviceConn');
             const inputWebhook = document.getElementById('inputWebhookUrl');
             const btnCopyWebhook = document.getElementById('btnCopyWebhookUrl');
+            const inputCronUrl = document.getElementById('inputCronUrl');
+            const btnCopyCronUrl = document.getElementById('btnCopyCronUrl');
+            const btnRunCronNow = document.getElementById('btnRunCronNow');
+            const cronStatusBadge = document.getElementById('badgeCronStatus');
+            const cronStatusDetail = document.getElementById('cronStatusDetail');
+
+            function renderCronStatus(meta) {
+                if (!cronStatusBadge || !cronStatusDetail) return;
+                if (!meta || !meta.checked_at_wib) {
+                    cronStatusBadge.className = 'badge bg-danger';
+                    cronStatusBadge.textContent = 'Belum Pernah Jalan';
+                    cronStatusDetail.innerHTML = '⚠️ <b>Scheduler eksternal belum pernah memanggil URL cron.</b> Pasang di <b>cron-job.org</b> agar bot tetap spam 24/7 walau tab browser ditutup.';
+                    return;
+                }
+                const ago = meta.checked_ago_minutes;
+                const stale = !!meta.is_stale;
+                const isFailed = meta.last_result_note === 'failed';
+                if (isFailed) {
+                    cronStatusBadge.className = 'badge bg-danger';
+                    cronStatusBadge.textContent = `Gagal Kirim WA (${ago <= 0 ? 'Baru saja' : `${ago}m lalu`})`;
+                } else {
+                    cronStatusBadge.className = stale ? 'badge bg-warning text-dark' : 'badge bg-success';
+                    cronStatusBadge.textContent = stale
+                        ? `Terlambat (${ago}m lalu)`
+                        : `Aktif (${ago <= 0 ? 'Baru saja' : `${ago}m lalu`})`;
+                }
+                const sentTxt = meta.last_sent_at_wib
+                    ? `${meta.last_sent_at_wib} (${meta.last_sent_ago_minutes}m lalu)`
+                    : 'Belum ada';
+                const errLine = meta.last_error
+                    ? `<div class="text-danger fw-semibold mt-1">❌ Error terakhir: ${escapeHtml(meta.last_error)}</div>`
+                    : '';
+                cronStatusDetail.innerHTML = `Cek terakhir: <b>${escapeHtml(meta.checked_at_wib)}</b> via <b>${escapeHtml(meta.source || '-')}</b> · Spam WA terakhir: <b>${escapeHtml(sentTxt)}</b>${errLine}`;
+            }
 
             function syncQuickBtns(selector, val) {
                 document.querySelectorAll(selector).forEach(b => {
@@ -1060,21 +1098,63 @@
                 }
             });
 
-            if (btnCopyWebhook && inputWebhook) {
-                btnCopyWebhook.addEventListener('click', function () {
-                    const urlVal = inputWebhook.value;
+            function bindInputCopy(btn, input, msg) {
+                if (!btn || !input) return;
+                btn.addEventListener('click', function () {
+                    const urlVal = input.value;
+                    const done = () => showSatsetToast(msg, 'success');
                     if (navigator.clipboard && navigator.clipboard.writeText) {
-                        navigator.clipboard.writeText(urlVal).then(() => {
-                            showSatsetToast('📋 <b>URL Webhook disalin!</b> Tempel di dashboard Fonnte menu Webhook.', 'success');
-                        }).catch(() => {
-                            inputWebhook.select();
+                        navigator.clipboard.writeText(urlVal).then(done).catch(() => {
+                            input.select();
                             document.execCommand('copy');
-                            showSatsetToast('📋 <b>URL Webhook disalin!</b>', 'success');
+                            done();
                         });
                     } else {
-                        inputWebhook.select();
+                        input.select();
                         document.execCommand('copy');
-                        showSatsetToast('📋 <b>URL Webhook disalin!</b>', 'success');
+                        done();
+                    }
+                });
+            }
+
+            bindInputCopy(btnCopyWebhook, inputWebhook, '📋 <b>URL Webhook disalin!</b> Tempel di dashboard Fonnte menu Webhook.');
+            bindInputCopy(btnCopyCronUrl, inputCronUrl, '📋 <b>URL Cron disalin!</b> Pasang interval 5 menit di cron-job.org.');
+
+            if (btnRunCronNow) {
+                btnRunCronNow.addEventListener('click', async function () {
+                    const origHtml = btnRunCronNow.innerHTML;
+                    btnRunCronNow.disabled = true;
+                    btnRunCronNow.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mengecek...';
+                    try {
+                        const res = await fetch('/bot/check-auto-notify?source=manual', {
+                            method: 'POST',
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'X-CSRF-TOKEN': getCsrfToken(),
+                                'Accept': 'application/json'
+                            }
+                        });
+                        const data = await res.json();
+                        if (data.cron_meta) renderCronStatus(data.cron_meta);
+                        if (res.ok && data.success !== false && data.notified_count > 0) {
+                            showSatsetToast(`🔔 <b>Spam terkirim!</b> ${data.notified_count} KD dinotifikasi ke WhatsApp.`, 'success');
+                        } else if (res.ok && data.auto_enabled === false) {
+                            showSatsetToast('😴 Bot sedang dalam Mode Tidur (Auto-Notify dimatikan).', 'danger');
+                        } else if (res.ok && data.quiet_hours) {
+                            showSatsetToast('🌙 Bot sedang dalam Jam Hening Malam (00:00 - 08:00 WIB).', 'info');
+                        } else if (res.ok && data.throttled) {
+                            showSatsetToast('⏳ Notifikasi bot baru saja dikirim dalam 90 detik terakhir.', 'info');
+                        } else if (res.ok && data.success !== false) {
+                            showSatsetToast(`✅ Dicek: belum ada KD yang jatuh tempo spam (Unreplied: ${data.unreplied_count || 0}, Overdue: ${data.overdue_count || 0}).`, 'success');
+                        } else {
+                            const errMsg = (data.device_health && data.device_health.message) ? data.device_health.message : (data.message || 'Gagal menjalankan pengecekan spam');
+                            showSatsetToast(`❌ <b>Bot Gagal:</b> ${escapeHtml(errMsg)}`, 'danger');
+                        }
+                    } catch (e) {
+                        showSatsetToast('Gagal menghubungi server bot', 'danger');
+                    } finally {
+                        btnRunCronNow.disabled = false;
+                        btnRunCronNow.innerHTML = origHtml;
                     }
                 });
             }
@@ -1087,6 +1167,7 @@
                     const data = await res.json();
                     if (data.success) {
                         if (inputToken) inputToken.value = data.fonnte_token || '';
+                        if (inputBackupTokens) inputBackupTokens.value = data.fonnte_backup_tokens || '';
                         if (inputPhone) inputPhone.value = data.target_phone || '';
                         if (checkAuto) {
                             checkAuto.checked = !!data.is_auto_notify;
@@ -1096,6 +1177,8 @@
                             }
                         }
                         if (inputWebhook && data.webhook_url) inputWebhook.value = data.webhook_url;
+                        if (inputCronUrl && data.cron_url) inputCronUrl.value = data.cron_url;
+                        renderCronStatus(data.bot_cron_meta || null);
 
                         if (inputUnreplied && data.spam_unreplied_interval) {
                             inputUnreplied.value = data.spam_unreplied_interval;
@@ -1127,6 +1210,8 @@
                     console.log('Load bot settings error', e);
                 }
             }
+
+            window.satsetRenderCronStatus = renderCronStatus;
 
             async function checkDeviceStatusDirect(tokenVal, showToastOnResult = false) {
                 if (!badgeStatus) return;
@@ -1214,6 +1299,7 @@
             if (btnSave) {
                 btnSave.addEventListener('click', async function () {
                     const tokenVal = inputToken ? inputToken.value.trim() : '';
+                    const backupTokensVal = inputBackupTokens ? inputBackupTokens.value.trim() : '';
                     const phoneVal = inputPhone ? inputPhone.value.trim() : '';
                     const isAutoVal = checkAuto ? checkAuto.checked : true;
                     const unrepliedVal = inputUnreplied ? parseInt(inputUnreplied.value, 10) : 30;
@@ -1235,6 +1321,7 @@
                             },
                             body: JSON.stringify({
                                 fonnte_token: tokenVal,
+                                fonnte_backup_tokens: backupTokensVal,
                                 target_phone: phoneVal,
                                 is_auto_notify: isAutoVal,
                                 spam_unreplied_interval: unrepliedVal,
@@ -1391,21 +1478,36 @@
         // - Interval 60 detik (server guard 2 menit cegah duplikat dari multiple tab)
         // - Pause otomatis saat tab tersembunyi (hemat kuota Fonnte)
         // - Langsung cek ulang saat tab aktif kembali setelah >= 8 menit tidak aktif
-        async function runAutoNotifyHeartbeat() {
-            // Jangan kirim saat tab sedang tersembunyi/minimize
-            if (document.visibilityState === 'hidden') return;
+        let lastAutoNotifyBeatAt = 0;
+
+        async function runAutoNotifyHeartbeat(force = false) {
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+            const csrf = getCsrfToken();
+            if (!csrf) return;
+            const nowMs = Date.now();
+            const minGapMs = force === true
+                ? 15000
+                : (document.visibilityState === 'hidden' ? 115000 : 50000);
+            if (lastAutoNotifyBeatAt > 0 && (nowMs - lastAutoNotifyBeatAt) < minGapMs) {
+                return;
+            }
+            lastAutoNotifyBeatAt = nowMs;
 
             try {
                 const res = await fetch('/bot/check-auto-notify', {
                     method: 'POST',
                     headers: {
                         'X-Requested-With': 'XMLHttpRequest',
-                        'X-CSRF-TOKEN': getCsrfToken(),
+                        'X-CSRF-TOKEN': csrf,
                         'Accept': 'application/json'
                     }
                 });
                 const data = await res.json();
+                if (data.cron_meta && typeof window.satsetRenderCronStatus === 'function') {
+                    window.satsetRenderCronStatus(data.cron_meta);
+                }
                 if (data.notified_count > 0) {
+                    window._satsetBotErrShown = false;
                     if (data.bundled) {
                         showSatsetToast(`🤖 <b>[Bot WA Fonnte]</b> Chat pengingat gabungan (${data.notified_count} KD) berhasil dikirim ke grup WhatsApp!`, 'success');
                     } else {
@@ -1419,12 +1521,12 @@
                             }
                         });
                     }
-                } else if (!data.success && data.errors && data.errors.length > 0 && !window._satsetBotErrShown) {
+                } else if (data.success === false && !window._satsetBotErrShown) {
                     window._satsetBotErrShown = true;
                     const errDetail = (data.device_health && data.device_health.message)
                         ? data.device_health.message
-                        : (data.errors[0].error || 'Gagal mengirim pesan WA via Fonnte.');
-                    showSatsetToast(`⚠️ <b>[Bot WA Mati]</b> ${errDetail}`, 'danger');
+                        : (data.message || (data.errors && data.errors[0] && data.errors[0].error) || 'Gagal mengirim pesan WA via Fonnte.');
+                    showSatsetToast(`⚠️ <b>[Bot WA Mati]</b> ${escapeHtml(errDetail)}`, 'danger');
                 }
             } catch (e) {
                 // Background check, abaikan jika offline
@@ -1524,7 +1626,9 @@
         });
 
         // Ekspor fungsi trigger heartbeat langsung saat timer 00:00
-        window.SatsetTriggerHeartbeat = runAutoNotifyHeartbeat;
+        window.SatsetTriggerHeartbeat = function () {
+            return runAutoNotifyHeartbeat(true);
+        };
     }
 
     // ==========================================
@@ -1591,11 +1695,38 @@
         }
     }
 
+    function sendBrowserPushNotification(title, body) {
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        try {
+            if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+                navigator.serviceWorker.ready.then((reg) => {
+                    reg.showNotification(title, {
+                        body,
+                        icon: '/icon-192.png',
+                        badge: '/icon-192.png',
+                        tag: 'rok-kd-ready',
+                        renotify: true
+                    });
+                }).catch(() => {});
+            } else {
+                const n = new Notification(title, { body, icon: '/icon-192.png', tag: 'rok-kd-ready' });
+                n.onclick = () => { window.focus(); n.close(); };
+            }
+        } catch (e) {}
+    }
+
+    function requestBrowserNotificationPermission() {
+        if ('Notification' in window && Notification.permission === 'default') {
+            Notification.requestPermission().catch(() => {});
+        }
+    }
+
     function triggerKdReadyAlarm(kd) {
         const isEnabled = localStorage.getItem('rok_web_alarm_enabled') !== '0'; // default true
         if (!isEnabled) return;
 
         playChimeBeep();
+        sendBrowserPushNotification(`🌾 KD #${kd} Siap Panen!`, `Bot alarm browser: Kingdom #${kd} sudah selesai jeda dan siap dipanen sekarang.`);
         setTimeout(() => {
             speakAlert(`Kingdom ${kd} sudah siap dipanen!`);
         }, 550);
@@ -1619,8 +1750,8 @@
                 labelEl.textContent = isEnabled ? 'Alarm: ON' : 'Alarm: OFF';
             }
             toggleBtn.className = isEnabled
-                ? 'btn btn-sm btn-outline-warning rounded-pill px-2 py-1 fw-bold shadow-xs d-flex align-items-center gap-1'
-                : 'btn btn-sm btn-outline-secondary rounded-pill px-2 py-1 fw-bold shadow-xs d-flex align-items-center gap-1';
+                ? 'btn btn-sm btn-outline-success w-100 justify-content-between'
+                : 'btn btn-sm btn-outline-secondary w-100 justify-content-between';
         }
 
         updateAlarmUI();
@@ -1630,20 +1761,45 @@
             const currentlyEnabled = localStorage.getItem('rok_web_alarm_enabled') !== '0';
             const newState = currentlyEnabled ? '0' : '1';
             localStorage.setItem('rok_web_alarm_enabled', newState);
+            if (newState === '1') {
+                requestBrowserNotificationPermission();
+            }
             updateAlarmUI();
-            showSatsetToast(newState === '1' ? '🔊 Alarm Suara Browser diaktifkan!' : '🔇 Alarm Suara Browser dimatikan', 'success');
+            showSatsetToast(newState === '1' ? '🔊 Alarm Suara & Notif Browser diaktifkan!' : '🔇 Alarm Suara Browser dimatikan', 'success');
         });
 
         if (testBtn) {
             testBtn.addEventListener('click', function () {
                 getWebAudioContext();
+                requestBrowserNotificationPermission();
                 playChimeBeep();
+                sendBrowserPushNotification('🔔 Tes Notifikasi RoK Joki', 'Notifikasi browser aktif sebagai cadangan bila Bot WA limit.');
                 setTimeout(() => {
                     speakAlert('Tes bunyi alarm. Kingdom sembilan puluh siap panen!');
                 }, 550);
-                showSatsetToast('🎵 Menjalankan tes alarm suara browser...', 'success');
+                showSatsetToast('🎵 Menjalankan tes alarm suara & notifikasi browser...', 'success');
             });
         }
+
+        // 1-Click Toggle Reveal Password Masked (••••••••) di Brankas Akun & Jadwal
+        document.addEventListener('click', function (e) {
+            const btnMask = e.target.closest('.btn-toggle-mask-pass');
+            if (!btnMask) return;
+            const targetId = btnMask.getAttribute('data-mask-target');
+            const span = targetId ? document.getElementById(targetId) : btnMask.previousElementSibling;
+            if (!span) return;
+            const realVal = span.getAttribute('data-real-pass') || '';
+            const revealed = span.getAttribute('data-revealed') === '1';
+            if (revealed) {
+                span.textContent = '••••••••';
+                span.setAttribute('data-revealed', '0');
+                btnMask.innerHTML = '<i class="bi bi-eye"></i>';
+            } else {
+                span.textContent = realVal;
+                span.setAttribute('data-revealed', '1');
+                btnMask.innerHTML = '<i class="bi bi-eye-slash"></i>';
+            }
+        });
     }
 
     // ==========================================
@@ -2008,6 +2164,144 @@
         }
 
         syncAutoRefreshUI();
+    }
+
+    // Declarative HTML helpers (pengganti inline onsubmit/onclick/onchange dengan Blade)
+    function initDeclarativeUiHelpers() {
+        document.addEventListener('submit', function (e) {
+            const form = e.target;
+            if (!(form instanceof HTMLFormElement)) return;
+            if (form.dataset.satsetBound === 'true') return;
+
+            const confirmMsg = form.getAttribute('data-confirm');
+            if (confirmMsg && !window.confirm(confirmMsg)) {
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+
+            const reopenModal = form.getAttribute('data-reopen-modal');
+            if (reopenModal) {
+                sessionStorage.setItem('satset_reopen_modal', reopenModal);
+            }
+        }, true);
+
+        document.addEventListener('click', function (e) {
+            const confirmBtn = e.target.closest('button[data-confirm], [data-confirm-click]');
+            if (confirmBtn) {
+                const msg = confirmBtn.getAttribute('data-confirm') || confirmBtn.getAttribute('data-confirm-click');
+                if (msg && !window.confirm(msg)) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return;
+                }
+            }
+
+            const setter = e.target.closest('[data-set-target][data-set-value]');
+            if (setter) {
+                const targetEl = document.querySelector(setter.getAttribute('data-set-target'));
+                if (targetEl) {
+                    targetEl.value = setter.getAttribute('data-set-value') ?? '';
+                }
+            }
+        });
+
+        document.addEventListener('change', function (e) {
+            const toggleSelect = e.target.closest('[data-toggle-set-target]');
+            if (toggleSelect) {
+                const targetEl = document.querySelector(toggleSelect.getAttribute('data-toggle-set-target'));
+                if (targetEl) {
+                    targetEl.classList.toggle('d-none', toggleSelect.value !== 'set');
+                }
+            }
+        });
+
+        // Shared Character & Cooldown Modals (mengganti ratusan modal duplikat di /akun & /jadwal)
+        function showSharedModal(triggerEl, modalEl) {
+            if (!(window.bootstrap && bootstrap.Modal && modalEl)) return;
+            const parentModal = triggerEl ? triggerEl.closest('.modal.show') : null;
+            if (parentModal) {
+                bootstrap.Modal.getOrCreateInstance(parentModal).hide();
+            }
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        }
+
+        document.addEventListener('click', function (e) {
+            const editBtn = e.target.closest('.js-open-edit-char');
+            if (editBtn) {
+                const charId = editBtn.getAttribute('data-char-id') || '';
+                const ign = editBtn.getAttribute('data-char-ign') || '';
+                const kd = editBtn.getAttribute('data-char-kd') || '';
+                const accId = editBtn.getAttribute('data-char-acc-id') || '';
+                const reopen = editBtn.getAttribute('data-reopen-modal') || `#modalEditAcc${accId}`;
+
+                const modalEl = document.getElementById('modalEditCharShared');
+                if (!modalEl) return;
+
+                const titleEl = document.getElementById('editCharSharedTitle');
+                const formUpdate = document.getElementById('formUpdateCharShared');
+                const ignEl = document.getElementById('editCharSharedIgn');
+                const kdEl = document.getElementById('editCharSharedKd');
+                const accEl = document.getElementById('editCharSharedAcc');
+                const formDel = document.getElementById('formDeleteCharShared');
+
+                if (titleEl) titleEl.textContent = ign;
+                if (formUpdate) formUpdate.setAttribute('action', `/akun/char/${charId}/update`);
+                if (ignEl) ignEl.value = ign;
+                if (kdEl) kdEl.value = kd;
+                if (accEl) accEl.value = accId;
+                if (formDel) {
+                    formDel.setAttribute('action', `/akun/char/${charId}/hapus`);
+                    formDel.setAttribute('data-reopen-modal', reopen);
+                    formDel.setAttribute('data-confirm', `⚠️ Yakin hapus karakter ${ign} permanen?`);
+                }
+
+                showSharedModal(editBtn, modalEl);
+                return;
+            }
+
+            const adjBtn = e.target.closest('.js-open-adjust-char');
+            if (adjBtn) {
+                const charId = adjBtn.getAttribute('data-char-id') || '';
+                const ign = adjBtn.getAttribute('data-char-ign') || '';
+                const modalEl = document.getElementById('modalAdjustCharShared');
+                if (!modalEl) return;
+
+                const titleEl = document.getElementById('adjustCharSharedTitle');
+                const formEl = document.getElementById('formAdjustCharShared');
+                const actionEl = document.getElementById('adjustCharSharedAction');
+                const customBox = document.getElementById('customInputCharShared');
+
+                if (titleEl) titleEl.textContent = ign;
+                if (formEl) formEl.setAttribute('action', `/akun/char/${charId}/adjust-log`);
+                if (actionEl) actionEl.value = 'reset_cooldown';
+                if (customBox) customBox.classList.add('d-none');
+
+                showSharedModal(adjBtn, modalEl);
+                return;
+            }
+
+            const cdBtn = e.target.closest('.js-open-extend-cd-char');
+            if (cdBtn) {
+                const charId = cdBtn.getAttribute('data-char-id') || '';
+                const ign = cdBtn.getAttribute('data-char-ign') || '';
+                const modalEl = document.getElementById('modalExtendCdCharShared');
+                if (!modalEl) return;
+
+                const titleEl = document.getElementById('extendCdCharSharedTitle');
+                const formEl = document.getElementById('formExtendCdCharShared');
+                const minsEl = document.getElementById('extendCdCharSharedMinutes');
+
+                if (titleEl) titleEl.textContent = ign;
+                if (formEl) {
+                    formEl.setAttribute('action', `/akun/char/${charId}/extend-cooldown`);
+                    formEl.dataset.submitting = 'false';
+                }
+                if (minsEl) minsEl.value = '60';
+
+                showSharedModal(cdBtn, modalEl);
+            }
+        });
     }
 
     // Ekspor helper global jika dipanggil manual

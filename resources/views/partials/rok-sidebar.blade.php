@@ -21,7 +21,7 @@
             <i class="bi bi-layout-sidebar"></i>
         </button>
         <a href="/stok" class="rs-brand">
-            <span class="rs-brand-dot">R</span>
+            <span class="rs-brand-dot">@include('partials.rok-icons-svg', ['name' => 'crest', 'class' => 'w-75 h-75'])</span>
             <span class="rs-hide-collapsed">RoK <span class="accent">Joki</span></span>
         </a>
     </div>

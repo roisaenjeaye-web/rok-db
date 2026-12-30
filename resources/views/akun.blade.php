@@ -1,81 +1,62 @@
 <!DOCTYPE html>
-<html lang="id" data-app="rok-db">
+<html lang="id" data-app="rok-db" class="dark" data-theme="dark" data-bs-theme="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Database Akun - RoK Joki</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
-    <link rel="stylesheet" href="/css/mobile.css">
-    <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#141d2b">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <link rel="apple-touch-icon" href="/icon-192.png">
-    <style>
-        body { background-color: var(--rois-bg); font-family: var(--rois-font-sans); overflow-x: hidden; }
-        .sidebar { min-height: 100vh; width: 250px; background-color: #212529; position: fixed; top: 0; left: 0; padding-top: 20px; box-shadow: 2px 0 5px rgba(0,0,0,0.1); display: flex; flex-direction: column; justify-content: space-between; z-index: 100; }
-        .card { border: none; border-radius: 10px; box-shadow: 0 0.125rem 0.25rem rgba(0,0,0,0.075); margin-bottom: 20px; }
-        .card-header { background-color: #fff; border-bottom: 1px solid #edf2f9; font-weight: 600; border-radius: 10px 10px 0 0 !important; padding: 15px 20px; }
-        .btn-xs { padding: 0.15rem 0.4rem; font-size: 0.75rem; line-height: 1.2; border-radius: 0.2rem; }
-    </style>
-    <link rel="stylesheet" href="/css/soft-theme.css?v=20261228v2">
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/shared/rois-tokens.css?v=20261229v3">
-    <link rel="stylesheet" href="/shared/rois-bootstrap-bridge.css?v=20261228v2">
-    <link rel="stylesheet" href="/css/rois-design-system.css?v=20261229v3">
-    <script>(function(){try{var t=localStorage.getItem('rois_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}})();</script>
-    <link rel="stylesheet" href="/shared/rois-shell.css?v=20261229v6">
-    <link rel="stylesheet" href="/shared/rois-mobile.css?v=20261229m3">
-    <link rel="stylesheet" href="/shared/rois-motion.css?v=20261229a2">
-    <script>try{if(localStorage.getItem("rois_sidebar_collapsed")==="1")document.documentElement.classList.add("sidebar-collapsed");}catch(e){}</script>
+    @include('partials.rok-shell-head', ['title' => 'Database Akun — RoK Joki'])
 </head>
 <body class="rois-theme-app rois-has-ecobar rois-shell-body" data-app="rok-db">
 <a href="#rois-main-content" class="rois-skip-link">Lewati ke konten utama</a>
+
 @include('partials.rok-sidebar', ['activeNav' => 'akun', 'pageTitle' => 'Akun & Farm'])
 
 @php $isAdmin = $isAdmin ?? false; @endphp
-<div class="content" id="akunContentRoot" data-existing-emails="{{ json_encode($accounts->mapWithKeys(fn($a) => [strtolower(trim($a->email)) => $a->id])) }}">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+
+<main class="content" id="rois-main-content">
+<div id="akunContentRoot" data-existing-emails="{{ json_encode($accounts->mapWithKeys(fn($a) => [strtolower(trim($a->email)) => $a->id])) }}">
+    <!-- Hero Banner -->
+    <section class="rok-hero rok-reveal">
+        <img src="/img/citadel-backdrop.jpg" alt="" class="rok-hero-bg-art" loading="eager">
         <div>
-            <h3 class="fw-bold text-dark m-0">Database Akun &amp; Karakter</h3>
-            <p class="text-muted small mb-0">Kelola akun Gmail, suntik karakter massal, dan monitoring per Kingdom</p>
+            <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+                <h1 class="rok-hero-title mb-0">Database Akun &amp; Karakter</h1>
+                @if($isAdmin)
+                    <span class="badge-role badge-role-admin"><i class="bi bi-shield-lock-fill"></i> Admin</span>
+                @endif
+            </div>
+            <p class="rok-hero-sub">Kelola akun Gmail, status kesehatan akun, dan suntik karakter massal dalam satu workspace bersih.</p>
+            <div class="rok-hero-meta">
+                <span class="rok-hero-stat-pill"><i class="bi bi-envelope-paper text-primary"></i> <b>{{ $accounts->count() }}</b> Akun Gmail</span>
+                <span class="rok-hero-stat-pill"><i class="bi bi-people text-success"></i> <b>{{ $characters->count() }}</b> Karakter</span>
+                <span class="rok-hero-stat-pill"><i class="bi bi-globe2 text-info"></i> <b>{{ $groupedByKD->count() }}</b> Kingdom</span>
+            </div>
         </div>
-        <div class="d-flex align-items-center gap-2">
-            @if($isAdmin)
-                <span class="badge bg-danger px-2 py-1" style="font-size: 11px;" title="Anda login sebagai Admin">
-                    <i class="bi bi-shield-lock-fill me-1"></i>Admin
-                </span>
-            @endif
-            <button type="button" class="btn btn-outline-secondary btn-sm btn-satset-refresh" title="Refresh Data Terbaru">
-                <i class="bi bi-arrow-clockwise me-1"></i><span class="d-none d-sm-inline">Refresh</span>
+
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button type="button" class="btn btn-sm btn-rok-ghost" data-bs-toggle="modal" data-bs-target="#modalAllCreds">
+                <i class="bi bi-key-fill text-primary"></i> Brankas Akun
             </button>
-            <button type="button" class="btn btn-dark btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalAllCreds" title="Cari & 1-Click Copy Gmail + Password">
-                <i class="bi bi-key-fill text-warning me-1"></i> Copy Akun
+            <button type="button" class="btn btn-sm btn-icon btn-rok-ghost btn-satset-refresh" title="Refresh" aria-label="Refresh">
+                <i class="bi bi-arrow-clockwise"></i>
             </button>
-            <a href="/jadwal" class="btn btn-outline-primary btn-sm">
-                <i class="bi bi-alarm me-1"></i> Ke Jadwal Farm
-            </a>
+            <button type="button" class="btn btn-sm btn-rok-primary px-3" data-bs-toggle="offcanvas" data-bs-target="#drawerTambahAkun">
+                <i class="bi bi-plus-lg"></i> Tambah Akun / Char
+            </button>
         </div>
-    </div>
+    </section>
 
     @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm" role="alert">
+        <div class="alert alert-success alert-dismissible fade show py-2 small" role="alert">
             <i class="bi bi-check-circle-fill me-2"></i> {{ session('success') }}
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     @endif
-
     @if(session('error'))
-        <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm" role="alert">
+        <div class="alert alert-danger alert-dismissible fade show py-2 small" role="alert">
             <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ session('error') }}
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     @endif
-
     @if($errors->any())
-        <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm" role="alert">
+        <div class="alert alert-danger alert-dismissible fade show py-2 small" role="alert">
             <i class="bi bi-exclamation-triangle-fill me-2"></i>
             <strong>Terjadi kesalahan input:</strong>
             <ul class="mb-0 mt-1">
@@ -87,179 +68,32 @@
         </div>
     @endif
 
-    <div class="row">
-        <!-- Kolom Form (Tambah Akun & Suntik Char) -->
-        <div class="col-lg-4 order-2 order-lg-1">
-            <div class="card mb-4 shadow-sm">
-                <div class="card-header text-primary"><i class="bi bi-google me-1"></i> 1. Tambah Akun Gmail</div>
-                <div class="card-body p-4">
-                    <form action="/akun/tambah" method="POST" id="formAddGmailAccount">
-                        @csrf
-                        <div class="mb-3">
-                            <input type="email" id="inputAddGmail" class="form-control input-check-dup-email @error('email') is-invalid @enderror" data-current-id="" name="email" value="{{ old('email') }}" required placeholder="Email (Contoh: rois@gmail.com)" autocomplete="off">
-                            <div class="invalid-feedback small fw-semibold {{ $errors->has('email') ? 'd-block' : 'd-none' }}" data-dup-feedback>
-                                {{ $errors->first('email') ?: 'Gmail ini sudah terdaftar dan tidak bisa diinput ulang.' }}
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <input type="text" class="form-control" name="password" placeholder="Password (Opsional)">
-                        </div>
-                        <div class="mb-3">
-                            <input type="text" class="form-control" name="notes" value="{{ old('notes') }}" placeholder="Catatan (Bind Lilith, dll)">
-                        </div>
-                        <button type="submit" class="btn btn-primary w-100 fw-bold" id="btnSubmitAddGmail" data-default-html='<i class="bi bi-plus-circle me-1"></i> Simpan Akun'><i class="bi bi-plus-circle me-1"></i> Simpan Akun</button>
-                    </form>
-                </div>
-            </div>
-
-            <div class="card shadow-sm mb-4">
-                <div class="card-header text-success"><i class="bi bi-person-plus-fill me-1"></i> 2. Suntik Char Massal</div>
-                <div class="card-body p-4">
-                    <form action="/akun/tambah-char" method="POST">
-                        @csrf
-                        <div class="mb-3">
-                            <label class="form-label text-muted small fw-bold">PILIH AKUN GMAIL</label>
-                            <select class="form-select" name="game_account_id" required aria-label="Pilih Akun Game">
-                                <option value="">-- Pilih Email --</option>
-                                @foreach($accounts as $acc)
-                                    <option value="{{ $acc->id }}">{{ $acc->email }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="row g-2 mb-3">
-                            <div class="col-6">
-                                <label class="form-label text-muted small fw-bold">KD CHAR</label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-light">#</span>
-                                    <input type="number" class="form-control" name="kd_number" required placeholder="2357">
-                                </div>
-                            </div>
-                            <div class="col-6">
-                                <label class="form-label text-muted small fw-bold">JML CHAR</label>
-                                <input type="number" class="form-control" name="jumlah" required min="1" value="1" aria-label="Jumlah Karakter">
-                            </div>
-                        </div>
-                        <div class="mb-4">
-                            <label class="form-label text-muted small fw-bold">IGN (OPSIONAL)</label>
-                            <input type="text" class="form-control" name="ign" placeholder="Misal: Farm KD 2359">
-                        </div>
-                        <button type="submit" class="btn btn-success w-100 fw-bold"><i class="bi bi-rocket-takeoff me-1"></i> Suntik Char</button>
-                    </form>
-                </div>
-            </div>
-
-            <div class="card shadow-sm mb-4 cred-search-scope" id="listKelolaAkun">
-                <div class="card-header bg-white d-flex justify-content-between align-items-center py-2 px-3">
-                    <span class="text-dark fw-bold small"><i class="bi bi-person-lines-fill text-primary me-1"></i> 3. Kelola Akun Gmail (<span class="cred-visible-count">{{ $accounts->count() }} Akun</span>)</span>
-                    <div class="d-flex align-items-center gap-1">
-                        @if($accounts->count() > 0)
-                            <button type="button" class="btn btn-xs btn-dark btn-copy-all-creds" data-target-list="#listKelolaAkun" data-format="pipe" title="Salin semua Gmail & Password">
-                                <i class="bi bi-files"></i> Salin Semua
-                            </button>
-                        @endif
-                        <button class="btn btn-xs btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#collapseAllAccounts" aria-label="Tampilkan atau sembunyikan semua akun">
-                            <i class="bi bi-chevron-down"></i>
-                        </button>
-                    </div>
-                </div>
-                <div class="collapse show" id="collapseAllAccounts">
-                    <div class="px-2 pt-2">
-                        <div class="input-group input-group-sm">
-                            <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
-                            <input type="search" class="form-control border-start-0 input-search-creds" data-target-list="#listKelolaAkun" placeholder="Cari Gmail, KD, atau catatan...">
-                        </div>
-                    </div>
-                    <div class="card-body p-2" style="max-height: 380px; overflow-y: auto;">
-                        @forelse($accounts as $acc)
-                            @php
-                                $accSearch = strtolower($acc->email . ' ' . ($acc->notes ?? '') . ' ' . $acc->characters->pluck('kd_number')->unique()->map(fn($k) => 'kd ' . $k . ' #' . $k)->implode(' ') . ' ' . $acc->characters->pluck('ign')->implode(' '));
-                            @endphp
-                            <div class="p-2 border rounded bg-white mb-2 shadow-xs cred-account-item"
-                                 data-search="{{ $accSearch }}"
-                                 data-email="{{ $acc->email }}"
-                                 data-password="{{ $acc->password ?? '' }}">
-                                <div class="d-flex justify-content-between align-items-start gap-2">
-                                    <div class="text-truncate" style="max-width: 72%;">
-                                        <div class="fw-bold small text-truncate text-dark d-flex align-items-center gap-1">
-                                            <span class="text-truncate">{{ $acc->email }}</span>
-                                            @php $accMeta = $acc->statusMeta(); @endphp
-                                            @if(($acc->status ?: 'aman') !== 'aman')
-                                                <span class="badge {{ $accMeta['badge'] }}" style="font-size: 9.5px;" title="{{ $acc->status_note ?: $accMeta['label'] }}">{{ $accMeta['label'] }}</span>
-                                            @endif
-                                        </div>
-                                        <div class="text-muted d-flex flex-wrap align-items-center gap-1" style="font-size: 11px;">
-                                            @if($acc->password)
-                                                <i class="bi bi-key text-warning"></i>
-                                                <span id="maskSideAccPass{{ $acc->id }}" data-real-pass="{{ $acc->password }}" data-revealed="0">••••••</span>
-                                                <button type="button" class="btn btn-link btn-xs p-0 text-secondary btn-toggle-mask-pass" data-mask-target="maskSideAccPass{{ $acc->id }}" title="Lihat Password"><i class="bi bi-eye"></i></button>
-                                                <span>|</span>
-                                            @endif
-                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 10.5px;">{{ $acc->characters->count() }} Char</span>
-                                            @if($acc->notes)
-                                                <span class="badge bg-light text-secondary border fw-normal ms-1" style="font-size: 10.5px;">{{ $acc->notes }}</span>
-                                            @endif
-                                        </div>
-                                    </div>
-                                    <div class="d-flex align-items-center gap-1 flex-shrink-0">
-                                        <button type="button" class="btn btn-xs btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEditAcc{{ $acc->id }}" title="Edit Akun & Kelola Karakter">
-                                            <i class="bi bi-pencil-square"></i>
-                                        </button>
-                                        <form action="/akun/{{ $acc->id }}/hapus" method="POST" class="m-0 d-inline" data-confirm="Yakin ingin menghapus akun {{ $acc->email }} beserta SEMUA karakternya? Data tidak bisa dikembalikan!">
-                                            @csrf
-                                            <button type="submit" class="btn btn-xs btn-outline-danger" title="Hapus Akun">
-                                                <i class="bi bi-trash"></i>
-                                            </button>
-                                        </form>
-                                    </div>
-                                </div>
-                                <div class="d-flex align-items-center gap-1 mt-2 pt-1 border-top">
-                                    <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2 btn-copy-cred"
-                                            data-copy="{{ $acc->email }}"
-                                            data-copy-label="Email ({{ $acc->email }})"
-                                            title="Salin Email">
-                                        <i class="bi bi-clipboard me-1"></i>Email
-                                    </button>
-                                    @if($acc->password)
-                                        <button type="button" class="btn btn-xs btn-outline-warning text-dark py-0 px-2 btn-copy-cred"
-                                                data-copy="{{ $acc->password }}"
-                                                data-copy-label="Password ({{ $acc->email }})"
-                                                title="Salin Password">
-                                            <i class="bi bi-key me-1"></i>Sandi
-                                        </button>
-                                        <button type="button" class="btn btn-xs btn-dark py-0 px-2 btn-copy-cred ms-auto"
-                                                data-copy="{{ $acc->email }}&#10;{{ $acc->password }}"
-                                                data-copy-label="Email & Sandi ({{ $acc->email }})"
-                                                title="Salin Email & Password sekaligus">
-                                            <i class="bi bi-files me-1"></i>Dua-duanya
-                                        </button>
-                                    @endif
-                                </div>
-                            </div>
-                        @empty
-                            <div class="text-center py-3 text-muted small">Belum ada akun terdaftar</div>
-                        @endforelse
-                        <div class="text-center py-3 text-muted small d-none cred-empty-state">Tidak ada akun yang cocok</div>
-                    </div>
-                </div>
-            </div>
+    <!-- Full-Width Workspace Tabs -->
+    <div class="rok-toolbar rok-reveal rok-reveal-d1">
+        <div class="rok-segmented nav" role="tablist">
+            <button class="nav-link active" id="tab-akun-kd-btn" data-bs-toggle="pill" data-bs-target="#tabAkunKd" type="button" role="tab">
+                <i class="bi bi-grid-fill"></i> Per Kingdom ({{ $groupedByKD->count() }})
+            </button>
+            <button class="nav-link" id="tab-akun-all-btn" data-bs-toggle="pill" data-bs-target="#tabAkunAll" type="button" role="tab">
+                <i class="bi bi-envelope-paper-fill"></i> Semua Akun Gmail ({{ $accounts->count() }})
+            </button>
         </div>
 
-        <!-- Kolom Data Akun & Char Dikategorikan per KD (Format Card Ringkas seperti Jadwal) -->
-        <div class="col-lg-8 order-1 order-lg-2 mb-4 mb-lg-0">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h5 class="fw-bold text-dark m-0"><i class="bi bi-grid-fill text-primary me-2"></i>Daftar Akun per Kingdom</h5>
-                <span class="badge bg-secondary-subtle text-secondary border">Total: {{ $groupedByKD->count() }} Kingdom</span>
-            </div>
+        <a href="/jadwal" class="btn btn-sm btn-rok-ghost">
+            <i class="bi bi-alarm"></i> Ke Jadwal Farm
+        </a>
+    </div>
 
+    <div class="tab-content rok-reveal rok-reveal-d2">
+        <!-- TAB 1: PER KINGDOM -->
+        <div class="tab-pane fade show active" id="tabAkunKd" role="tabpanel">
             <div class="row g-3">
                 @forelse ($groupedByKD as $kd => $kdChars)
                     @php
                         $kdCooldownHours = isset($kingdoms[$kd]) ? (float)$kingdoms[$kd]->cooldown_hours : 4.0;
                         $kdCooldownMinutes = (int) round($kdCooldownHours * 60);
-
                         $totalChars = $kdChars->count();
-                        $uniqueAccs = $kdChars->pluck('game_account_id')->unique();
-                        $totalAkun = $uniqueAccs->count();
+                        $totalAkun = $kdChars->pluck('game_account_id')->unique()->count();
                         $readyCount = 0;
                         $maxCooldownEnd = null;
 
@@ -285,88 +119,89 @@
                         $accountsInKd = $kdChars->groupBy('game_account_id');
                     @endphp
 
-                    <div class="col-md-6 mb-2 kd-card-wrapper" data-kd="{{ $kd }}" data-has-ready="{{ $readyCount > 0 ? 'true' : 'false' }}">
-                        <div class="card h-100 border-top border-4 {{ $readyCount > 0 ? 'border-danger' : 'border-secondary' }} shadow-sm">
-                            <div class="card-header d-flex justify-content-between align-items-center bg-light py-2">
-                                <div class="d-flex align-items-center gap-2 text-nowrap">
-                                    <h6 class="m-0 fw-bold {{ $readyCount > 0 ? 'text-danger' : 'text-secondary' }}" style="font-size: 15px;">
-                                        <i class="bi bi-geo-alt-fill"></i> KD #{{ $kd }}
-                                    </h6>
-                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle py-1" style="font-size: 11px;">
-                                        <i class="bi bi-clock-history me-1"></i>{{ $kdCooldownHours }}j
-                                    </span>
+                    <div class="col-xl-4 col-lg-6 kd-card-wrapper" data-kd="{{ $kd }}" data-has-ready="{{ $readyCount > 0 ? 'true' : 'false' }}">
+                        <article class="rok-kd-card {{ $readyCount > 0 ? 'is-ready' : 'is-cooldown' }}">
+                            <div class="rok-kd-header">
+                                <div class="d-flex align-items-center gap-2">
+                                    <h6 class="rok-kd-num m-0">KD #{{ $kd }}</h6>
+                                    <span class="rok-chip gold"><i class="bi bi-clock-history"></i>{{ $kdCooldownHours }}j</span>
                                 </div>
-                                <div class="kd-status-badge text-nowrap">
+                                <div class="d-flex align-items-center gap-2 kd-status-badge">
                                     @if($readyCount == 0)
-                                        <span class="badge bg-secondary"><i class="bi bi-lock-fill"></i> Cooldown</span>
+                                        <span class="rok-chip cool">Cooldown</span>
                                     @else
-                                        <span class="badge bg-success"><i class="bi bi-unlock-fill"></i> Ready</span>
+                                        <span class="rok-chip ready">Ready</span>
                                     @endif
+                                    <div class="dropdown">
+                                        <button type="button" class="btn btn-icon btn-rok-ghost" style="width:28px;height:28px;" data-bs-toggle="dropdown" aria-label="Aksi lain KD #{{ $kd }}">
+                                            <i class="bi bi-three-dots-vertical"></i>
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            <li>
+                                                <button type="button" class="dropdown-item btn-bot-notify-kd" data-kd="{{ $kd }}">
+                                                    <i class="bi bi-robot text-success"></i> Kirim Bot WA
+                                                </button>
+                                            </li>
+                                            <li>
+                                                <button type="button" class="dropdown-item btn-wa-single-kd"
+                                                    data-kd="{{ $kd }}"
+                                                    data-ready="{{ $readyCount }}"
+                                                    data-total="{{ $totalChars }}"
+                                                    data-cooldown="{{ $cooldownText }}"
+                                                    data-cooldown-hours="{{ $kdCooldownHours }}"
+                                                    data-target-time="{{ $maxCooldownEnd ? $maxCooldownEnd->timestamp : 0 }}"
+                                                    data-worker="{{ $activeWorker ?: 'Admin' }}">
+                                                    <i class="bi bi-whatsapp text-success"></i> Buka Chat WA Manual
+                                                </button>
+                                            </li>
+                                        </ul>
+                                    </div>
                                 </div>
                             </div>
-                            
-                            <div class="card-body d-flex flex-column p-3">
-                                <div class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-2" style="font-size: 13px;">
-                                    <span class="text-muted fw-semibold"><i class="bi bi-envelope-paper me-1"></i>Total Akun</span>
-                                    <span class="fw-bold">{{ $totalAkun }} Email <span class="text-muted fw-normal">({{ $totalChars }} Char)</span></span>
-                                </div>
-                                
-                                <div class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-2" style="font-size: 13px;">
-                                    <span class="text-muted fw-semibold"><i class="bi bi-check-circle-fill text-success me-1"></i>Siap Panen</span>
-                                    <span class="fw-bold text-success">{{ $readyCount }} Char</span>
-                                </div>
-                                
-                                <div class="d-flex justify-content-between align-items-center mb-3" style="font-size: 13px;">
-                                    <span class="text-muted fw-semibold"><i class="bi bi-stopwatch-fill text-warning me-1"></i>Jeda Terlama</span>
-                                    <span class="fw-bold {{ $cooldownText ? 'text-warning' : 'text-success' }}" data-target-time="{{ $maxCooldownEnd ? $maxCooldownEnd->timestamp : 0 }}">
-                                        {{ $cooldownText ? 'Tunggu ' . $cooldownText : 'Semua Siap!' }}
-                                    </span>
+
+                            <div class="rok-kd-body">
+                                <div class="rok-kd-metrics">
+                                    <div class="rok-kd-metric">
+                                        <div class="rok-kd-metric-lbl">Total Akun</div>
+                                        <div class="rok-kd-metric-val">{{ $totalAkun }} Email · {{ $totalChars }} Char</div>
+                                    </div>
+                                    <div class="rok-kd-metric">
+                                        <div class="rok-kd-metric-lbl">Status Panen</div>
+                                        <div class="rok-kd-metric-val rok-mono">
+                                            <span class="{{ $cooldownText ? 'text-warning' : 'text-success' }}" data-target-time="{{ $maxCooldownEnd ? $maxCooldownEnd->timestamp : 0 }}">
+                                                {{ $cooldownText ? 'Tunggu ' . $cooldownText : 'Semua Siap!' }}
+                                            </span>
+                                        </div>
+                                    </div>
                                 </div>
 
-                                <!-- Tombol Aksi & Rincian -->
-                                <div class="d-flex flex-column gap-2 mt-auto">
+                                <div class="mt-auto d-flex flex-column gap-2">
                                     @if($readyCount > 0)
                                         <form action="/jadwal/kd/{{ $kd }}/farm" method="POST" class="m-0">
                                             @csrf
                                             <input type="hidden" name="worker_name" value="{{ $activeWorker ?? '' }}">
-                                            <button type="submit" class="btn btn-danger btn-sm w-100 fw-bold shadow-sm py-2">
-                                                <i class="bi bi-lightning-charge-fill me-1"></i> Panen Serentak ({{ $readyCount }} Char){{ $isAdmin && empty($activeWorker) ? ' · Tanpa +1' : '' }}
+                                            <button type="submit" class="btn btn-rok-primary btn-sm w-100 py-2">
+                                                <i class="bi bi-lightning-charge-fill"></i>
+                                                Panen Serentak ({{ $readyCount }} Char){{ $isAdmin && empty($activeWorker) ? ' · Tanpa +1' : '' }}
                                             </button>
                                         </form>
                                     @else
-                                        <button class="btn btn-secondary btn-sm w-100 fw-bold py-2" disabled>
-                                            <i class="bi bi-clock-history me-1"></i> Sedang Cooldown
+                                        <button class="btn btn-secondary btn-sm w-100 py-2" disabled>
+                                            <i class="bi bi-clock-history"></i> Sedang Cooldown
                                         </button>
                                     @endif
 
-                                    <div class="d-flex gap-1">
-                                        <button class="btn btn-xs btn-outline-secondary flex-grow-1 py-1 text-nowrap" style="font-size: 11px;" type="button" data-bs-toggle="collapse" data-bs-target="#collapseKD{{ $kd }}" aria-expanded="false">
-                                            <i class="bi bi-list-ul me-1"></i> Detail ({{ $totalChars }})
+                                    <div class="d-flex gap-2">
+                                        <button class="btn btn-xs btn-rok-ghost flex-grow-1 py-1" type="button" data-bs-toggle="collapse" data-bs-target="#collapseKD{{ $kd }}">
+                                            <i class="bi bi-list-ul"></i> Detail ({{ $totalChars }})
                                         </button>
-                                        <button type="button" class="btn btn-xs btn-outline-dark fw-bold px-2 py-1 d-flex align-items-center gap-1 text-nowrap" style="font-size: 11px;" data-bs-toggle="modal" data-bs-target="#modalCredsKD{{ $kd }}" title="Data Akun & 1-Click Copy Gmail / Sandi">
-                                            <i class="bi bi-key-fill text-warning"></i> <span>Akun</span>
-                                        </button>
-                                        <button type="button" class="btn btn-xs btn-success fw-bold btn-bot-notify-kd px-2 py-1 d-flex align-items-center gap-1 text-nowrap" style="font-size: 11px;"
-                                            data-kd="{{ $kd }}"
-                                            title="Kirim Otomatis via Bot Fonnte (Tanpa Buka WhatsApp)">
-                                            <i class="bi bi-robot"></i> <span>Bot</span>
-                                        </button>
-                                        <button type="button" class="btn btn-xs btn-outline-success fw-bold btn-wa-single-kd px-2 py-1 d-flex align-items-center gap-1 text-nowrap" style="font-size: 11px;"
-                                            data-kd="{{ $kd }}" 
-                                            data-ready="{{ $readyCount }}" 
-                                            data-total="{{ $totalChars }}" 
-                                            data-cooldown="{{ $cooldownText }}" 
-                                            data-cooldown-hours="{{ $kdCooldownHours }}" 
-                                            data-target-time="{{ $maxCooldownEnd ? $maxCooldownEnd->timestamp : 0 }}"
-                                            data-worker="{{ $activeWorker ?: 'Admin' }}"
-                                            title="Buka Chat WhatsApp (Direct WA)">
-                                            <i class="bi bi-whatsapp"></i> <span style="font-size: 11px;">WA</span>
+                                        <button type="button" class="btn btn-xs btn-rok-ghost flex-grow-1 py-1" data-bs-toggle="modal" data-bs-target="#modalCredsKD{{ $kd }}">
+                                            <i class="bi bi-key-fill text-primary"></i> Akun
                                         </button>
                                     </div>
 
-                                    <!-- Collapse Rincian Akun & Karakter di KD ini -->
-                                    <div class="collapse mt-2" id="collapseKD{{ $kd }}">
-                                        <div class="card card-body bg-light p-2 mb-0 border" style="max-height: 260px; overflow-y: auto;">
+                                    <div class="collapse mt-1" id="collapseKD{{ $kd }}">
+                                        <div class="p-2 rounded-3 border" style="background: rgba(7,10,16,0.68); max-height: 280px; overflow-y: auto;">
                                             @foreach($accountsInKd as $accId => $charsOfAcc)
                                                 @php
                                                     $acc = $charsOfAcc->first()->gameAccount;
@@ -378,48 +213,30 @@
                                                         }
                                                     }
                                                 @endphp
-                                                <div class="bg-white border rounded p-2 mb-2 shadow-xs">
-                                                    <div class="d-flex justify-content-between align-items-center mb-1 pb-1 border-bottom flex-wrap gap-1">
-                                                        <div class="text-truncate me-1 d-flex align-items-center gap-1 flex-wrap" style="font-size: 11px;">
-                                                            <b class="text-dark"><i class="bi bi-envelope-fill text-primary me-1"></i> {{ $acc->email ?? 'Akun' }}</b>
-                                                            @if($acc)
+                                                <div class="p-2 rounded border mb-2" style="background: rgba(18,24,38,0.8);">
+                                                    <div class="d-flex justify-content-between align-items-center gap-1 mb-2 pb-1 border-bottom flex-wrap">
+                                                        <div class="text-truncate d-flex align-items-center gap-1" style="font-size: 11.5px; max-width: 72%;">
+                                                            <b class="text-truncate">{{ $acc->email ?? 'Akun' }}</b>
+                                                            @if($acc && ($acc->status ?: 'aman') !== 'aman')
                                                                 @php $accMeta = $acc->statusMeta(); @endphp
-                                                                <span class="badge {{ $accMeta['badge'] }}" style="font-size: 9.5px;" title="{{ $acc->status_note ?: $accMeta['label'] }}">
-                                                                    <i class="bi {{ $accMeta['icon'] }}"></i> {{ $accMeta['label'] }}
-                                                                </span>
-                                                                <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none btn-copy-cred ms-1" data-copy="{{ $acc->email }}" data-copy-label="Email ({{ $acc->email }})" data-copy-compact title="Salin Email">
-                                                                    <i class="bi bi-clipboard text-primary"></i>
-                                                                </button>
-                                                                <button type="button" class="btn btn-link text-primary p-0 ms-1" style="font-size: 11px; text-decoration: none;" data-bs-toggle="modal" data-bs-target="#modalEditAcc{{ $acc->id }}" title="Edit Akun & Status">
-                                                                    <i class="bi bi-pencil-square"></i>
-                                                                </button>
-                                                            @endif
-                                                            @if($acc && $acc->password)
-                                                                <span class="ms-1 text-muted">
-                                                                    <i class="bi bi-key-fill text-warning"></i>
-                                                                    <span id="maskKdAccPass{{ $kd }}_{{ $acc->id }}" data-real-pass="{{ $acc->password }}" data-revealed="0">••••••</span>
-                                                                    <button type="button" class="btn btn-xs btn-link p-0 text-secondary btn-toggle-mask-pass" data-mask-target="maskKdAccPass{{ $kd }}_{{ $acc->id }}" title="Tampilkan Password"><i class="bi bi-eye"></i></button>
-                                                                </span>
-                                                                <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none text-muted ms-1 small btn-copy-cred" data-copy="{{ $acc->password }}" data-copy-label="Password ({{ $acc->email }})" data-copy-compact title="Salin Sandi">
-                                                                    <i class="bi bi-key text-warning"></i> <i class="bi bi-clipboard text-secondary" style="font-size: 9px;"></i>
-                                                                </button>
-                                                                <button type="button" class="btn btn-xs btn-link p-0 text-decoration-none text-dark ms-1 btn-copy-cred" data-copy="{{ $acc->email }}&#10;{{ $acc->password }}" data-copy-label="Email & Sandi ({{ $acc->email }})" data-copy-compact title="Salin Email & Sandi sekaligus">
-                                                                    <i class="bi bi-files"></i>
-                                                                </button>
-                                                            @endif
-                                                            @if($acc && $acc->notes)
-                                                                <span class="badge bg-light text-secondary border fw-normal ms-1" style="font-size: 10.5px;">{{ $acc->notes }}</span>
+                                                                <span class="badge {{ $accMeta['badge'] }}" style="font-size: 9.5px;">{{ $accMeta['label'] }}</span>
                                                             @endif
                                                         </div>
                                                         <div class="d-flex align-items-center gap-1">
-                                                            <span class="badge bg-secondary-subtle text-secondary" style="font-size: 10.5px;">{{ $charsOfAcc->count() }} Char</span>
+                                                            @if($acc)
+                                                                <button type="button" class="btn btn-xs btn-rok-ghost py-0 px-1 btn-copy-cred" data-copy="{{ $acc->email }}" data-copy-label="Email ({{ $acc->email }})" data-copy-compact title="Salin Email"><i class="bi bi-clipboard"></i></button>
+                                                                @if($acc->password)
+                                                                    <button type="button" class="btn btn-xs btn-rok-ghost py-0 px-1 btn-copy-cred text-warning" data-copy="{{ $acc->password }}" data-copy-label="Password ({{ $acc->email }})" data-copy-compact title="Salin Sandi"><i class="bi bi-key"></i></button>
+                                                                @endif
+                                                                <button type="button" class="btn btn-xs btn-rok-ghost py-0 px-1" data-bs-toggle="modal" data-bs-target="#modalEditAcc{{ $acc->id }}" title="Edit Akun"><i class="bi bi-pencil"></i></button>
+                                                            @endif
                                                             @if($canBulkFarm && $acc)
                                                                 <form action="/akun/char-bulk/farm" method="POST" class="m-0 d-inline">
                                                                     @csrf
                                                                     <input type="hidden" name="game_account_id" value="{{ $acc->id }}">
                                                                     <input type="hidden" name="kd_number" value="{{ $kd }}">
-                                                                    <button type="submit" class="btn btn-xs btn-outline-success px-1" title="Panen semua char email ini di KD #{{ $kd }}">
-                                                                        <i class="bi bi-check2-all"></i> Selesai
+                                                                    <button type="submit" class="btn btn-xs btn-outline-success py-0 px-1" title="Panen semua char email ini">
+                                                                        <i class="bi bi-check2-all"></i>
                                                                     </button>
                                                                 </form>
                                                             @endif
@@ -442,77 +259,44 @@
                                                                     }
                                                                 }
                                                             @endphp
-                                                            <div class="d-flex justify-content-between align-items-center bg-light rounded px-2 py-1" style="font-size: 12px;">
-                                                                <div>
-                                                                    <span class="fw-semibold text-dark">{{ $char->ign }}</span>
-                                                                    <span class="text-muted ms-1" style="font-size: 11px;">(Log: {{ $char->farm_count }}x)</span>
+                                                            <div class="d-flex justify-content-between align-items-center px-2 py-1 rounded" style="background: rgba(11,15,23,0.55); font-size: 12px;">
+                                                                <div class="text-truncate me-2">
+                                                                    <span class="fw-semibold">{{ $char->ign }}</span>
+                                                                    <span class="text-muted ms-1" style="font-size: 11px;">({{ $char->farm_count }}x)</span>
                                                                 </div>
-                                                                <div class="d-flex align-items-center gap-1">
+                                                                <div class="d-flex align-items-center gap-1 flex-shrink-0">
                                                                     @if($charOnCooldown)
-                                                                        <span class="badge bg-secondary" style="font-size: 10.5px;">
-                                                                            <i class="bi bi-clock-history"></i> {{ $charCooldownText }}
-                                                                        </span>
+                                                                        <span class="rok-chip cool rok-mono" style="font-size: 10px; padding: 2px 6px;">{{ $charCooldownText }}</span>
                                                                     @else
                                                                         <form action="/akun/char/{{ $char->id }}/farm" method="POST" class="m-0 d-inline">
                                                                             @csrf
-                                                                            <button type="submit" class="btn btn-xs btn-success py-0 px-2" style="font-size: 11px;">
-                                                                                <i class="bi bi-check2"></i> Selesai
-                                                                            </button>
+                                                                            <button type="submit" class="btn btn-xs btn-success py-0 px-2">Selesai</button>
                                                                         </form>
                                                                     @endif
-                                                                    <!-- Tombol Cepat Edit & Hapus Char 1 per 1 -->
-                                                                    <button type="button" class="btn btn-xs btn-outline-warning text-dark py-0 px-1 js-open-edit-char"
-                                                                            data-char-id="{{ $char->id }}"
-                                                                            data-char-ign="{{ $char->ign }}"
-                                                                            data-char-kd="{{ $char->kd_number }}"
-                                                                            data-char-acc-id="{{ $char->game_account_id }}"
-                                                                            title="Edit Karakter">
-                                                                        <i class="bi bi-pencil"></i>
-                                                                    </button>
-                                                                    @if($isAdmin)
-                                                                    <form action="/akun/char/{{ $char->id }}/hapus" method="POST" class="m-0 d-inline" data-confirm="⚠️ Yakin hapus karakter {{ $char->ign }} dari KD #{{ $char->kd_number }}?">
-                                                                        @csrf
-                                                                        <button type="submit" class="btn btn-xs btn-outline-danger py-0 px-1" title="Hapus Karakter">
-                                                                            <i class="bi bi-trash"></i>
-                                                                        </button>
-                                                                    </form>
-                                                                    @endif
                                                                     <div class="dropdown d-inline">
-                                                                        <button class="btn btn-xs btn-outline-secondary border-0 py-0 px-1" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Menu Aksi Char">
+                                                                        <button class="btn btn-xs btn-rok-ghost border-0 py-0 px-1" type="button" data-bs-toggle="dropdown" aria-label="Menu char {{ $char->ign }}">
                                                                             <i class="bi bi-three-dots-vertical"></i>
                                                                         </button>
-                                                                        <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 py-1" style="font-size: 12px; min-width: 170px;">
+                                                                        <ul class="dropdown-menu dropdown-menu-end" style="min-width: 170px;">
                                                                             <li>
-                                                                                <button type="button" class="dropdown-item py-1 js-open-adjust-char"
-                                                                                        data-char-id="{{ $char->id }}"
-                                                                                        data-char-ign="{{ $char->ign }}">
-                                                                                    <i class="bi bi-sliders text-primary me-2"></i> Atur Log / Jeda
+                                                                                <button type="button" class="dropdown-item js-open-adjust-char" data-char-id="{{ $char->id }}" data-char-ign="{{ $char->ign }}">
+                                                                                    <i class="bi bi-sliders text-info"></i> Atur Log / Jeda
                                                                                 </button>
                                                                             </li>
                                                                             <li>
-                                                                                <button type="button" class="dropdown-item py-1 js-open-edit-char"
-                                                                                        data-char-id="{{ $char->id }}"
-                                                                                        data-char-ign="{{ $char->ign }}"
-                                                                                        data-char-kd="{{ $char->kd_number }}"
-                                                                                        data-char-acc-id="{{ $char->game_account_id }}">
-                                                                                    <i class="bi bi-pencil-square text-warning me-2"></i> Edit Karakter
+                                                                                <button type="button" class="dropdown-item js-open-edit-char" data-char-id="{{ $char->id }}" data-char-ign="{{ $char->ign }}" data-char-kd="{{ $char->kd_number }}" data-char-acc-id="{{ $char->game_account_id }}">
+                                                                                    <i class="bi bi-pencil-square text-warning"></i> Edit Karakter
                                                                                 </button>
                                                                             </li>
-                                                                            <li><hr class="dropdown-divider my-1"></li>
                                                                             @if($isAdmin)
+                                                                            <li><hr class="dropdown-divider my-1"></li>
                                                                             <li>
                                                                                 <form action="/akun/char/{{ $char->id }}/hapus" method="POST" class="m-0" data-confirm="Yakin hapus karakter {{ $char->ign }}?">
                                                                                     @csrf
-                                                                                    <button type="submit" class="dropdown-item text-danger py-1">
-                                                                                        <i class="bi bi-trash me-2"></i> Hapus Karakter
+                                                                                    <button type="submit" class="dropdown-item text-danger">
+                                                                                        <i class="bi bi-trash"></i> Hapus Karakter
                                                                                     </button>
                                                                                 </form>
-                                                                            </li>
-                                                                            @else
-                                                                            <li>
-                                                                                <span class="dropdown-item text-muted py-1" style="cursor: default; font-size: 12px;">
-                                                                                    <i class="bi bi-lock-fill me-2 text-secondary"></i> Hapus (Admin Only)
-                                                                                </span>
                                                                             </li>
                                                                             @endif
                                                                         </ul>
@@ -527,72 +311,48 @@
                                     </div>
                                 </div>
                             </div>
-                        </div>
+                        </article>
                     </div>
                 @empty
                     <div class="col-12">
-                        <div class="card border-0 shadow-sm">
-                            <div class="card-body text-center py-5 text-muted">
-                                <i class="bi bi-inbox fs-1 d-block mb-3 text-secondary"></i>
-                                <h5 class="fw-bold">Belum Ada Karakter di Kingdom Manapun</h5>
-                                <p class="text-muted small">Tambahkan akun Gmail dan suntikkan karakter ke Kingdom melalui panel di sebelah kiri.</p>
-                            </div>
+                        <div class="rok-empty-state">
+                            @include('partials.rok-icons-svg', ['name' => 'empty-vault'])
+                            <h5 class="fw-bold mb-1">Belum Ada Karakter di Kingdom Manapun</h5>
+                            <p class="text-muted small mb-3 mx-auto" style="max-width: 440px;">Tambahkan akun Gmail lalu suntikkan karakter ke kingdom lewat drawer di kanan atas.</p>
+                            <button type="button" class="btn btn-sm btn-rok-primary px-4" data-bs-toggle="offcanvas" data-bs-target="#drawerTambahAkun">
+                                <i class="bi bi-plus-lg"></i> Tambah Akun / Char
+                            </button>
                         </div>
                     </div>
                 @endforelse
             </div>
 
-            <!-- Daftar Akun yang Belum Memiliki Char -->
             @if(isset($unassignedAccounts) && $unassignedAccounts->count() > 0)
-                <div class="card border-top border-4 border-warning shadow-sm mt-3 mb-4">
-                    <div class="card-header bg-white d-flex justify-content-between align-items-center py-2 px-3">
-                        <span class="fw-bold text-dark small">
-                            <i class="bi bi-exclamation-circle-fill text-warning me-1"></i> Akun Gmail Belum Memiliki Karakter ({{ $unassignedAccounts->count() }})
-                        </span>
+                <div class="card mt-4" style="border-color: rgba(230, 180, 80, 0.35);">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-exclamation-circle-fill text-warning me-1"></i> Akun Belum Memiliki Karakter ({{ $unassignedAccounts->count() }})</span>
                     </div>
                     <div class="card-body p-3">
                         <div class="row g-2">
                             @foreach($unassignedAccounts as $uAcc)
                                 <div class="col-md-6">
-                                    <div class="p-2 border rounded bg-light d-flex justify-content-between align-items-center gap-2">
+                                    <div class="p-2 px-3 rounded-3 border d-flex justify-content-between align-items-center gap-2" style="background: rgba(11,15,23,0.5);">
                                         <div class="text-truncate">
-                                            <div class="fw-bold small text-truncate d-flex align-items-center gap-1">
-                                                <span class="text-truncate">{{ $uAcc->email }}</span>
-                                                @php $uMeta = $uAcc->statusMeta(); @endphp
-                                                @if(($uAcc->status ?: 'aman') !== 'aman')
-                                                    <span class="badge {{ $uMeta['badge'] }}" style="font-size: 9.5px;">{{ $uMeta['label'] }}</span>
-                                                @endif
-                                            </div>
-                                            <div class="text-muted d-flex align-items-center gap-1" style="font-size: 11px;">
-                                                <i class="bi bi-key text-warning"></i>
+                                            <div class="fw-bold small text-truncate">{{ $uAcc->email }}</div>
+                                            <div class="text-muted small" style="font-size: 11px;">
                                                 @if($uAcc->password)
                                                     <span id="maskUnassignedPass{{ $uAcc->id }}" data-real-pass="{{ $uAcc->password }}" data-revealed="0">••••••</span>
-                                                    <button type="button" class="btn btn-xs btn-link p-0 text-secondary btn-toggle-mask-pass" data-mask-target="maskUnassignedPass{{ $uAcc->id }}" title="Lihat Password"><i class="bi bi-eye"></i></button>
+                                                    <button type="button" class="btn btn-xs btn-link p-0 text-secondary btn-toggle-mask-pass ms-1" data-mask-target="maskUnassignedPass{{ $uAcc->id }}"><i class="bi bi-eye"></i></button>
                                                 @else
-                                                    <span>Kosong</span>
+                                                    Password kosong
                                                 @endif
                                             </div>
                                         </div>
                                         <div class="d-flex align-items-center gap-1 flex-shrink-0">
-                                            <button type="button" class="btn btn-xs btn-outline-primary btn-copy-cred" data-copy="{{ $uAcc->email }}" data-copy-label="Email ({{ $uAcc->email }})" data-copy-compact title="Salin Email">
-                                                <i class="bi bi-clipboard"></i>
-                                            </button>
-                                            @if($uAcc->password)
-                                                <button type="button" class="btn btn-xs btn-outline-warning text-dark btn-copy-cred" data-copy="{{ $uAcc->password }}" data-copy-label="Password ({{ $uAcc->email }})" data-copy-compact title="Salin Sandi">
-                                                    <i class="bi bi-key"></i>
-                                                </button>
-                                                <button type="button" class="btn btn-xs btn-dark btn-copy-cred" data-copy="{{ $uAcc->email }}&#10;{{ $uAcc->password }}" data-copy-label="Email & Sandi ({{ $uAcc->email }})" data-copy-compact title="Salin Email & Sandi">
-                                                    <i class="bi bi-files"></i>
-                                                </button>
-                                            @endif
-                                            <button type="button" class="btn btn-xs btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalEditAcc{{ $uAcc->id }}" title="Edit Akun">
-                                                <i class="bi bi-pencil"></i>
-                                            </button>
+                                            <button type="button" class="btn btn-xs btn-rok-ghost" data-bs-toggle="modal" data-bs-target="#modalEditAcc{{ $uAcc->id }}">Edit</button>
                                             <form action="/akun/{{ $uAcc->id }}/hapus" method="POST" class="m-0 d-inline" data-confirm="Yakin ingin menghapus akun {{ $uAcc->email }}?">
                                                 @csrf
-                                                <button type="submit" class="btn btn-xs btn-outline-danger" title="Hapus Akun">
-                                                    <i class="bi bi-trash"></i>
-                                                </button>
+                                                <button type="submit" class="btn btn-xs btn-outline-danger"><i class="bi bi-trash"></i></button>
                                             </form>
                                         </div>
                                     </div>
@@ -603,6 +363,192 @@
                 </div>
             @endif
         </div>
+
+        <!-- TAB 2: SEMUA AKUN GMAIL -->
+        <div class="tab-pane fade" id="tabAkunAll" role="tabpanel">
+            <div class="card cred-search-scope" id="listKelolaAkun">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span><i class="bi bi-person-lines-fill text-primary me-1"></i> Kelola Semua Akun Gmail (<span class="cred-visible-count">{{ $accounts->count() }} Akun</span>)</span>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <div class="input-group input-group-sm" style="width: 240px;">
+                            <span class="input-group-text border-end-0"><i class="bi bi-search"></i></span>
+                            <input type="search" class="form-control border-start-0 input-search-creds" data-target-list="#listKelolaAkun" placeholder="Cari Gmail, KD, atau catatan…">
+                        </div>
+                        @if($accounts->count() > 0)
+                            <button type="button" class="btn btn-xs btn-rok-primary btn-copy-all-creds" data-target-list="#listKelolaAkun" data-format="pipe">
+                                <i class="bi bi-files"></i> Salin Semua
+                            </button>
+                        @endif
+                    </div>
+                </div>
+                <div class="card-body p-3">
+                    <div class="row g-2">
+                        @forelse($accounts as $acc)
+                            @php
+                                $accSearch = strtolower($acc->email . ' ' . ($acc->notes ?? '') . ' ' . $acc->characters->pluck('kd_number')->unique()->map(fn($k) => 'kd ' . $k . ' #' . $k)->implode(' ') . ' ' . $acc->characters->pluck('ign')->implode(' '));
+                                $accMeta = $acc->statusMeta();
+                            @endphp
+                            <div class="col-md-6 col-xl-4 cred-account-item"
+                                 data-search="{{ $accSearch }}"
+                                 data-email="{{ $acc->email }}"
+                                 data-password="{{ $acc->password ?? '' }}">
+                                <div class="p-3 rounded-3 border h-100 d-flex flex-column justify-content-between" style="background: rgba(11,15,23,0.5);">
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
+                                        <div class="min-w-0">
+                                            <div class="fw-bold small text-truncate">{{ $acc->email }}</div>
+                                            <div class="d-flex flex-wrap align-items-center gap-1 mt-1" style="font-size: 11px;">
+                                                <span class="rok-chip cool" style="font-size: 10px;">{{ $acc->characters->count() }} Char</span>
+                                                @if(($acc->status ?: 'aman') !== 'aman')
+                                                    <span class="badge {{ $accMeta['badge'] }}" style="font-size: 9.5px;">{{ $accMeta['label'] }}</span>
+                                                @endif
+                                                @if($acc->notes)
+                                                    <span class="rok-chip" style="font-size: 10px;">{{ $acc->notes }}</span>
+                                                @endif
+                                            </div>
+                                            @if($acc->password)
+                                                <div class="mt-2 d-flex align-items-center gap-1 small text-muted">
+                                                    <code class="rok-mono px-2 py-0 rounded border" style="background: var(--surface-2); color: var(--ink);" id="maskSideAccPass{{ $acc->id }}" data-real-pass="{{ $acc->password }}" data-revealed="0">••••••</code>
+                                                    <button type="button" class="btn btn-xs btn-rok-ghost py-0 px-1 btn-toggle-mask-pass" data-mask-target="maskSideAccPass{{ $acc->id }}"><i class="bi bi-eye"></i></button>
+                                                </div>
+                                            @endif
+                                        </div>
+                                        <div class="dropdown">
+                                            <button type="button" class="btn btn-icon btn-rok-ghost" style="width:28px;height:28px;" data-bs-toggle="dropdown" aria-label="Aksi akun {{ $acc->email }}">
+                                                <i class="bi bi-three-dots-vertical"></i>
+                                            </button>
+                                            <ul class="dropdown-menu dropdown-menu-end">
+                                                <li>
+                                                    <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#modalEditAcc{{ $acc->id }}">
+                                                        <i class="bi bi-pencil-square text-primary"></i> Edit &amp; Kelola Char
+                                                    </button>
+                                                </li>
+                                                <li>
+                                                    <button type="button" class="dropdown-item btn-copy-cred" data-copy="{{ $acc->email }}" data-copy-label="Email ({{ $acc->email }})">
+                                                        <i class="bi bi-clipboard"></i> Salin Email
+                                                    </button>
+                                                </li>
+                                                @if($acc->password)
+                                                <li>
+                                                    <button type="button" class="dropdown-item btn-copy-cred" data-copy="{{ $acc->password }}" data-copy-label="Password ({{ $acc->email }})">
+                                                        <i class="bi bi-key text-warning"></i> Salin Sandi
+                                                    </button>
+                                                </li>
+                                                @endif
+                                                <li><hr class="dropdown-divider my-1"></li>
+                                                <li>
+                                                    <form action="/akun/{{ $acc->id }}/hapus" method="POST" class="m-0" data-confirm="Yakin ingin menghapus akun {{ $acc->email }} beserta SEMUA karakternya?">
+                                                        @csrf
+                                                        <button type="submit" class="dropdown-item text-danger">
+                                                            <i class="bi bi-trash"></i> Hapus Akun
+                                                        </button>
+                                                    </form>
+                                                </li>
+                                            </ul>
+                                        </div>
+                                    </div>
+
+                                    @if($acc->password)
+                                    <div class="mt-3 pt-2 border-top d-flex gap-2">
+                                        <button type="button" class="btn btn-xs btn-rok-ghost flex-grow-1 btn-copy-cred" data-copy="{{ $acc->email }}&#10;{{ $acc->password }}" data-copy-label="Email &amp; Sandi ({{ $acc->email }})">
+                                            <i class="bi bi-files"></i> Salin Email &amp; Sandi
+                                        </button>
+                                    </div>
+                                    @endif
+                                </div>
+                            </div>
+                        @empty
+                            <div class="col-12">
+                                <div class="rok-empty-state py-4">
+                                    @include('partials.rok-icons-svg', ['name' => 'empty-vault'])
+                                    <div class="fw-bold mb-1">Belum Ada Akun Gmail</div>
+                                    <button type="button" class="btn btn-sm btn-rok-primary mt-2" data-bs-toggle="offcanvas" data-bs-target="#drawerTambahAkun">Tambah Akun Sekarang</button>
+                                </div>
+                            </div>
+                        @endforelse
+                    </div>
+                    <div class="text-center py-4 text-muted small d-none cred-empty-state">Tidak ada akun yang cocok.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</main>
+
+<!-- Slide-Over Drawer: Tambah Akun & Suntik Char Massal -->
+<div class="offcanvas offcanvas-end rok-drawer" tabindex="-1" id="drawerTambahAkun" aria-labelledby="drawerTambahAkunLabel">
+    <div class="offcanvas-header">
+        <div>
+            <h5 class="offcanvas-title fw-bold mb-0" id="drawerTambahAkunLabel"><i class="bi bi-person-plus-fill text-primary me-2"></i>Tambah Akun / Char</h5>
+            <div class="text-muted small">Input Gmail baru atau suntik karakter massal</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Tutup"></button>
+    </div>
+    <div class="offcanvas-body p-3">
+        <div class="rok-segmented nav w-100 mb-3" role="tablist">
+            <button class="nav-link active flex-fill justify-content-center" data-bs-toggle="pill" data-bs-target="#drawerPaneGmail" type="button">1. Akun Gmail</button>
+            <button class="nav-link flex-fill justify-content-center" data-bs-toggle="pill" data-bs-target="#drawerPaneChar" type="button">2. Suntik Char</button>
+        </div>
+
+        <div class="tab-content">
+            <div class="tab-pane fade show active" id="drawerPaneGmail">
+                <form action="/akun/tambah" method="POST" id="formAddGmailAccount">
+                    @csrf
+                    <div class="mb-3">
+                        <label class="form-label" for="inputAddGmail">Email Gmail</label>
+                        <input type="email" id="inputAddGmail" class="form-control input-check-dup-email @error('email') is-invalid @enderror" data-current-id="" name="email" value="{{ old('email') }}" required placeholder="rois@gmail.com" autocomplete="off">
+                        <div class="invalid-feedback small fw-semibold {{ $errors->has('email') ? 'd-block' : 'd-none' }}" data-dup-feedback>
+                            {{ $errors->first('email') ?: 'Gmail ini sudah terdaftar dan tidak bisa diinput ulang.' }}
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Password (Opsional)</label>
+                        <input type="text" class="form-control" name="password" placeholder="Password akun">
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label">Catatan (Opsional)</label>
+                        <input type="text" class="form-control" name="notes" value="{{ old('notes') }}" placeholder="Bind Lilith, dll">
+                    </div>
+                    <button type="submit" class="btn btn-rok-primary w-100 py-2" id="btnSubmitAddGmail" data-default-html='<i class="bi bi-plus-circle me-1"></i> Simpan Akun'>
+                        <i class="bi bi-plus-circle"></i> Simpan Akun
+                    </button>
+                </form>
+            </div>
+
+            <div class="tab-pane fade" id="drawerPaneChar">
+                <form action="/akun/tambah-char" method="POST">
+                    @csrf
+                    <div class="mb-3">
+                        <label class="form-label">Pilih Akun Gmail</label>
+                        <select class="form-select" name="game_account_id" required>
+                            <option value="">-- Pilih Email --</option>
+                            @foreach($accounts as $acc)
+                                <option value="{{ $acc->id }}">{{ $acc->email }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label">KD Char</label>
+                            <div class="input-group">
+                                <span class="input-group-text">#</span>
+                                <input type="number" class="form-control rok-mono" name="kd_number" required placeholder="2357">
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Jumlah Char</label>
+                            <input type="number" class="form-control rok-mono" name="jumlah" required min="1" value="1">
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label">IGN (Opsional)</label>
+                        <input type="text" class="form-control" name="ign" placeholder="Misal: Farm KD 2359">
+                    </div>
+                    <button type="submit" class="btn btn-rok-primary w-100 py-2">
+                        <i class="bi bi-rocket-takeoff"></i> Suntik Char
+                    </button>
+                </form>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -610,112 +556,87 @@
 @foreach($accounts as $acc)
     <div class="modal fade" id="modalEditAcc{{ $acc->id }}" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow">
-                <div class="modal-header bg-primary text-white py-2">
-                    <h6 class="modal-title fw-bold">
-                        <i class="bi bi-person-gear me-1"></i> Edit Akun & Karakter
-                    </h6>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title fw-bold"><i class="bi bi-person-gear text-primary me-1"></i> Edit Akun &amp; Karakter</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body p-3">
-                    <!-- Form Update Akun -->
                     <form action="/akun/{{ $acc->id }}/update" method="POST" id="formEditAcc{{ $acc->id }}">
                         @csrf
                         <div class="mb-2">
-                            <label class="form-label small fw-bold text-muted">EMAIL AKUN GMAIL</label>
+                            <label class="form-label">Email Akun Gmail</label>
                             <div class="input-group input-group-sm">
                                 <input type="email" id="editAccEmail{{ $acc->id }}" name="email" value="{{ $acc->email }}" required class="form-control input-check-dup-email" data-current-id="{{ $acc->id }}" autocomplete="off">
-                                <button type="button" class="btn btn-outline-primary btn-copy-cred" data-copy-target="#editAccEmail{{ $acc->id }}" data-copy-label="Email ({{ $acc->email }})" data-copy-compact title="Salin Email">
-                                    <i class="bi bi-clipboard"></i>
-                                </button>
+                                <button type="button" class="btn btn-rok-ghost btn-copy-cred" data-copy-target="#editAccEmail{{ $acc->id }}" data-copy-label="Email ({{ $acc->email }})" data-copy-compact><i class="bi bi-clipboard"></i></button>
                             </div>
-                            <div class="invalid-feedback small fw-semibold d-none" data-dup-feedback>
-                                Gmail ini sudah digunakan akun lain.
-                            </div>
+                            <div class="invalid-feedback small fw-semibold d-none" data-dup-feedback>Gmail ini sudah digunakan akun lain.</div>
                         </div>
                         <div class="row g-2 mb-2">
                             <div class="col-6">
-                                <label class="form-label small fw-bold text-muted">PASSWORD (OPSIONAL)</label>
+                                <label class="form-label">Password (Opsional)</label>
                                 <div class="input-group input-group-sm">
                                     <input type="text" id="editAccPass{{ $acc->id }}" name="password" value="{{ $acc->password }}" class="form-control" placeholder="Password">
-                                    <button type="button" class="btn btn-outline-warning text-dark btn-copy-cred" data-copy-target="#editAccPass{{ $acc->id }}" data-copy-label="Password ({{ $acc->email }})" data-copy-compact title="Salin Password">
-                                        <i class="bi bi-key"></i>
-                                    </button>
+                                    <button type="button" class="btn btn-rok-ghost btn-copy-cred" data-copy-target="#editAccPass{{ $acc->id }}" data-copy-label="Password ({{ $acc->email }})" data-copy-compact><i class="bi bi-key text-warning"></i></button>
                                 </div>
                             </div>
                             <div class="col-6">
-                                <label class="form-label small fw-bold text-muted">CATATAN</label>
-                                <input type="text" name="notes" value="{{ $acc->notes }}" class="form-control form-control-sm" placeholder="Catatan">
+                                <label class="form-label">Catatan</label>
+                                <input type="text" name="notes" value="{{ $acc->notes }}" class="form-control form-control-sm">
                             </div>
                         </div>
-                        <div class="row g-2 mb-2">
+                        <div class="row g-2 mb-3">
                             <div class="col-6">
-                                <label class="form-label small fw-bold text-muted">STATUS KESEHATAN AKUN</label>
-                                <select name="status" class="form-select form-select-sm fw-semibold">
+                                <label class="form-label">Status Kesehatan</label>
+                                <select name="status" class="form-select form-select-sm">
                                     @foreach(\App\Models\GameAccount::STATUS_LABELS as $stKey => $stLabel)
                                         <option value="{{ $stKey }}" {{ ($acc->status ?: 'aman') === $stKey ? 'selected' : '' }}>{{ $stLabel }}</option>
                                     @endforeach
                                 </select>
                             </div>
                             <div class="col-6">
-                                <label class="form-label small fw-bold text-muted">INFO KENDALA (OPSIONAL)</label>
-                                <input type="text" name="status_note" value="{{ $acc->status_note }}" class="form-control form-control-sm" placeholder="Misal: Kena verify / tunggu admin">
+                                <label class="form-label">Info Kendala</label>
+                                <input type="text" name="status_note" value="{{ $acc->status_note }}" class="form-control form-control-sm" placeholder="Kena verify, dll">
                             </div>
                         </div>
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             @if($acc->password)
-                                <button type="button" class="btn btn-sm btn-dark fw-bold btn-copy-cred" data-copy="{{ $acc->email }}&#10;{{ $acc->password }}" data-copy-label="Email & Sandi ({{ $acc->email }})">
-                                    <i class="bi bi-files me-1"></i> Salin Email & Sandi
+                                <button type="button" class="btn btn-xs btn-rok-ghost btn-copy-cred" data-copy="{{ $acc->email }}&#10;{{ $acc->password }}" data-copy-label="Email &amp; Sandi ({{ $acc->email }})">
+                                    <i class="bi bi-files"></i> Salin Keduanya
                                 </button>
                             @else
                                 <div></div>
                             @endif
-                            <button type="submit" class="btn btn-sm btn-primary fw-bold px-3">
-                                <i class="bi bi-save me-1"></i> Simpan Info Akun
-                            </button>
+                            <button type="submit" class="btn btn-sm btn-rok-primary px-3"><i class="bi bi-save"></i> Simpan Akun</button>
                         </div>
                     </form>
 
-                    <!-- Section Daftar Karakter dalam Akun Ini (Bisa Edit & Hapus 1 per 1) -->
                     <div class="border-top pt-3">
                         <div class="d-flex justify-content-between align-items-center mb-2">
-                            <span class="small fw-bold text-dark">
-                                <i class="bi bi-people-fill text-primary me-1"></i> Karakter di Akun Ini ({{ $acc->characters->count() }})
-                            </span>
-                            <span class="badge bg-light text-muted border" style="font-size: 10px;">Hapus / Edit 1 per 1</span>
+                            <span class="small fw-bold"><i class="bi bi-people-fill text-primary me-1"></i> Karakter ({{ $acc->characters->count() }})</span>
                         </div>
-
                         @if($acc->characters->count() > 0)
-                            <div class="d-flex flex-column gap-2" style="max-height: 280px; overflow-y: auto;">
+                            <div class="d-flex flex-column gap-2" style="max-height: 240px; overflow-y: auto;">
                                 @foreach($acc->characters as $c)
-                                    <div class="border rounded p-2 bg-light d-flex justify-content-between align-items-center">
+                                    <div class="border rounded p-2 d-flex justify-content-between align-items-center" style="background: rgba(11,15,23,0.5);">
                                         <div class="me-2 text-truncate">
-                                            <div class="fw-bold text-dark small text-truncate">{{ $c->ign }}</div>
+                                            <div class="fw-bold small text-truncate">{{ $c->ign }}</div>
                                             <div class="text-muted" style="font-size: 11px;">
-                                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 10.5px;">KD #{{ $c->kd_number }}</span>
+                                                <span class="rok-chip cool" style="font-size: 10px;">KD #{{ $c->kd_number }}</span>
                                                 <span class="ms-1">Farm: <b class="text-success">{{ $c->farm_count }}x</b></span>
                                             </div>
                                         </div>
-                                        <div class="d-flex align-items-center gap-1 flex-shrink-0">
-                                            <!-- Tombol Edit Char -->
-                                            <button type="button" class="btn btn-xs btn-outline-warning text-dark px-2 js-open-edit-char"
+                                        <div class="d-flex gap-1 flex-shrink-0">
+                                            <button type="button" class="btn btn-xs btn-rok-ghost js-open-edit-char"
                                                     data-char-id="{{ $c->id }}"
                                                     data-char-ign="{{ $c->ign }}"
                                                     data-char-kd="{{ $c->kd_number }}"
                                                     data-char-acc-id="{{ $c->game_account_id }}"
-                                                    data-reopen-modal="#modalEditAcc{{ $acc->id }}"
-                                                    title="Edit IGN / Pindah KD">
-                                                <i class="bi bi-pencil-fill me-1"></i> Edit
-                                            </button>
-                                            <!-- Tombol Hapus Char 1 per 1 -->
+                                                    data-reopen-modal="#modalEditAcc{{ $acc->id }}">Edit</button>
                                             @if($isAdmin)
-                                            <form action="/akun/char/{{ $c->id }}/hapus" method="POST" class="m-0 d-inline"
-                                                  data-reopen-modal="#modalEditAcc{{ $acc->id }}"
-                                                  data-confirm="⚠️ Yakin hapus karakter {{ $c->ign }} dari KD #{{ $c->kd_number }}?">
+                                            <form action="/akun/char/{{ $c->id }}/hapus" method="POST" class="m-0 d-inline" data-reopen-modal="#modalEditAcc{{ $acc->id }}" data-confirm="Yakin hapus karakter {{ $c->ign }}?">
                                                 @csrf
-                                                <button type="submit" class="btn btn-xs btn-outline-danger px-2" title="Hapus Karakter Ini">
-                                                    <i class="bi bi-trash-fill me-1"></i> Hapus
-                                                </button>
+                                                <button type="submit" class="btn btn-xs btn-outline-danger"><i class="bi bi-trash"></i></button>
                                             </form>
                                             @endif
                                         </div>
@@ -723,45 +644,42 @@
                                 @endforeach
                             </div>
                         @else
-                            <div class="text-center py-3 text-muted small bg-light rounded border">
-                                <i class="bi bi-inbox d-block mb-1 text-secondary opacity-50 fs-5"></i>
-                                Belum ada karakter yang terhubung ke email ini.
-                            </div>
+                            <div class="text-center py-3 text-muted small rounded border" style="background: rgba(11,15,23,0.4);">Belum ada karakter terhubung.</div>
                         @endif
                     </div>
                 </div>
-                <div class="modal-footer bg-light p-2">
-                    <button type="button" class="btn btn-sm btn-secondary w-100" data-bs-dismiss="modal">Tutup</button>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-rok-ghost w-100" data-bs-dismiss="modal">Tutup</button>
                 </div>
             </div>
         </div>
     </div>
 @endforeach
 
-<!-- SHARED MODALS EDIT & ADJUST LOG CHAR (1 modal dinamis agar HTML ringan & satset) -->
+<!-- Shared Modals Edit & Adjust Char -->
 <div class="modal fade" id="modalEditCharShared" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-light py-2">
-                <h6 class="modal-title fw-bold text-dark"><i class="bi bi-pencil-square text-warning me-1"></i> Edit Karakter: <span id="editCharSharedTitle">-</span></h6>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold"><i class="bi bi-pencil-square text-primary me-1"></i> Edit Karakter: <span id="editCharSharedTitle">-</span></h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form action="#" method="POST" id="formUpdateCharShared">
                 @csrf
                 <div class="modal-body p-3">
                     <div class="mb-2">
-                        <label class="form-label small fw-bold text-muted">IGN / NAMA CHAR</label>
+                        <label class="form-label">IGN / Nama Char</label>
                         <input type="text" name="ign" id="editCharSharedIgn" required class="form-control form-control-sm">
                     </div>
                     <div class="mb-2">
-                        <label class="form-label small fw-bold text-muted">NOMOR KD</label>
+                        <label class="form-label">Nomor KD</label>
                         <div class="input-group input-group-sm">
                             <span class="input-group-text">#</span>
-                            <input type="number" name="kd_number" id="editCharSharedKd" required class="form-control">
+                            <input type="number" name="kd_number" id="editCharSharedKd" required class="form-control rok-mono">
                         </div>
                     </div>
                     <div class="mb-2">
-                        <label class="form-label small fw-bold text-muted">PINDAH KE AKUN GMAIL</label>
+                        <label class="form-label">Pindah ke Akun Gmail</label>
                         <select name="game_account_id" id="editCharSharedAcc" class="form-select form-select-sm" required>
                             @foreach($accounts as $a)
                                 <option value="{{ $a->id }}">{{ $a->email }}</option>
@@ -770,24 +688,18 @@
                     </div>
                 </div>
             </form>
-            <div class="modal-footer bg-light p-2 d-flex justify-content-between">
+            <div class="modal-footer d-flex justify-content-between">
                 @if($isAdmin)
-                <form action="#" method="POST" class="m-0" id="formDeleteCharShared"
-                      data-reopen-modal=""
-                      data-confirm="⚠️ Yakin hapus karakter ini permanen?">
+                <form action="#" method="POST" class="m-0" id="formDeleteCharShared" data-reopen-modal="" data-confirm="Yakin hapus karakter ini permanen?">
                     @csrf
-                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus Karakter Ini">
-                        <i class="bi bi-trash-fill me-1"></i> Hapus Karakter
-                    </button>
+                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash-fill"></i> Hapus</button>
                 </form>
                 @else
                 <div></div>
                 @endif
                 <div class="d-flex gap-1">
-                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" form="formUpdateCharShared" class="btn btn-primary btn-sm fw-bold">
-                        <i class="bi bi-save me-1"></i> Simpan
-                    </button>
+                    <button type="button" class="btn btn-rok-ghost btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" form="formUpdateCharShared" class="btn btn-rok-primary btn-sm">Simpan</button>
                 </div>
             </div>
         </div>
@@ -796,16 +708,16 @@
 
 <div class="modal fade" id="modalAdjustCharShared" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-light py-2">
-                <h6 class="modal-title fw-bold text-primary"><i class="bi bi-sliders me-1"></i> Atur Log &amp; Jeda: <span id="adjustCharSharedTitle">-</span></h6>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold"><i class="bi bi-sliders text-primary me-1"></i> Atur Log &amp; Jeda: <span id="adjustCharSharedTitle">-</span></h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form action="#" method="POST" id="formAdjustCharShared">
                 @csrf
                 <div class="modal-body p-3">
                     <div class="mb-3">
-                        <label class="form-label small fw-bold text-muted">OPERATOR JOKI</label>
+                        <label class="form-label">Operator Joki</label>
                         <select name="worker_name" class="form-select form-select-sm">
                             @foreach($knownWorkers as $w)
                                 <option value="{{ $w }}" {{ ($activeWorker ?? '') === $w ? 'selected' : '' }}>{{ $w }}</option>
@@ -813,22 +725,22 @@
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label small fw-bold text-muted">AKSI PENGATURAN</label>
+                        <label class="form-label">Aksi Pengaturan</label>
                         <select name="action" id="adjustCharSharedAction" class="form-select form-select-sm" data-toggle-set-target="#customInputCharShared">
-                            <option value="reset_cooldown">✨ Reset Jeda (Langsung Jadikan Siap Panen)</option>
+                            <option value="reset_cooldown">Reset Jeda (Siap Panen Sekarang)</option>
                             <option value="decrement">Kurangi Log 1 (-1)</option>
                             <option value="reset">Reset Log Jadi 0</option>
-                            <option value="set">Atur Angka Tertentu (Custom Log)</option>
+                            <option value="set">Atur Angka Tertentu</option>
                         </select>
                     </div>
                     <div class="mb-3 d-none" id="customInputCharShared">
-                        <label class="form-label small fw-bold text-muted">JUMLAH LOG BARU</label>
-                        <input type="number" name="custom_count" class="form-control form-control-sm" min="0" placeholder="Contoh: 50">
+                        <label class="form-label">Jumlah Log Baru</label>
+                        <input type="number" name="custom_count" class="form-control form-control-sm" min="0" placeholder="50">
                     </div>
                 </div>
-                <div class="modal-footer bg-light p-2">
-                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-primary btn-sm fw-bold"><i class="bi bi-check-circle me-1"></i> Terapkan</button>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-rok-ghost btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-rok-primary btn-sm">Terapkan</button>
                 </div>
             </form>
         </div>
@@ -840,27 +752,28 @@
 @endforeach
 
 @include('partials.modal-all-creds', ['accounts' => $accounts])
+@include('partials.rok-shell-scripts')
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script src="/js/satset.js?v={{ @filemtime(public_path('js/satset.js')) ?: 1 }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const reopen = sessionStorage.getItem('satset_reopen_modal');
     if (reopen) {
         sessionStorage.removeItem('satset_reopen_modal');
         const modalEl = document.querySelector(reopen);
-        if (modalEl) {
-            new bootstrap.Modal(modalEl).show();
-        }
+        if (modalEl) new bootstrap.Modal(modalEl).show();
     }
 
-    // Validasi realtime agar Gmail yang sudah terdaftar tidak bisa diinput ulang
+    @if($errors->any())
+        const drawerEl = document.getElementById('drawerTambahAkun');
+        if (drawerEl && window.bootstrap) {
+            bootstrap.Offcanvas.getOrCreateInstance(drawerEl).show();
+        }
+    @endif
+
     let existingEmailsMap = {};
     try {
         existingEmailsMap = JSON.parse(document.getElementById('akunContentRoot')?.dataset.existingEmails || '{}');
-    } catch (e) {
-        existingEmailsMap = {};
-    }
+    } catch (e) { existingEmailsMap = {}; }
 
     function syncEmailDuplicateState(input) {
         const form = input.closest('form');
@@ -882,9 +795,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 feedback.classList.add('d-block');
             }
             if (submitBtn) {
-                if (!submitBtn.dataset.defaultHtml) {
-                    submitBtn.dataset.defaultHtml = submitBtn.innerHTML;
-                }
+                if (!submitBtn.dataset.defaultHtml) submitBtn.dataset.defaultHtml = submitBtn.innerHTML;
                 submitBtn.disabled = true;
                 submitBtn.innerHTML = '<i class="bi bi-slash-circle me-1"></i> Gmail Sudah Ada';
             }
@@ -897,18 +808,14 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             if (submitBtn) {
                 submitBtn.disabled = false;
-                if (submitBtn.dataset.defaultHtml) {
-                    submitBtn.innerHTML = submitBtn.dataset.defaultHtml;
-                }
+                if (submitBtn.dataset.defaultHtml) submitBtn.innerHTML = submitBtn.dataset.defaultHtml;
             }
         }
         return isDuplicate;
     }
 
     document.querySelectorAll('.input-check-dup-email').forEach(function(input) {
-        input.addEventListener('input', function() {
-            syncEmailDuplicateState(input);
-        });
+        input.addEventListener('input', function() { syncEmailDuplicateState(input); });
         if (input.value) {
             const initialVal = input.value.trim().toLowerCase();
             const initialOwner = existingEmailsMap[initialVal];
@@ -929,7 +836,5 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 </script>
-<x-rois.command-palette app="rok-db" />
-<script src="/shared/rois-shell.js?v=20261229m4"></script>
 </body>
 </html>

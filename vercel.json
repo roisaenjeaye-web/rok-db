@@ -44,6 +44,10 @@
       "dest": "/public/icon-$1.png"
     },
     {
+      "src": "/img/(.*)",
+      "dest": "/public/img/$1"
+    },
+    {
       "src": "/(.*)",
       "dest": "/api/index.php"
     }
