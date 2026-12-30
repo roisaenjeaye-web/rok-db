@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" class="dark" data-theme="dark" data-bs-theme="dark" data-app="rok-db">
+<html lang="id" data-theme="light" data-bs-theme="light" data-app="rok-db">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -37,18 +37,243 @@
 <!-- Main Content -->
 @php $isAdmin = $isAdmin ?? false; @endphp
 <div class="content">
-    @include('partials.rok-hero', [
-        'heroImage' => '/media/rok-vault.jpg',
-        'eyebrow' => 'RoK Treasury · Sinkron Real-Time',
-        'title' => 'Dashboard Stok & Resume Gaji',
-        'subtitle' => 'Pantau cadangan Food, Wood, Stone, Gold setiap Kingdom serta rekap gaji dan performa operator.',
-        'shape3d' => 'crystal',
-        'mood3d' => 'calm',
-        'canvasId' => 'rokStok3D',
-        'actionsHtml' => '<span class="badge bg-primary px-3 py-2 rois-num"><i class="bi bi-globe me-1"></i>' . $kingdoms->count() . ' KD Aktif</span>'
-            . '<button type="button" class="btn btn-outline-secondary btn-sm btn-satset-refresh" title="Refresh Data Terbaru"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>'
-            . '<a href="/kalkulator" class="btn btn-primary btn-sm"><i class="bi bi-calculator me-1"></i>Hitung Pajak</a>',
-    ])
+    @php
+        $totalFood = (float) $kingdoms->sum('food');
+        $totalWood = (float) $kingdoms->sum('wood');
+        $totalStone = (float) $kingdoms->sum('stone');
+        $totalGold = (float) $kingdoms->sum('gold');
+        $totalRssM = $totalFood + $totalWood + $totalStone + $totalGold;
+        $stockedKds = $kingdoms->filter(fn($k) => ((float)$k->food + (float)$k->wood + (float)$k->stone + (float)$k->gold) > 0)->count();
+        $kdReadyRatio = $kingdoms->count() > 0 ? round(($stockedKds / $kingdoms->count()) * 100, 1) : 0;
+        $revNum = (float) ($totalOrderRevenue ?? 0);
+        $profitMargin = $revNum > 0 ? max(0, min(100, round((($netProfit ?? 0) / $revNum) * 100, 1))) : 0;
+        $topoPayload = [
+            'kingdoms' => $kingdoms->map(fn($k) => ['kd' => $k->kd_number, 'rss' => round((float)$k->food + (float)$k->wood + (float)$k->stone + (float)$k->gold, 1)])->values(),
+            'pendingOrders' => (int) ($totalPendingOrders ?? 0),
+            'totalFarm' => (int) ($totalOverallFarm ?? 0),
+        ];
+    @endphp
+
+    {{-- MODULE 00: CORNER-BRACKET QUICK COMMAND & KD FINDER --}}
+    <section class="rt-cmd-frame" aria-label="Perintah Cepat RoK Joki">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <span class="rt-num-badge">00</span>
+                <span class="rs-mono fw-bold" style="font-size:12px;color:var(--rs-ink);">Cari nomor KD, hitung pajak 19%, atau lompat ke jadwal panen dalam 1 detik.</span>
+            </div>
+            <span class="rt-live-tag">TREASURY LIVE</span>
+        </div>
+
+        <form id="rokQuickCmdForm" class="rt-prompt-row" data-no-lock>
+            <div class="rt-prompt-input-wrap">
+                <span class="rs-mono fw-bold" style="font-size:12px;color:var(--rs-signal);">&gt;</span>
+                <input id="rokQuickCmdInput" type="text" placeholder="Ketik nomor KD (mis. 3452) atau tujuan: kalkulator, jadwal, akun, riwayat…" autocomplete="off">
+            </div>
+            <button type="submit" class="rt-cta-pill flex-shrink-0">→ Buka</button>
+        </form>
+
+        <div class="rt-dollar-chips">
+            <a href="/kalkulator" class="rt-dollar-chip"><span class="sym">$</span> kalkulator pajak 19%</a>
+            <a href="/jadwal" class="rt-dollar-chip"><span class="sym">$</span> super bulk panen</a>
+            <a href="/riwayat" class="rt-dollar-chip"><span class="sym">$</span> riwayat order fifo</a>
+            <a href="/akun" class="rt-dollar-chip"><span class="sym">$</span> kelola akun &amp; char</a>
+            @if($isAdmin)
+                <a href="/admin#paydayBox" class="rt-dollar-chip"><span class="sym">$</span> payday &amp; panel admin</a>
+            @endif
+            <button type="button" class="rt-dollar-chip btn-satset-refresh"><span class="sym">$</span> refresh data</button>
+        </div>
+    </section>
+
+    {{-- ROK TREASURY EDITORIAL TELEMETRY ENGINE --}}
+    <section class="rt-engine-shell" aria-label="RoK Treasury Telemetry Engine">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+            <div class="d-flex flex-wrap align-items-center gap-3">
+                <div class="rt-engine-banner">
+                    <span style="font-size:10px;font-weight:700;letter-spacing:0.06em;">ROK TREASURY ENGINE</span>
+                    <span style="font-size:9.5px;opacity:0.82;">LIVE VAULT &amp; OPERATIONS</span>
+                </div>
+                <div>
+                    <h1 class="rt-heading m-0 fw-bold" style="font-size:20px;color:var(--rs-ink);">Setiap Kingdom &amp; stok, terpantau.</h1>
+                    <p class="m-0" style="font-size:12px;color:var(--rs-muted);">Sinkronisasi real-time cadangan Food/Wood/Stone/Gold, order FIFO, dan log macul operator.</p>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <span class="rs-mono d-inline-flex align-items-center gap-2 rounded-pill border px-3 py-1" style="font-size:11px;font-weight:600;background:var(--rs-surface-1);color:var(--rs-ink);">
+                    <span style="width:7px;height:7px;border-radius:50%;background:var(--rs-ok);"></span>
+                    <span>SYNC</span>
+                    <span style="opacity:.35;">·</span>
+                    <span data-wib-clock>--:-- WIB</span>
+                </span>
+            </div>
+        </div>
+
+        {{-- 6-KPI TOP-ACCENTED STRIP (100% REAL DB DATA) --}}
+        <div class="rt-kpi-grid mb-3">
+            <a href="/riwayat" class="rt-kpi-tile">
+                <span class="rt-kpi-cap" style="background:#1d4ed8;"></span>
+                <div class="rt-kpi-label">OMZET LUNAS</div>
+                <div class="rt-kpi-val">Rp {{ number_format($totalOrderRevenue ?? 0, 0, ',', '.') }}</div>
+                <div class="rt-kpi-sub">{{ $totalPendingOrders ?? 0 }} order pending</div>
+            </a>
+
+            <a href="/riwayat" class="rt-kpi-tile">
+                <span class="rt-kpi-cap" style="background:{{ ($netProfit ?? 0) >= 0 ? '#059669' : '#e11d48' }};"></span>
+                <div class="rt-kpi-label">PROFIT BERSIH</div>
+                <div class="rt-kpi-val" style="color:{{ ($netProfit ?? 0) >= 0 ? 'var(--rs-ok)' : 'var(--rs-danger)' }};">Rp {{ number_format($netProfit ?? 0, 0, ',', '.') }}</div>
+                <div class="rt-kpi-sub">margin {{ number_format($profitMargin, 1) }}%</div>
+            </a>
+
+            <a href="#resumeGajiBox" class="rt-kpi-tile">
+                <span class="rt-kpi-cap" style="background:#0284c7;"></span>
+                <div class="rt-kpi-label">TOTAL GAJI</div>
+                <div class="rt-kpi-val">Rp {{ number_format($totalOverallSalary ?? 0, 0, ',', '.') }}</div>
+                <div class="rt-kpi-sub">{{ count($resumeJoki) }} operator joki</div>
+            </a>
+
+            <a href="#tabelStokKingdom" class="rt-kpi-tile">
+                <span class="rt-kpi-cap" style="background:#1d4ed8;"></span>
+                <div class="rt-kpi-label">KINGDOM AKTIF</div>
+                <div class="rt-kpi-val">{{ $kingdoms->count() }} KD</div>
+                <div class="rt-kpi-sub">{{ $stockedKds }} KD berstok</div>
+            </a>
+
+            <a href="/jadwal" class="rt-kpi-tile">
+                <span class="rt-kpi-cap" style="background:#10b981;"></span>
+                <div class="rt-kpi-label">TOTAL PANEN DB</div>
+                <div class="rt-kpi-val">{{ $totalOverallFarm }}x</div>
+                <div class="rt-kpi-sub">akumulasi macul</div>
+            </a>
+
+            <a href="#tabelStokKingdom" class="rt-kpi-tile">
+                <span class="rt-kpi-cap" style="background:#d97706;"></span>
+                <div class="rt-kpi-label">CADANGAN RSS</div>
+                <div class="rt-kpi-val">{{ number_format($totalRssM, 1) }}M</div>
+                <div class="rt-kpi-sub">F/W/S/G gabungan</div>
+            </a>
+        </div>
+
+        {{-- ROW 1: PANEL 01 (LIVE VAULT TOPOLOGY) + PANEL 02 ($ tail -f OPS FEED) --}}
+        <div class="rt-panel-grid is-top mb-3">
+            <div class="rt-panel">
+                <div class="rt-panel-head">
+                    <div class="d-flex align-items-center gap-2" style="min-width:0;">
+                        <span class="rt-num-badge is-soft">01</span>
+                        <span class="rs-mono fw-bold" style="font-size:11px;color:var(--rs-ink);">VAULT TOPOLOGY</span>
+                        <span class="d-none d-sm-inline text-truncate" style="font-size:11px;color:var(--rs-muted);">peta modul &amp; stok kingdom · klik node</span>
+                    </div>
+                    <span class="rt-live-tag">LIVE</span>
+                </div>
+                <div class="rt-topo-stage">
+                    <canvas id="rokVaultTopology" data-topo-config='@json($topoPayload)' aria-label="Peta interaktif Kingdom dan modul RoK Joki"></canvas>
+                    <div class="rt-topo-legend" aria-hidden="true">
+                        <div class="rt-topo-legend-row"><span><i class="rt-topo-dot" style="background:#1d4ed8;"></i>kingdoms/</span><strong>{{ $kingdoms->count() }} KD</strong></div>
+                        <div class="rt-topo-legend-row"><span><i class="rt-topo-dot" style="background:#059669;"></i>panen/</span><strong>{{ $totalOverallFarm }}x</strong></div>
+                        <div class="rt-topo-legend-row"><span><i class="rt-topo-dot" style="background:#0284c7;"></i>pajak-19%/</span><strong>Calc</strong></div>
+                        <div class="rt-topo-legend-row"><span><i class="rt-topo-dot" style="background:#d97706;"></i>orders/</span><strong>{{ $totalPendingOrders ?? 0 }} pend</strong></div>
+                    </div>
+                    <div id="rokTopoStats" class="rt-topo-footer">kds {{ $kingdoms->count() }} · sync live</div>
+                </div>
+            </div>
+
+            <div class="rt-panel">
+                <div class="rt-panel-head">
+                    <div class="d-flex align-items-center gap-2" style="min-width:0;">
+                        <span class="rt-num-badge is-soft">02</span>
+                        <span class="rs-mono fw-bold" style="font-size:11px;color:var(--rs-ink);">OPERATIONS LOG</span>
+                        <span class="d-none d-sm-inline text-truncate" style="font-size:11px;color:var(--rs-muted);">gaji, operator &amp; stok KD</span>
+                    </div>
+                    <a href="/riwayat" class="rs-mono text-decoration-none fw-semibold" style="font-size:10.5px;color:var(--rs-signal);">Riwayat →</a>
+                </div>
+                <div class="rt-terminal" role="log">
+                    <div class="rt-term-cmd">$ tail -f /var/log/rok-treasury.log</div>
+                    @foreach($resumeJoki as $op)
+                        <div class="rt-log-line">
+                            <span class="rt-log-ts">OP</span>
+                            <span class="rt-log-code is-ok">FARM</span>
+                            <span class="rt-log-msg">{{ $op['name'] }} · {{ $op['total_farm'] }}x macul · {{ count($op['kd_breakdown']) }} KD</span>
+                            <span class="rt-log-lat">Rp {{ number_format($op['total_salary'], 0, ',', '.') }}</span>
+                        </div>
+                    @endforeach
+                    @foreach($salaries->take(6) as $sal)
+                        <div class="rt-log-line">
+                            <span class="rt-log-ts">{{ $sal->date ? $sal->date->format('d/m') : $sal->created_at->format('d/m') }}</span>
+                            <span class="rt-log-code is-info">PAY</span>
+                            <span class="rt-log-msg">{{ $sal->worker_name }} · {{ $sal->notes ?: 'Gaji joki' }}</span>
+                            <span class="rt-log-lat">Rp {{ number_format($sal->amount, 0, ',', '.') }}</span>
+                        </div>
+                    @endforeach
+                    @foreach($kingdoms->take(6) as $kItem)
+                        @php $kSum = (float)$kItem->food + (float)$kItem->wood + (float)$kItem->stone + (float)$kItem->gold; @endphp
+                        <div class="rt-log-line">
+                            <span class="rt-log-ts">KD</span>
+                            <span class="rt-log-code {{ $kSum > 0 ? 'is-ok' : 'is-warn' }}">#{{ $kItem->kd_number }}</span>
+                            <span class="rt-log-msg">F:{{ number_format((float)$kItem->food,1) }} W:{{ number_format((float)$kItem->wood,1) }} S:{{ number_format((float)$kItem->stone,1) }} G:{{ number_format((float)$kItem->gold,1) }}</span>
+                            <span class="rt-log-lat">{{ number_format($kSum, 1) }}M</span>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+
+        {{-- ROW 2: PANEL 03 (PRECISION GAUGES) + PANEL 04 (RSS TREASURY BREAKDOWN) --}}
+        <div class="rt-panel-grid is-bottom">
+            <div class="rt-panel">
+                <div class="rt-panel-head">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="rt-num-badge is-soft">03</span>
+                        <span class="rs-mono fw-bold" style="font-size:11px;color:var(--rs-ink);">TREASURY GAUGES</span>
+                    </div>
+                    <span class="rt-live-tag">ACTIVE</span>
+                </div>
+                <div class="rt-gauge-wrap">
+                    <canvas id="rokMarginGauge" class="rt-gauge-canvas" data-init="{{ $profitMargin }}" aria-label="Meteran Profit Margin"></canvas>
+                    <canvas id="rokStockGauge" class="rt-gauge-canvas" data-init="{{ $kdReadyRatio }}" aria-label="Meteran Kesiapan Stok Kingdom"></canvas>
+                </div>
+            </div>
+
+            <div class="rt-panel">
+                <div class="rt-panel-head">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="rt-num-badge is-soft">04</span>
+                        <span class="rs-mono fw-bold" style="font-size:11px;color:var(--rs-ink);">RESOURCE BREAKDOWN (M)</span>
+                    </div>
+                    <a href="/kalkulator" class="rs-mono text-decoration-none fw-semibold" style="font-size:10.5px;color:var(--rs-signal);">Kalkulator 19% →</a>
+                </div>
+                <div class="p-3">
+                    <div class="row g-2">
+                        <div class="col-6 col-sm-3">
+                            <div class="rounded-3 border p-3 text-center" style="background:var(--rs-surface-2);">
+                                <div class="rs-mono text-uppercase" style="font-size:10px;color:var(--rs-subtle);">FOOD</div>
+                                <div class="rt-heading fw-bold mt-1 rois-num" style="font-size:20px;color:#059669;">{{ number_format($totalFood, 1) }}M</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <div class="rounded-3 border p-3 text-center" style="background:var(--rs-surface-2);">
+                                <div class="rs-mono text-uppercase" style="font-size:10px;color:var(--rs-subtle);">WOOD</div>
+                                <div class="rt-heading fw-bold mt-1 rois-num" style="font-size:20px;color:#0284c7;">{{ number_format($totalWood, 1) }}M</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <div class="rounded-3 border p-3 text-center" style="background:var(--rs-surface-2);">
+                                <div class="rs-mono text-uppercase" style="font-size:10px;color:var(--rs-subtle);">STONE</div>
+                                <div class="rt-heading fw-bold mt-1 rois-num" style="font-size:20px;color:#64748b;">{{ number_format($totalStone, 1) }}M</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <div class="rounded-3 border p-3 text-center" style="background:var(--rs-surface-2);">
+                                <div class="rs-mono text-uppercase" style="font-size:10px;color:var(--rs-subtle);">GOLD</div>
+                                <div class="rt-heading fw-bold mt-1 rois-num" style="font-size:20px;color:#d97706;">{{ number_format($totalGold, 1) }}M</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-2 border-top" style="font-size:11.5px;color:var(--rs-muted);">
+                        <span>Total cadangan siap hitung pajak 19% di Trading Post.</span>
+                        <span class="rs-mono fw-bold" style="color:var(--rs-ink);">{{ number_format($totalRssM, 1) }}M RSS</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
 
     @if(session('success'))
         <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm" role="alert">
@@ -71,7 +296,7 @@
     @endif
 
     <!-- Card 1: Resume Gaji & Log Macul Joki (Simple List) -->
-    <div class="card shadow-sm border-0 mb-4">
+    <div id="resumeGajiBox" class="card shadow-sm border-0 mb-4">
         <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center py-3 gap-2 border-bottom">
             <div class="d-flex align-items-center gap-2">
                 <span class="fw-bold text-dark"><i class="bi bi-wallet2 text-success me-2"></i>Resume Gaji & Log Macul Joki</span>
@@ -97,42 +322,6 @@
         </div>
 
         <div class="card-body p-3">
-            <!-- Ringkasan Keuangan & Operasional (Omzet Order vs Gaji = Profit Bersih) -->
-            <div class="row g-2 mb-3">
-                <div class="col-6 col-md-3">
-                    <div class="bg-light p-2 rounded border text-center h-100 d-flex flex-column justify-content-center">
-                        <span class="text-muted fw-bold" style="font-size: 11px;">OMZET ORDER LUNAS</span>
-                        <div class="fs-5 fw-bold text-primary mt-1">Rp {{ number_format($totalOrderRevenue ?? 0, 0, ',', '.') }}</div>
-                        <a href="/riwayat" class="text-muted text-decoration-none mt-1" style="font-size: 11px;">
-                            Pending: <b>{{ $totalPendingOrders ?? 0 }}</b> order &rarr;
-                        </a>
-                    </div>
-                </div>
-                <div class="col-6 col-md-3">
-                    <div class="bg-light p-2 rounded border text-center h-100 d-flex flex-column justify-content-center">
-                        <span class="text-muted fw-bold" style="font-size: 11px;">TOTAL GAJI TERINPUT</span>
-                        <div class="fs-5 fw-bold text-success mt-1">Rp {{ number_format($totalOverallSalary, 0, ',', '.') }}</div>
-                        <span class="text-muted mt-1" style="font-size: 11px;">{{ count($resumeJoki) }} Operator · {{ $totalOverallFarm }}x macul</span>
-                    </div>
-                </div>
-                <div class="col-6 col-md-3">
-                    <div class="bg-light p-2 rounded border text-center h-100 d-flex flex-column justify-content-center">
-                        <span class="text-muted fw-bold" style="font-size: 11px;">PROFIT BERSIH</span>
-                        <div class="fs-5 fw-bold {{ ($netProfit ?? 0) >= 0 ? 'text-primary' : 'text-danger' }} mt-1">
-                            Rp {{ number_format($netProfit ?? 0, 0, ',', '.') }}
-                        </div>
-                        <span class="text-muted mt-1" style="font-size: 11px;">Omzet Order &minus; Gaji</span>
-                    </div>
-                </div>
-                <div class="col-6 col-md-3">
-                    <div class="bg-light p-2 rounded border text-center h-100 d-flex flex-column justify-content-center">
-                        <span class="text-muted fw-bold" style="font-size: 11px;">TOTAL PANEN DB</span>
-                        <div class="fs-5 fw-bold text-dark mt-1">{{ $totalOverallFarm }}x <span class="d-none d-sm-inline fw-normal text-muted" style="font-size: 12px;">Macul</span></div>
-                        <span class="text-muted mt-1" style="font-size: 11px;">{{ $kingdoms->count() }} Kingdom aktif</span>
-                    </div>
-                </div>
-            </div>
-
             <!-- List Simpel per User/Joki -->
             <div class="d-flex flex-column gap-2 mb-3">
                 @forelse($resumeJoki as $joki)
