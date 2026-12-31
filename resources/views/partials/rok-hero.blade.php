@@ -32,7 +32,7 @@
                 <div class="rs-hero-actions">{!! $rightHtml !!}</div>
             @endif
             @if($shape3d)
-                <div class="rs-hero-3d-wrap d-none d-md-block" data-3d-scope title="Geser untuk memutar 360° · Klik untuk pulsa">
+                <div class="rs-hero-3d-wrap" data-3d-scope title="Geser untuk memutar 360° · Klik untuk pulsa">
                     <canvas id="{{ $canvasId }}" data-rois-webgl data-shape="{{ $shape3d }}" data-mood="{{ $mood3d }}" aria-label="Model 3D interaktif {{ $title }}"></canvas>
                     <div class="rs-3d-switcher">
                         <button type="button" data-3d-shape="toroid" data-3d-target="{{ $canvasId }}" class="{{ $shape3d === 'toroid' ? 'is-active' : '' }}">Toroid</button>

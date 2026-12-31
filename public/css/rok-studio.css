@@ -1045,6 +1045,9 @@ html:not(.dark) .rs-hero-3d-wrap {
   height: 100%;
   display: block;
   cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .rs-hero-3d-wrap canvas:active { cursor: grabbing; }
 .rs-3d-switcher {
@@ -1230,3 +1233,9 @@ html:not(.dark) .rs-hero-3d-wrap {
 }
 
 body[data-app="rok-db"] .rounded-circle { flex-shrink: 0; }
+
+/* Mobile 3D Hero Stage Responsive */
+@media (max-width: 767.98px) {
+  .rs-hero-inner { flex-direction: column; align-items: stretch; gap: 14px; }
+  .rs-hero-3d-wrap { width: 100%; max-width: 248px; height: 144px; margin: 4px auto 0; }
+}

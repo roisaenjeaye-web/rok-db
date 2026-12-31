@@ -61,7 +61,7 @@
             backdrop-filter: blur(8px);
             overflow: hidden;
         }
-        .rok-stage-canvas-box canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+        .rok-stage-canvas-box canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
         .rok-stage-canvas-box canvas:active { cursor: grabbing; }
         .rok-auth-panel {
             display: flex;
